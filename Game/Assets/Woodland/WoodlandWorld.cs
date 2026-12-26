@@ -1,0 +1,380 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static UnityEngine.Object;
+
+public sealed class WoodlandWorld
+{
+    internal const int Cell = 32;
+    internal const float RockScale = .49f; // Two successive 30% reductions.
+    readonly TerrainData data;
+    readonly WoodlandLayout layout;
+    readonly Transform root;
+    readonly YardGeometry art;
+    readonly WoodlandFoliage foliage;
+    readonly WoodlandHabitat habitat;
+    readonly Dictionary<Vector2Int, GameObject> collision = new();
+    readonly HashSet<Vector2Int> needed = new();
+    readonly List<Vector2Int> expired = new();
+    readonly HashSet<int> cleared = new();
+    readonly Dictionary<int,CapsuleCollider> obstacles = new();
+    readonly Dictionary<Collider,int> obstacleColliders = new();
+    readonly Dictionary<Vector2Int,List<int>> obstacleIds = new();
+    public readonly uint Signature;
+    public WoodlandLayout Layout => layout;
+
+    public WoodlandWorld(WoodlandLayout layout, bool server)
+    {
+        this.layout = layout;
+        root = new GameObject("Woodland").transform;
+        data = new TerrainData {
+            heightmapResolution = WoodlandLayout.Resolution,
+            size = new Vector3(layout.TerrainSize, WoodlandLayout.Height, layout.TerrainSize)
+        };
+        data.SetHeights(0, 0, layout.Heights(out Signature));
+        var origin = new Vector3(-layout.TerrainSize * .5f, 0, -layout.TerrainSize * .5f);
+        if (server)
+        {
+            var ground = new GameObject("Ground");
+            ground.transform.position = origin;
+            ground.AddComponent<TerrainCollider>().terrainData = data;
+            // Stop collision sliding at the tree line as well as limiting walking input.
+            foreach (int sign in new[] { -1, 1 })
+            {
+                float edge = sign * (layout.size*.5f + 1);
+                var side = root.gameObject.AddComponent<BoxCollider>();
+                side.center = new Vector3(edge,WoodlandLayout.Height*.5f,0);
+                side.size = new Vector3(2,WoodlandLayout.Height,layout.TerrainSize);
+                var end = root.gameObject.AddComponent<BoxCollider>();
+                end.center = new Vector3(0,WoodlandLayout.Height*.5f,edge);
+                end.size = new Vector3(layout.TerrainSize,WoodlandLayout.Height,2);
+            }
+            Physics.SyncTransforms();
+            return;
+        }
+        foliage = new WoodlandFoliage(Populate);
+        art = new YardGeometry(natureOnly: true, emitInstance: foliage.Add);
+        habitat = new WoodlandHabitat(layout,data,art,foliage,Ground);
+        var terrain = Terrain.CreateTerrainGameObject(data).GetComponent<Terrain>();
+        terrain.transform.position = origin;
+        terrain.materialTemplate = Resources.Load<Material>("WoodlandGround");
+        terrain.heightmapPixelError = 1;
+        habitat.Paint();
+        terrain.shadowCastingMode = ShadowCastingMode.Off;
+        DrawBoundary();
+    }
+
+    void DrawBoundary()
+    {
+        float edge = layout.size * .5f;
+        var line = new GameObject("World boundary").AddComponent<LineRenderer>();
+        line.transform.SetParent(root, false);
+        line.transform.SetPositionAndRotation(Vector3.up * (Ground(0,0) + .14f), Quaternion.Euler(90,0,0));
+        line.useWorldSpace = false;
+        line.alignment = LineAlignment.TransformZ;
+        line.loop = true;
+        line.widthMultiplier = .085f;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.sharedMaterial = new Material(Resources.Load<Shader>("WoodlandBlueprint")) {
+            color = new Color(.95f, .89f, .72f, .62f)
+        };
+        line.positionCount = 4;
+        line.SetPositions(new[] {
+            new Vector3(-edge,-edge,0), new Vector3(-edge,edge,0),
+            new Vector3(edge,edge,0), new Vector3(edge,-edge,0)
+        });
+    }
+
+    public float Ground(float x, float z) => data.GetInterpolatedHeight(.5f + x/layout.TerrainSize, .5f + z/layout.TerrainSize);
+
+    readonly Dictionary<int,SiteData> floors = new();
+
+    public float Surface(float x, float z, float feet = float.NegativeInfinity)
+    {
+        var point = new Vector3(x,0,z);
+        float surface = Ground(x,z);
+        foreach (var tile in floors.Values)
+        {
+            if (tile.Level > 0 && tile.Point.y > feet+.55f || tile.Point.y <= surface) continue;
+            if (tile.DistanceSquared(point,true) < .0001f) surface = tile.Point.y;
+        }
+        return surface;
+    }
+
+    public void SetFloor(SiteData tile)
+    {
+        if (tile.Kind == SiteKind.Deck)
+        {
+            floors[tile.Id] = tile;
+            return;
+        }
+        bool changed = tile.Floor && tile.Complete ? floors.TryAdd(tile.Id,tile) : floors.Remove(tile.Id,out tile);
+        if (!changed || foliage == null) return;
+        var min = CellAt(tile.Point-Vector3.one*5);
+        var max = CellAt(tile.Point+Vector3.one*5);
+        for (int x=min.x; x<=max.x; x++)
+        for (int z=min.y; z<=max.y; z++) foliage.Rebuild(new Vector2Int(x,z));
+    }
+
+    public bool BuildGround(Vector2 point, SiteKind kind, byte rotation, float feet, out Vector3 ground)
+    {
+        ground = default;
+        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || layout.EdgeDistance(point.x,point.y) < 1)
+            return false;
+        ground = new Vector3(point.x,Ground(point.x,point.y),point.y);
+        if (kind == SiteKind.Flag)
+        {
+            ground.y += .12f;
+            return true;
+        }
+        var item = new SiteData { Kind = kind, Rotation = rotation };
+        if (item.Edge || item.Stair)
+        {
+            ground.y = feet;
+            return true;
+        }
+        if (item.Furniture)
+        {
+            // Layout snaps to a completed floor and checks full support there.
+            foreach (var floor in floors.Values)
+                if (Mathf.Abs(floor.Point.y-feet) < 1.25f && floor.DistanceSquared(ground,true) < .0001f)
+                { ground.y = floor.Point.y; return true; }
+        }
+        return true;
+    }
+
+    bool FloorOnMap(SiteData tile)
+    {
+        var basis = tile.Basis;
+        for (int x=-2; x<=2; x++)
+        for (int z=-2; z<=2; z++)
+        {
+            var p = tile.Point+basis*new Vector3(x,0,z);
+            if (layout.EdgeDistance(p.x,p.z)<.35f) return false;
+        }
+        return true;
+    }
+
+    public bool Fits(SiteData tile)
+    {
+        // Test the snapped footprint, not the original cursor position and yaw.
+        if (tile.Furniture)
+        {
+            var half = tile.Footprint;
+            for (int x=-1; x<=1; x++)
+            for (int z=-1; z<=1; z++)
+            {
+                var p = tile.Point+tile.Basis*new Vector3(x*half.x,0,z*half.y);
+                if (layout.EdgeDistance(p.x,p.z) < .1f) return false;
+            }
+        }
+        if (!tile.Floor || tile.Level > 0) return true;
+        return FloorOnMap(tile);
+    }
+
+    public Vector3 Spawn(int slot)
+    {
+        float x = slot == 0 ? -1.5f : 1.5f;
+        return new Vector3(x, Ground(x,layout.ClearingZ) + .08f, layout.ClearingZ);
+    }
+
+    internal static Vector2Int CellAt(Vector3 pos) => new(Mathf.FloorToInt(pos.x / Cell), Mathf.FloorToInt(pos.z / Cell));
+
+    public void ClearObstacle(WoodlandWire.ClearedObstacle change)
+    {
+        if (!cleared.Add(change.Id)) return;
+        if (obstacles.Remove(change.Id,out var collider))
+        {
+            collider.enabled = false;
+            obstacleColliders.Remove(collider);
+        }
+        foliage?.Rebuild(change.Cell);
+    }
+
+    public void Draw(Vector3 pos) => foliage.Draw(CellAt(pos));
+
+    // Server collision must be complete before moving either player, independent of rendering.
+    public void Include(Vector3 pos)
+    {
+        const int radius = 1;
+        var center = CellAt(pos);
+        for (int z=-radius; z<=radius; z++)
+        for (int x=-radius; x<=radius; x++)
+            needed.Add(center + new Vector2Int(x,z));
+    }
+
+    public void Stream(Vector3 pos)
+    {
+        Include(pos);
+        if (Refresh()) Physics.SyncTransforms();
+    }
+
+    public bool Refresh()
+    {
+        bool changed = false;
+        foreach (var key in needed)
+            if (!collision.ContainsKey(key))
+            {
+                Populate(key,null,art != null);
+                changed = true;
+            }
+        foreach (var key in collision.Keys)
+            if (!needed.Contains(key)) expired.Add(key);
+        foreach (var key in expired)
+        {
+            foreach (int id in obstacleIds[key])
+                if (obstacles.Remove(id,out var collider)) obstacleColliders.Remove(collider);
+            obstacleIds.Remove(key);
+            Destroy(collision[key]);
+            collision.Remove(key);
+            changed = true;
+        }
+        expired.Clear();
+        needed.Clear();
+        return changed;
+    }
+
+    void Populate(Vector2Int key) => Populate(key,null);
+
+    // Far item patches need the same obstacle positions for placement, not live colliders.
+    // solidsOnly rebuilds the same trunks on the client so interaction can test line of sight.
+    internal void Populate(Vector2Int key, Dictionary<int,WoodlandWire.ResourceNode> resourceNodes, bool solidsOnly = false)
+    {
+        var rng = new System.Random(layout.CellSeed(key.x, key.y));
+        float Next() => (float)rng.NextDouble();
+        GameObject group = null;
+        if (resourceNodes == null && (art == null || solidsOnly))
+        {
+            group = new GameObject($"Woods {key}");
+            group.transform.SetParent(root);
+            collision.Add(key,group);
+            obstacleIds.Add(key,new List<int>());
+        }
+        // Keep the original scatter and fill the woods with a jittered second
+        // layer. One candidate per ~5 m square avoids bunching all the new trunks.
+        const int original = 100, grid = 6;
+        for (int i=0; i<original+grid*grid; i++)
+        {
+            int tile = i-original;
+            bool extra = tile >= 0;
+            float u = Next(), v = Next();
+            if (extra)
+            {
+                u = (tile%grid + .16f + u*.68f)/grid;
+                v = (tile/grid + .16f + v*.68f)/grid;
+            }
+            float x = Cell * (key.x + u), z = Cell * (key.y + v);
+            float edge = layout.EdgeDistance(x,z);
+            bool interior = edge > 3 + 2 * Mathf.Sin(x*.27f + z*.33f);
+            if (extra && !interior) continue;
+            if (!extra && i >= 22 && interior) continue;
+            if (i >= 52 && edge < -12) continue;
+            // Keep the starting glade free of trunks and rocks, without advancing the cell RNG.
+            float depth = z - layout.ClearingZ;
+            if (depth*depth + x*x < 26f*26f) continue;
+            bool rock = !extra && Next() < (edge < 4 ? .09f : .23f);
+            float yaw = Next()*360, scale = .62f + .54f*Next();
+            int form = rock ? 0 : rng.Next(5);
+            // Thin the transitions identically on both peers without consuming another draw.
+            if (rock) scale *= RockScale;
+            else if (Mathf.Repeat(i*.618034f,1) >= layout.CanopyAt(x,z)) continue;
+            // Negative IDs encode the cell and the original candidate, not draw order.
+            int id = -1 - ((key.x+128)*256 + key.y+128)*256 - i;
+            if (cleared.Contains(id)) continue;
+            float h = Ground(x,z);
+            if (resourceNodes != null)
+            {
+                if (edge >= 0)
+                    resourceNodes[id] = new WoodlandWire.ResourceNode {
+                        Id = id, Position = new Vector3(x,h,z),
+                        Tool = rock ? Item.Pick : Item.Axe,
+                        Yield = rock ? new ItemStack(Item.Stone,4) : new ItemStack(Item.Wood,5)
+                    };
+            }
+            else if (!solidsOnly && art != null)
+            {
+                bool placed = rock
+                    ? art.Nature("RockLarge",x,h-.16f*RockScale,z,yaw,.23f*scale)
+                    : habitat.Tree(x,h,z,yaw,scale,form);
+                if (!placed)
+                {
+                    if (rock) art.Box(x,h+.45f*RockScale,z,1.7f*RockScale,RockScale,1.7f*RockScale,0x77756c);
+                    else
+                    {
+                        art.Drum(x,h+2,z,.46f,4,0x614933);
+                        art.Place(art.Crown,new Vector3(x,h+2,z),new Vector3(2,5,2),art.Paint(0x395635),Quaternion.identity);
+                    }
+                }
+            }
+            else if (edge >= -1)
+            {
+                var obstacle = group.AddComponent<CapsuleCollider>();
+                obstacle.height = (rock ? 1.8f : 5)*scale;
+                obstacle.radius = (rock ? .85f : .24f)*scale;
+                float sink = rock ? .15f*RockScale : .15f;
+                obstacle.center = new Vector3(x,h+obstacle.height*.5f-sink,z);
+                Bind(key,id,obstacle);
+            }
+        }
+        // Roots and saplings stay walk-through, but a swing still needs a hit volume.
+        if (art == null && group != null) PlantGrowth(key,group);
+        if (solidsOnly) return;
+        if (resourceNodes != null)
+        {
+            WoodlandRoots.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z,_,_) =>
+            {
+                if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+                resourceNodes[id] = new WoodlandWire.ResourceNode {
+                    Id = id, Position = new Vector3(x,Ground(x,z),z),
+                    Tool = Item.Axe, Yield = new ItemStack(Item.Wood,1)
+                };
+            });
+            WoodlandSaplings.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z) =>
+            {
+                if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+                resourceNodes[id] = new WoodlandWire.ResourceNode {
+                    Id = id, Position = new Vector3(x,Ground(x,z),z),
+                    Tool = Item.Axe, Yield = new ItemStack(Item.Fibre,WoodlandSaplings.Hits)
+                };
+            });
+        }
+        habitat?.Populate(key,Cell,floors.Values,cleared.Contains);
+    }
+
+    public bool TryObstacle(Collider collider, out int id) => obstacleColliders.TryGetValue(collider,out id);
+
+    public bool HidesRoot(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors.Values);
+    public bool HidesRoot(Vector3 point) => HidesRoot(point.x,point.z);
+
+    void Bind(Vector2Int key, int id, CapsuleCollider obstacle)
+    {
+        obstacles[id] = obstacle;
+        obstacleColliders[obstacle] = id;
+        obstacleIds[key].Add(id);
+    }
+
+    void PlantGrowth(Vector2Int key, GameObject group)
+    {
+        WoodlandRoots.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z,_,scale) =>
+        {
+            if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+            Bind(key,id,HitVolume(group,x,z,.26f+.1f*scale,.4f));
+        });
+        WoodlandSaplings.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z) =>
+        {
+            if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+            Bind(key,id,HitVolume(group,x,z,.22f,1.15f));
+        });
+    }
+
+    CapsuleCollider HitVolume(GameObject group, float x, float z, float radius, float height)
+    {
+        var obstacle = group.AddComponent<CapsuleCollider>();
+        obstacle.isTrigger = true;
+        obstacle.radius = radius;
+        obstacle.height = Mathf.Max(height,radius*2);
+        float h = Ground(x,z);
+        obstacle.center = new Vector3(x,h+obstacle.height*.5f,z);
+        return obstacle;
+    }
+}

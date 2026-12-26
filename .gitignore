@@ -1,0 +1,26 @@
+# Keep licensed source assets and local exports out of public repositories.
+/assets/
+/Game/Assets/Kevin Iglesias/
+/Game/Assets/Kevin Iglesias.meta
+/Game/Assets/Resources/Animpic/
+/Game/Assets/Resources/Animpic.meta
+/Game/Assets/Resources/KevinMotions/
+/Game/Assets/Resources/KevinMotions.meta
+/Game/Assets/Resources/IdleMotions/
+/Game/Assets/Resources/IdleMotions.meta
+/Game/Assets/Resources/TurnMotions/
+/Game/Assets/Resources/TurnMotions.meta
+/Game/Assets/Resources/WoodlandSound/
+/Game/Assets/Resources/WoodlandSound.meta
+/Game/Library/
+/Game/Temp/
+/Game/Obj/
+/Game/Logs/
+/Game/UserSettings/
+/Game/Builds/
+/Game/MemoryCaptures/
+/Game/*.log
+/Game/*.csproj
+/Game/*.sln*
+/Game/.vs/
+__pycache__/

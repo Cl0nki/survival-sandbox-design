@@ -1,0 +1,748 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum SiteKind : byte
+{
+    None, Flag, Fire, Floor, Wall, Chest, Bed, TurnStair, StraightStair, OuterStair,
+    WoodFence, WoodFenceA, WoodFenceB, WoodFenceCorner, Gate,
+    Barricade01, Barricade02, Barricade03, Barricade04, Barricade05, Barricade06, Barricade07, Barricade08,
+    Barricade09, Barricade10, Barricade11, Barricade12, Barricade13, Barricade14, Barricade15, Barricade16,
+    SandbagsA, SandbagsB,
+    BedA, BedB, BedC, MattressA,
+    WorkbenchA, WorkbenchB, TableA, TableB, ChairA, ChairB, ChairC, ChairD,
+    BenchA, BenchB, BenchC, BenchD, BenchE, BenchF,
+    Brazier, LampA, LampB, LampC, LampD, BonfireA, BonfireC, BonfireD,
+    BoxA, BoxB, BoxC, BoxD, BoxE, BoxF, BoxG, BarrelA, BarrelB,
+    Cabinet, Cupboard, DresserA, DresserB, FloorCabinetA, FloorCabinetB,
+    FoodShelfA, FoodShelfB, Bookshelf, ToolCabinetA, ToolCabinetB,
+    Deck, WallDoor, WallWindow
+}
+public enum WallState : byte { Solid, Doorway, Door, Window, Glass, Bars }
+public enum SiteAction : byte
+{
+    Place, Pay, Cancel, Toggle, Use, CutDoor, CutWindow, FitDoor, FitGlass, FitBars, RemoveInsert, Repair,
+    Mark, Demolish
+}
+public enum SiteResult : byte
+{
+    Planned, Paid, Completed, Cancelled, Missing, Outside, Conflict, Blocked,
+    TooFar, Moving, NotOwner, Gone, Refunded, NeedFloor, Opened, Closed,
+    ChestOpened, BedSet, Obstructed, BedBlocked, NeedRoom, NeedLanding, NeedOutside, HeightLimit,
+    WallChanged, Repaired, NeedSolid, NeedDoorway, NeedWindow, NeedInsert, NeedEmpty,
+    Marked, Unmarked, Demolished, NeedMark, HearthOpened, BenchOpened, Lit, Doused
+}
+
+// Public world state. Ownership keys never leave the server.
+[Serializable]
+public struct SiteData
+{
+    public int Id, Grid, Room;
+    // Half-tile coordinates: both even for floors, exactly one odd for edges.
+    public Vector2Int Cell;
+    public Vector3 Point;
+    public SiteKind Kind, Opening;
+    public WallState Wall;
+    public byte Rotation, Wood, Other, Open, Level, OpeningRotation;
+    // Straight stairs sit on one 1 m lane: -1, 0 or 1.
+    public sbyte Lane;
+    public byte Mark;
+    public bool Floor => Kind is SiteKind.Flag or SiteKind.Floor or SiteKind.Deck;
+    public bool Stair => Kind is SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair;
+    public bool Edge => WoodlandBuildCatalog.Wall(Kind);
+    public bool Doorway => Wall is WallState.Doorway or WallState.Door;
+    public bool Furniture => WoodlandBuildCatalog.Deployable(Kind);
+    public bool Storage => WoodlandBuildCatalog.Storage(Kind);
+    public bool Bedroll => WoodlandBuildCatalog.Bed(Kind);
+    public bool Light => WoodlandBuildCatalog.Light(Kind);
+    public bool Hearth => WoodlandBuildCatalog.Hearth(Kind);
+    public bool Workbench => WoodlandBuildCatalog.Workbench(Kind);
+    public bool Gate => WoodlandBuildCatalog.Gate(Kind);
+    public Vector2 Footprint => Kind == SiteKind.Fire ? WoodlandBuildCatalog.Footprint(Kind,false) :
+        WoodlandBuildCatalog.Footprint(Kind,Doorway);
+    public Quaternion Basis => Quaternion.Euler(0,Rotation*45,0);
+    public bool Covers(Vector3 point)
+    {
+        if (Stair || Kind == SiteKind.None || Mathf.Abs(point.y-Point.y) > 1.25f) return false;
+        var local = Quaternion.Inverse(Basis)*(point-Point);
+        var half = Footprint;
+        return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.z) <= half.y;
+    }
+    // Trees and rocks block only when their trunk or centre stands on this piece.
+    public bool ObstacleBlocks(Vector3 point)
+    {
+        if (!Floor && !Edge) return DistanceSquared(point,true) < 1f;
+        var local = Quaternion.Inverse(Basis)*(point-Point);
+        float halfX = WoodlandGrid.Half+(Edge ? .2f : 0);
+        float halfZ = Edge ? .45f : WoodlandGrid.Half;
+        return Mathf.Abs(local.x) <= halfX && Mathf.Abs(local.z) <= halfZ;
+    }
+    public int ListedWood => Kind == SiteKind.Deck ? 0 : Kind switch {
+        SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair => 5,
+        SiteKind.Flag => 7, SiteKind.Floor or SiteKind.Chest => 5, SiteKind.Bed => 2, _ => 3
+    };
+    public int ListedOther => Kind switch {
+        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, _ => 0
+    };
+    public int WoodCost => Kind == SiteKind.Deck ? 0 : ListedWood;
+    public int OtherCost => ListedOther;
+    public int SalvageWood => ListedWood/2;
+    public int SalvageOther => ListedOther/2;
+    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire => Item.Stone, _ => Item.None };
+    public bool Complete => Kind == SiteKind.Deck || Kind != SiteKind.None &&
+        Wood == WoodCost && Other == OtherCost;
+    // Ceilings appear with a closed room. Every other finished piece on the claim can be marked.
+    public bool Demolishable => Complete && Kind != SiteKind.Deck;
+
+    public float DistanceSquared(Vector3 position, bool horizontal = false)
+    {
+        var local = Quaternion.Inverse(Basis)*(position-Point);
+        if (horizontal) local.y = 0;
+        if (Floor || Edge) local.x = Mathf.Max(Mathf.Abs(local.x)-WoodlandGrid.Half,0);
+        if (Floor) local.z = Mathf.Max(Mathf.Abs(local.z)-WoodlandGrid.Half,0);
+        return local.sqrMagnitude;
+    }
+}
+
+public sealed class WoodlandSites
+{
+    public const float Radius = 30, Reach = 5f, PlaceReach = 15f, Spacing = 1.6f;
+    public sealed class Site
+    {
+        public int Owner;
+        public SiteData Data;
+        public int Revision;
+        public WoodlandChest Chest;
+        public WoodlandHearth Hearth;
+    }
+
+    readonly Dictionary<int,Site> sites = new();
+    readonly Dictionary<int,int> beds = new();
+    readonly Action<Vector3,ItemStack> drop;
+    public event Action<int> LostClaim;
+    public event Action<SiteData> DeckChanged;
+    public event Action<int> Removed;
+    int nextId, nextDeck;
+    public IEnumerable<Site> All => sites.Values;
+    public Site Get(int id) => sites.TryGetValue(id,out var site) ? site : null;
+    public int ActiveBed(int owner) => beds.TryGetValue(owner,out int id) ? id : 0;
+
+    public bool TryBedSpawn(int owner, Func<Vector3,bool> clear, out Vector3 spawn)
+    {
+        spawn = default;
+        var bed = Get(ActiveBed(owner));
+        if (bed == null || bed.Owner != owner || !bed.Data.Bedroll || !bed.Data.Complete) return false;
+        float lift = Mathf.Max(.12f,WoodlandBuildCatalog.Get(bed.Data.Kind).Height+.04f);
+        var point = bed.Data.Point+Vector3.up*lift;
+        if (!clear(point)) return false;
+        spawn = point;
+        return true;
+    }
+
+    public WoodlandSites(Action<Vector3,ItemStack> drop) => this.drop = drop;
+
+    public int NextId => nextId;
+    public int NextDeck => nextDeck;
+
+    public void RestoreIds(int siteId, int deckId)
+    {
+        nextId = Math.Max(0,siteId);
+        nextDeck = Math.Max(0,deckId);
+    }
+
+    public void RestoreSite(int owner, SiteData data, int revision, WoodlandChest chest, WoodlandHearth hearth)
+    {
+        sites[data.Id] = new Site { Owner = owner, Data = data, Revision = Math.Max(1,revision), Chest = chest, Hearth = hearth };
+        if (data.Id > 0) nextId = Math.Max(nextId,data.Id);
+        if (data.Id < 0) nextDeck = Math.Max(nextDeck,-data.Id);
+    }
+
+    public void RestoreBed(int owner, int bed) => beds[owner] = bed;
+
+    public static float DistanceSquared(Vector3 a, Vector3 b)
+    {
+        float x = a.x-b.x, z = a.z-b.z;
+        return x*x+z*z;
+    }
+
+    public static bool InClaim(SiteData flag, Vector3 point)
+    {
+        var local = Quaternion.Inverse(flag.Basis)*(point-flag.Point);
+        return Mathf.Abs(local.x) <= Radius && Mathf.Abs(local.z) <= Radius;
+    }
+
+    // A finished flag occupies its whole square. Neither pole may stand in the other claim.
+    public static bool FlagsShareGround(SiteData a, SiteData b) =>
+        InClaim(a,b.Point) || InClaim(b,a.Point);
+
+    public static bool ClaimsOverlap(SiteData a, SiteData b)
+    {
+        var delta = b.Point-a.Point;
+        return !Separated(a,b,delta,a.Basis*Vector3.right) &&
+            !Separated(a,b,delta,a.Basis*Vector3.forward) &&
+            !Separated(a,b,delta,b.Basis*Vector3.right) &&
+            !Separated(a,b,delta,b.Basis*Vector3.forward);
+    }
+
+    static bool Separated(SiteData a, SiteData b, Vector3 delta, Vector3 axis) =>
+        Mathf.Abs(Vector3.Dot(delta,axis)) >= ClaimExtent(a,axis)+ClaimExtent(b,axis);
+
+    static float ClaimExtent(SiteData flag, Vector3 axis) =>
+        Radius*(Mathf.Abs(Vector3.Dot(flag.Basis*Vector3.right,axis))+
+            Mathf.Abs(Vector3.Dot(flag.Basis*Vector3.forward,axis)));
+
+    public static SiteResult Layout(IEnumerable<Site> nearby, int owner, SiteKind kind, Vector3 point,
+        byte rotation, out SiteData plan, Func<float,float,float> ground = null)
+    {
+        plan = new SiteData { Kind = kind, Point = point, Rotation = rotation, Wall = WoodlandBuildCatalog.Frame(kind) };
+        if (rotation >= 8 || kind == SiteKind.None || kind == SiteKind.Deck || !WoodlandBuildCatalog.Known(kind))
+            return SiteResult.Blocked;
+        if (!float.IsFinite(point.sqrMagnitude)) return SiteResult.TooFar;
+        if (plan.Stair)
+        {
+            if (rotation%2 != 0) return SiteResult.Blocked;
+            var snap = WoodlandStairs.Snap(nearby,owner,ref plan);
+            if (snap != SiteResult.Planned) return snap;
+        }
+        if (kind == SiteKind.Floor || plan.Edge)
+        {
+            var snap = WoodlandGrid.Snap(nearby,owner,ref plan);
+            if (snap != SiteResult.Planned) return snap;
+        }
+        if (plan.Furniture)
+        {
+            var snap = WoodlandGrid.SnapFurniture(nearby,owner,ref plan,ground);
+            if (snap != SiteResult.Planned) return snap;
+        }
+        return Check(nearby,owner,plan);
+    }
+
+    public struct FenceMark
+    {
+        public SiteData Plan;
+        public SiteResult Result;
+        public byte Turn;
+    }
+
+    // Held pointer: one straight run on the claim grid. Short movement keeps the chosen facing.
+    public static void FenceStroke(IEnumerable<Site> nearby, int owner, SiteKind kind, Vector3 from, Vector3 to,
+        byte rotation, byte flip, Vector3 player, List<Site> scratch, List<FenceMark> marks,
+        Func<float,float,float> ground = null)
+    {
+        scratch.Clear();
+        marks.Clear();
+        if (!WoodlandBuildCatalog.FenceLine(kind)) return;
+        float span = WoodlandBuildCatalog.Get(kind).Footprint.x*2f;
+        if (span <= .01f) return;
+        foreach (var site in nearby) scratch.Add(site);
+
+        bool Accept(SiteData plan, SiteResult result, byte turn)
+        {
+            if (result == SiteResult.Planned && !(plan.DistanceSquared(player) <= PlaceReach*PlaceReach))
+                result = SiteResult.TooFar;
+            marks.Add(new FenceMark { Plan = plan, Result = result, Turn = turn });
+            if (result != SiteResult.Planned) return false;
+            plan.Id = -marks.Count;
+            scratch.Add(new Site { Owner = owner, Data = plan });
+            return true;
+        }
+
+        var probeResult = Layout(scratch,owner,kind,from,rotation,out var probe,ground);
+        var flat = to-from;
+        flat.y = 0;
+        bool line = flat.sqrMagnitude >= span*span*.25f;
+        byte turn = rotation;
+        var anchor = probe;
+        var anchorResult = probeResult;
+        var axis = probe.Basis*Vector3.right;
+        if (line && probeResult == SiteResult.Planned &&
+            Layout(scratch,owner,kind,from,0,out var claimPlan,ground) == SiteResult.Planned)
+        {
+            byte claim = claimPlan.Rotation;
+            var claimBasis = Quaternion.Euler(0,claim*45f,0);
+            var drag = Quaternion.Inverse(claimBasis)*flat;
+            bool alongX = Mathf.Abs(drag.x) >= Mathf.Abs(drag.z);
+            turn = FenceTurn(claim,alongX,probe.Basis*Vector3.forward,flip);
+            anchorResult = Layout(scratch,owner,kind,from,turn,out anchor,ground);
+            axis = alongX ? claimBasis*Vector3.right : claimBasis*Vector3.forward;
+            if (anchorResult != SiteResult.Planned)
+            {
+                Accept(anchor,anchorResult,turn);
+                return;
+            }
+        }
+        if (!Accept(anchor,anchorResult,turn) || !line) return;
+        int steps = Mathf.Clamp(RoundAway(Vector3.Dot(to-anchor.Point,axis)/span),-16,16);
+        int dir = steps > 0 ? 1 : steps < 0 ? -1 : 0;
+        for (int i = dir; dir != 0 && i != steps+dir; i += dir)
+        {
+            var aim = anchor.Point+axis*(i*span);
+            var result = Layout(scratch,owner,kind,aim,turn,out var plan,ground);
+            if (!Accept(plan,result,turn)) return;
+        }
+    }
+
+    static byte FenceTurn(byte claim, bool alongX, Vector3 prefer, byte flip)
+    {
+        byte unflipped = (byte)((claim+(alongX ? 0 : 2))%8);
+        byte flipped = (byte)((unflipped+4)%8);
+        var open = Quaternion.Euler(0,unflipped*45f,0)*Vector3.forward;
+        var shut = Quaternion.Euler(0,flipped*45f,0)*Vector3.forward;
+        byte world = Vector3.Dot(open,prefer) >= Vector3.Dot(shut,prefer) ? unflipped : flipped;
+        world = (byte)((world+flip)%8);
+        return (byte)((world-claim+8)%8);
+    }
+
+    static int RoundAway(float value)
+    {
+        float sign = value < 0 ? -1 : 1;
+        return (int)(sign*Math.Floor(Math.Abs(value)+.5f));
+    }
+
+    static bool SameOpening(SiteData wall, SiteKind kind)
+    {
+        var frame = WoodlandBuildCatalog.Frame(kind);
+        return frame == WallState.Doorway ? wall.Doorway :
+            frame == WallState.Window ? wall.Wall is WallState.Window or WallState.Glass or WallState.Bars :
+            wall.Wall == WallState.Solid;
+    }
+
+    // A finished wall keeps its edge. Another wall type may replace it in place.
+    public static bool CanReplace(Site site, int owner, SiteData plan) =>
+        plan.Edge && site.Data.Edge && site.Owner == owner && site.Data.Complete &&
+        site.Data.Grid == plan.Grid && site.Data.Level == plan.Level && site.Data.Cell == plan.Cell &&
+        !SameOpening(site.Data,plan.Kind);
+
+    static SiteData Replaced(SiteData wall, SiteKind kind)
+    {
+        wall.Kind = kind;
+        wall.Wall = WoodlandBuildCatalog.Frame(kind);
+        wall.Open = 0;
+        return wall;
+    }
+
+    static SiteResult Check(IEnumerable<Site> nearby, int owner, SiteData plan)
+    {
+        bool claimed = false;
+        Site replace = null;
+        foreach (var site in nearby)
+        {
+            var data = site.Data;
+            if (data.Id == plan.Id) continue;
+            if (WoodlandGrid.Overlaps(data,plan))
+            {
+                if (replace == null && CanReplace(site,owner,plan)) { replace = site; continue; }
+                return SiteResult.Blocked;
+            }
+            if (data.Kind != SiteKind.Flag || !data.Complete) continue;
+            if (owner == site.Owner && (plan.Grid == 0 || plan.Grid == data.Id) && InClaim(data,plan.Point)) claimed = true;
+            if (plan.Kind == SiteKind.Flag && (FlagsShareGround(plan,data) ||
+                owner != site.Owner && ClaimsOverlap(plan,data)))
+                return SiteResult.Conflict;
+        }
+        if (replace != null)
+        {
+            var next = Replaced(replace.Data,plan.Kind);
+            foreach (var site in nearby)
+                if (site.Data.Id != next.Id && (site.Data.Furniture || site.Data.Stair) &&
+                    WoodlandGrid.Overlaps(site.Data,next)) return SiteResult.Blocked;
+        }
+        return plan.Kind == SiteKind.Flag || claimed ? SiteResult.Planned : SiteResult.Outside;
+    }
+
+    public int LastPlaced { get; private set; }
+
+    public SiteResult Place(int owner, Vector3 player, SiteKind kind, Vector3 point, byte rotation,
+        Func<SiteData,bool> free = null, Func<float,float,float> ground = null)
+    {
+        var result = Layout(All,owner,kind,point,rotation,out var plan,ground);
+        if (result != SiteResult.Planned) return result;
+        if (!(plan.DistanceSquared(player) <= PlaceReach*PlaceReach)) return SiteResult.TooFar;
+        if (free != null && !free(plan)) return SiteResult.Blocked;
+        if (plan.Edge)
+        {
+            foreach (var site in All)
+            {
+                if (!CanReplace(site,owner,plan)) continue;
+                site.Data = Replaced(site.Data,kind);
+                site.Revision++;
+                LastPlaced = site.Data.Id;
+                return SiteResult.WallChanged;
+            }
+        }
+        int id = ++nextId;
+        plan.Id = id;
+        if (kind == SiteKind.Flag) plan.Grid = id;
+        sites.Add(id,new Site { Owner = owner, Revision = 1, Data = plan });
+        LastPlaced = id;
+        return SiteResult.Planned;
+    }
+
+    static int Pay(WoodlandInventory bag, Item kind, int needed)
+    {
+        int paid = 0;
+        for (int i=0; i<WoodlandInventory.Size && paid < needed; i++)
+            if (bag[i].Kind == kind)
+                while (paid < needed && bag[i].Count > 0)
+                    paid += bag.Drop(i,false).Count;
+        return paid;
+    }
+
+    void Refund(SiteData plan)
+    {
+        Forget(plan.Id);
+        if (plan.Wood > 0) drop(plan.Point+Vector3.left*.28f,new ItemStack(Item.Wood,plan.Wood));
+        if (plan.Other > 0) drop(plan.Point+Vector3.right*.28f,new ItemStack(plan.Material,plan.Other));
+    }
+
+    void Forget(int id)
+    {
+        if (!sites.Remove(id)) return;
+        foreach (var owner in new List<int>(beds.Keys))
+            if (beds[owner] == id) beds.Remove(owner);
+        Removed?.Invoke(id);
+    }
+
+    void DropSalvage(SiteData plan)
+    {
+        if (plan.SalvageWood > 0) drop(plan.Point+Vector3.left*.28f,new ItemStack(Item.Wood,plan.SalvageWood));
+        if (plan.SalvageOther > 0) drop(plan.Point+Vector3.right*.28f,new ItemStack(plan.Material,plan.SalvageOther));
+    }
+
+    void GiveSalvage(WoodlandInventory bag, SiteData plan)
+    {
+        void Give(Item kind, int count, Vector3 offset)
+        {
+            if (count <= 0 || kind == Item.None) return;
+            var stack = new ItemStack(kind,count);
+            if (bag.Receive(stack) != BagResult.Ok) drop(plan.Point+offset,stack);
+        }
+        Give(Item.Wood,plan.SalvageWood,Vector3.left*.28f);
+        Give(plan.Material,plan.SalvageOther,Vector3.right*.28f);
+    }
+
+    void SpillChest(Site site)
+    {
+        if (site.Chest != null)
+        {
+            for (int i=0; i<WoodlandChest.Size; i++)
+                if (site.Chest[i].Count > 0) drop(site.Data.Point,site.Chest[i]);
+            site.Chest = null;
+        }
+        if (site.Hearth == null) return;
+        for (int i=0; i<WoodlandHearth.Size; i++)
+            if (site.Hearth[i].Count > 0) drop(site.Data.Point,site.Hearth[i]);
+        site.Hearth = null;
+    }
+
+    bool FloorAt(int grid, int level, Vector2Int cell, out SiteData floor)
+    {
+        floor = default;
+        foreach (var site in sites.Values)
+        {
+            var data = site.Data;
+            if (!data.Complete || !data.Floor || data.Grid != grid || data.Level != level || data.Cell != cell) continue;
+            floor = data;
+            return true;
+        }
+        return false;
+    }
+
+    bool Supported(SiteData data)
+    {
+        if (data.Kind == SiteKind.Deck)
+            return FloorAt(data.Grid,data.Level-1,data.Cell,out var below) && below.Room != 0;
+        if (data.Edge)
+        {
+            var a = data.Cell;
+            var b = data.Cell;
+            if ((data.Cell.x&1) != 0) { a.x--; b.x++; }
+            else { a.y--; b.y++; }
+            return FloorAt(data.Grid,data.Level,a,out _) || FloorAt(data.Grid,data.Level,b,out _);
+        }
+        if (data.Stair || data.Furniture) return FloorAt(data.Grid,data.Level,data.Cell,out _);
+        return true;
+    }
+
+    // Removing a wall can open a room, and removing a floor takes its support away.
+    // Upper decks and anything that stood on them then come down with half their listed yield.
+    void Settle(int grid)
+    {
+        for (int pass=0; pass<WoodlandStairs.Stories+2; pass++)
+        {
+            for (int level=0; level<WoodlandStairs.Stories; level++)
+                WoodlandGrid.UpdateRooms(All,grid,level);
+            var doomed = new List<Site>();
+            foreach (var site in sites.Values)
+            {
+                var data = site.Data;
+                if (data.Grid != grid || data.Kind == SiteKind.Flag || data.Floor && data.Kind != SiteKind.Deck) continue;
+                if (!Supported(data)) doomed.Add(site);
+            }
+            if (doomed.Count == 0)
+            {
+                var floors = new List<SiteData>();
+                foreach (var site in sites.Values)
+                    if (site.Data.Grid == grid && site.Data.Floor && site.Data.Complete)
+                        floors.Add(site.Data);
+                foreach (var floor in floors) UpdateDecks(floor);
+                return;
+            }
+            foreach (var site in doomed)
+            {
+                SpillChest(site);
+                DropSalvage(site.Data);
+                Forget(site.Data.Id);
+            }
+        }
+    }
+
+    // Preview and commit use the same transitions. A cut never replaces the
+    // structural edge, so it cannot invalidate rooms or the storeys above it.
+    public static SiteResult EditWall(IEnumerable<Site> nearby, SiteData wall, SiteAction action, out SiteData next)
+    {
+        next = wall;
+        if (!wall.Edge || !wall.Complete) return SiteResult.Gone;
+        switch (action)
+        {
+            case SiteAction.CutDoor:
+            case SiteAction.CutWindow:
+                if (wall.Wall != WallState.Solid) return SiteResult.NeedSolid;
+                next.Wall = action == SiteAction.CutDoor ? WallState.Doorway : WallState.Window;
+                foreach (var site in nearby)
+                    if (site.Data.Id != wall.Id && (site.Data.Furniture || site.Data.Stair) &&
+                        WoodlandGrid.Overlaps(site.Data,next)) return SiteResult.Blocked;
+                break;
+            case SiteAction.FitDoor:
+                if (wall.Wall != WallState.Doorway) return SiteResult.NeedDoorway;
+                next.Wall = WallState.Door;
+                break;
+            case SiteAction.FitGlass:
+            case SiteAction.FitBars:
+                if (wall.Wall != WallState.Window) return SiteResult.NeedWindow;
+                next.Wall = action == SiteAction.FitGlass ? WallState.Glass : WallState.Bars;
+                break;
+            case SiteAction.RemoveInsert:
+                if (wall.Wall is not (WallState.Door or WallState.Glass or WallState.Bars)) return SiteResult.NeedInsert;
+                next.Wall = wall.Doorway ? WallState.Doorway : WallState.Window;
+                break;
+            case SiteAction.Repair:
+                if (wall.Wall is not (WallState.Doorway or WallState.Window)) return SiteResult.NeedEmpty;
+                next.Wall = WallState.Solid;
+                return SiteResult.Repaired;
+            default: return SiteResult.Gone;
+        }
+        next.Open = 0;
+        return SiteResult.WallChanged;
+    }
+
+    // The same volumes the demolish cursor uses. Walls keep their wide panel;
+    // floors stay a thin slab so pieces standing on them can be aimed.
+    public static bool DemolishHit(SiteData data, Ray ray, out float distance)
+    {
+        distance = 0;
+        if (!data.Demolishable) return false;
+        var inv = Quaternion.Inverse(data.Basis);
+        var local = new Ray(inv*(ray.origin-data.Point),inv*ray.direction);
+        bool hit = false;
+        if (data.Edge)
+            Consider(new Bounds(new Vector3(0,1.4f,0),new Vector3(4,2.8f,.2f)),local,ref distance,ref hit);
+        else if (data.Floor)
+        {
+            var span = data.Footprint*2;
+            Consider(new Bounds(new Vector3(0,.2f,0),new Vector3(span.x,.4f,span.y)),local,ref distance,ref hit);
+            if (data.Kind == SiteKind.Flag)
+                Consider(new Bounds(new Vector3(0,WoodlandGrid.FlagHeight*.5f,0),
+                    new Vector3(.45f,WoodlandGrid.FlagHeight,.45f)),local,ref distance,ref hit);
+        }
+        else
+        {
+            var piece = WoodlandBuildCatalog.Get(data.Kind);
+            var span = data.Footprint*2;
+            float height = Mathf.Max(piece.Height,.45f);
+            Consider(new Bounds(new Vector3(0,height*.5f,0),
+                new Vector3(Mathf.Max(span.x,.7f),height,Mathf.Max(span.y,.7f))),local,ref distance,ref hit);
+        }
+        return hit;
+    }
+
+    static void Consider(Bounds bounds, Ray ray, ref float distance, ref bool hit)
+    {
+        if (!bounds.IntersectRay(ray,out float span) || span < 0 || hit && span >= distance) return;
+        distance = span;
+        hit = true;
+    }
+
+    public SiteResult Interact(int owner, Vector3 player, int id, SiteAction action, WoodlandInventory bag)
+    {
+        var site = Get(id);
+        if (site == null) return SiteResult.Gone;
+        if (action == SiteAction.Use && site.Data.Complete &&
+            (site.Data.Storage || site.Data.Bedroll || site.Data.Hearth || site.Data.Workbench))
+        {
+            if (!(site.Data.DistanceSquared(player) <= Reach*Reach)) return SiteResult.TooFar;
+            if (site.Data.Storage) return SiteResult.ChestOpened;
+            if (site.Data.Hearth) return SiteResult.HearthOpened;
+            if (site.Data.Workbench) return SiteResult.BenchOpened;
+            if (site.Owner != owner) return SiteResult.NotOwner;
+            beds[owner] = id;
+            return SiteResult.BedSet;
+        }
+        if (action == SiteAction.Toggle && site.Data.Complete && site.Data.Hearth)
+        {
+            if (!(site.Data.DistanceSquared(player) <= Reach*Reach)) return SiteResult.TooFar;
+            if (site.Hearth == null || !site.Hearth.Toggle()) return SiteResult.Missing;
+            site.Data.Open = (byte)(site.Hearth.Lit ? 1 : 0);
+            site.Revision++;
+            return site.Hearth.Lit ? SiteResult.Lit : SiteResult.Doused;
+        }
+        if (site.Owner != owner) return SiteResult.NotOwner;
+        var plan = site.Data;
+        if (action is SiteAction.Mark or SiteAction.Demolish)
+        {
+            if (!plan.Demolishable) return SiteResult.Gone;
+            if (!((player-plan.Point).sqrMagnitude <= Reach*Reach)) return SiteResult.TooFar;
+            if (action == SiteAction.Mark)
+            {
+                site.Data.Mark ^= 1;
+                site.Revision++;
+                return site.Data.Mark != 0 ? SiteResult.Marked : SiteResult.Unmarked;
+            }
+            if (plan.Mark == 0) return SiteResult.NeedMark;
+            GiveSalvage(bag,plan);
+            SpillChest(site);
+            Forget(plan.Id);
+            if (plan.Grid != 0) Settle(plan.Grid);
+            return SiteResult.Demolished;
+        }
+        if (plan.Complete && (plan.Edge || plan.Gate))
+        {
+            if (!((player-plan.Point).sqrMagnitude <= Reach*Reach)) return SiteResult.TooFar;
+            if (action == SiteAction.Toggle && (plan.Wall == WallState.Door || plan.Gate))
+            {
+                site.Data.Open ^= 1;
+                site.Revision++;
+                return site.Data.Open != 0 ? SiteResult.Opened : SiteResult.Closed;
+            }
+            if (plan.Gate) return SiteResult.Gone;
+            var result = EditWall(All,plan,action,out var next);
+            if (result is not (SiteResult.WallChanged or SiteResult.Repaired)) return result;
+            if (result == SiteResult.Repaired && WoodlandBuildCatalog.ChargeMaterials && Pay(bag,Item.Wood,1) == 0)
+                return SiteResult.Missing;
+            site.Data = next;
+            site.Revision++;
+            return result;
+        }
+        if (plan.Complete) return SiteResult.Gone;
+        if (!(plan.DistanceSquared(player) <= Reach*Reach)) return SiteResult.TooFar;
+        if (action == SiteAction.Cancel)
+        {
+            Refund(plan);
+            return SiteResult.Cancelled;
+        }
+        if (action != SiteAction.Pay) return SiteResult.Gone;
+        var valid = Check(All,owner,plan);
+        if (valid != SiteResult.Planned) return valid;
+        if (!WoodlandBuildCatalog.ChargeMaterials)
+        {
+            plan.Wood = (byte)plan.WoodCost;
+            plan.Other = (byte)plan.OtherCost;
+        }
+        else
+        {
+            int wood = Pay(bag,Item.Wood,plan.WoodCost-plan.Wood);
+            int other = Pay(bag,plan.Material,plan.OtherCost-plan.Other);
+            if (wood+other == 0) return SiteResult.Missing;
+            plan.Wood += (byte)wood;
+            plan.Other += (byte)other;
+        }
+        site.Data = plan;
+        site.Revision++;
+        if (plan.Complete && plan.Storage) site.Chest = new WoodlandChest();
+        if (plan.Complete && plan.Hearth) site.Hearth = new WoodlandHearth();
+        if (plan.Complete && plan.Bedroll) beds[owner] = id;
+        if (plan.Complete && plan.Kind == SiteKind.Flag) ResolveClaims(site);
+        if (plan.Complete && plan.Grid != 0 && !plan.Furniture) UpdateDecks(plan);
+        return plan.Complete ? SiteResult.Completed : SiteResult.Paid;
+    }
+
+    // A ceiling is a real tile, but never a paid plan. Negative IDs keep the
+    // generated tiles independent of the sequence of player-created sites.
+    void UpdateDecks(SiteData plan)
+    {
+        if (!plan.Stair) WoodlandGrid.UpdateRooms(All,plan.Grid,plan.Level);
+        var decks = new Dictionary<Vector2Int,Site>();
+        var stairs = new Dictionary<Vector2Int,SiteData>();
+        var closed = new List<Site>();
+        foreach (var site in All)
+        {
+            var data = site.Data;
+            if (!data.Complete || data.Grid != plan.Grid) continue;
+            if (data.Floor && data.Level == plan.Level+1) decks.Add(data.Cell,site);
+            if (data.Level != plan.Level) continue;
+            if (data.Stair) stairs.Add(data.Cell,data);
+            if (data.Floor && data.Room != 0) closed.Add(site);
+        }
+        foreach (var deck in decks.Values)
+        {
+            bool keep = false;
+            foreach (var floor in closed)
+                if (floor.Data.Cell == deck.Data.Cell) { keep = true; break; }
+            if (keep) continue;
+            SpillChest(deck);
+            Forget(deck.Data.Id);
+        }
+        foreach (var floor in closed)
+        {
+            var tile = floor.Data;
+            if (!decks.TryGetValue(tile.Cell,out var deck) || !sites.ContainsKey(deck.Data.Id))
+            {
+                deck = new Site { Owner = floor.Owner, Data = new SiteData {
+                    Kind = SiteKind.Deck, Id = --nextDeck, Grid = tile.Grid, Cell = tile.Cell,
+                    Point = tile.Point+Vector3.up*WoodlandStairs.Rise, Level = (byte)(tile.Level+1),
+                    Rotation = tile.Rotation
+                }};
+                sites.Add(deck.Data.Id,deck);
+            }
+            stairs.TryGetValue(tile.Cell,out var stair);
+            byte openingRotation = stair.Stair ? stair.Rotation : tile.Rotation;
+            if (deck.Revision != 0 && deck.Data.Opening == stair.Kind && deck.Data.Lane == stair.Lane &&
+                deck.Data.OpeningRotation == openingRotation) continue;
+            deck.Data.Opening = stair.Kind;
+            deck.Data.Lane = stair.Lane;
+            deck.Data.OpeningRotation = openingRotation;
+            deck.Revision++;
+            DeckChanged?.Invoke(deck.Data);
+        }
+        foreach (var site in All)
+        {
+            var stair = site.Data;
+            if (!stair.Stair || stair.Grid != plan.Grid) continue;
+            int room = 0;
+            foreach (var floor in All)
+                if (floor.Data.Floor && floor.Data.Complete && floor.Data.Grid == stair.Grid &&
+                    floor.Data.Level == stair.Level && floor.Data.Cell == stair.Cell)
+                { room = floor.Data.Room; break; }
+            if (stair.Room == room) continue;
+            site.Data.Room = room;
+            site.Revision++;
+        }
+    }
+
+    // Called synchronously when a flag finishes, before processing another request.
+    // Pending flags never reserve territory. First completed claim wins.
+    void ResolveClaims(Site winner)
+    {
+        var lost = new List<Site>();
+        foreach (var site in sites.Values)
+            if (site.Data.Id != winner.Data.Id && site.Data.Kind == SiteKind.Flag && !site.Data.Complete &&
+                (FlagsShareGround(site.Data,winner.Data) ||
+                    site.Owner != winner.Owner && ClaimsOverlap(site.Data,winner.Data)))
+                lost.Add(site);
+        foreach (var site in lost)
+        {
+            Refund(site.Data);
+            LostClaim?.Invoke(site.Owner);
+        }
+    }
+}

@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// First firearm: a hunting pistol. The round leaves the muzzle and flies until it hits.
+public static class WoodlandGun
+{
+    public const float Damage = .55f, Speed = 112, Gravity = 9.81f, Life = .52f;
+    public const float Range = 58, FireInterval = .32f, ReloadSeconds = 1.55f;
+    public const int Magazine = 8;
+    public const float PlayerRadius = .34f, PlayerHeight = 1.72f, CrouchHeight = 1.12f;
+    public const float ScareRange = 26, BoarHear = 22;
+
+    public static Vector3 Muzzle(Vector3 feet, float aim, float pitch, float lean, bool crouch)
+    {
+        var eye = WoodlandSight.Eye(feet,aim,lean,crouch);
+        var dir = Quaternion.Euler(-pitch,aim,0)*Vector3.forward;
+        return eye+dir*.42f;
+    }
+
+    public static Vector3 AimDir(float aim, float pitch) =>
+        Quaternion.Euler(-pitch,aim,0)*Vector3.forward;
+
+    public static bool HitsBody(Vector3 from, Vector3 to, Vector3 feet, float radius, float height) =>
+        WoodlandVolley.Hits(from,to,feet,radius,height);
+}
+
+public sealed class WoodlandPistol
+{
+    public int Loaded;
+    public double NextShot, ReloadUntil;
+
+    public void Restore(int loaded)
+    {
+        Loaded = Math.Clamp(loaded,0,WoodlandGun.Magazine);
+        NextShot = ReloadUntil = 0;
+    }
+
+    public bool Reloading(double now) => now < ReloadUntil;
+
+    public BagResult Reload(WoodlandInventory bag, double now)
+    {
+        if (bag.Equipped != Item.Pistol) return BagResult.Missing;
+        if (Reloading(now)) return BagResult.Busy;
+        if (Loaded >= WoodlandGun.Magazine) return BagResult.Ok;
+        int need = WoodlandGun.Magazine-Loaded;
+        int have = bag.Count(Item.Bullet);
+        if (have <= 0) return BagResult.Missing;
+        int take = Math.Min(need,have);
+        var spent = bag.Consume(Item.Bullet,take);
+        if (spent != BagResult.Ok) return spent;
+        Loaded += take;
+        ReloadUntil = now+WoodlandGun.ReloadSeconds;
+        return BagResult.Ok;
+    }
+
+    public BagResult Fire(WoodlandInventory bag, bool sprinting, double now)
+    {
+        if (sprinting) return BagResult.Busy;
+        if (bag.Equipped != Item.Pistol) return BagResult.Missing;
+        if (Reloading(now) || now < NextShot) return BagResult.Busy;
+        if (Loaded <= 0)
+        {
+            if (bag.Count(Item.Bullet) > 0) return Reload(bag,now);
+            return BagResult.Missing;
+        }
+        Loaded--;
+        NextShot = now+WoodlandGun.FireInterval;
+        return BagResult.Ok;
+    }
+}

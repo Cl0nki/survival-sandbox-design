@@ -1,0 +1,1533 @@
+{
+  "charge": true,
+  "tabs": {
+    "Parts": "Rohbau",
+    "Walls": "Türen & Fenster",
+    "Stairs": "Treppen",
+    "Furniture": "Einrichtung",
+    "Storage": "Lager",
+    "Lighting": "Feuer & Licht",
+    "Fences": "Zäune & Tore",
+    "Defense": "Barrikaden",
+    "Auto": "Automatisch",
+    "Props": "Zurückgestellt"
+  },
+  "pieces": [
+    {
+      "id": "Flag",
+      "title": "Fundament mit Flagge",
+      "hint": "Eigene Baufläche abstecken",
+      "mesh": "SM_Floor_Lvl_1",
+      "width": 4.0,
+      "depth": 4.0,
+      "height": 3.0,
+      "tab": "Parts",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 7,
+        "other": 3,
+        "material": "Fibre"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Floor",
+      "title": "Holzfundament",
+      "hint": "Im 4-m-Raster platzieren",
+      "mesh": "SM_Floor_Lvl_1",
+      "width": 4.0,
+      "depth": 4.0,
+      "height": 3.0,
+      "tab": "Parts",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 5,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Wall",
+      "title": "Holzwand",
+      "hint": "Kante oder fertige Öffnungswand anvisieren",
+      "mesh": "SM_Wall_Lvl_1",
+      "width": 4.0,
+      "depth": 0.28,
+      "height": 2.8,
+      "tab": "Parts",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "WallDoor",
+      "title": "Wand mit Türaussparung",
+      "hint": "Kante oder fertige Wand anvisieren",
+      "mesh": "",
+      "width": 4.0,
+      "depth": 0.56,
+      "height": 2.8,
+      "tab": "Parts",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "WallWindow",
+      "title": "Wand mit Fensteraussparung",
+      "hint": "Kante oder fertige Wand anvisieren",
+      "mesh": "",
+      "width": 4.0,
+      "depth": 0.28,
+      "height": 2.8,
+      "tab": "Parts",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "TurnStair",
+      "title": "Ecktreppe",
+      "hint": "1 Raumfeld",
+      "mesh": "",
+      "width": 4.0,
+      "depth": 4.0,
+      "height": 3.0,
+      "tab": "Stairs",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 5,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "StraightStair",
+      "title": "Treppe",
+      "hint": "4×4-Raster, innen und außen",
+      "mesh": "",
+      "width": 4.0,
+      "depth": 4.0,
+      "height": 3.0,
+      "tab": "Stairs",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 5,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Bed",
+      "title": "Schlafsack",
+      "hint": "Startpunkt",
+      "mesh": "SM_Sleeping_Bag",
+      "width": 1.02,
+      "depth": 2.44,
+      "height": 0.24,
+      "tab": "Furniture",
+      "role": "Bed",
+      "light": 0.0,
+      "cost": {
+        "wood": 2,
+        "other": 6,
+        "material": "Fibre"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "BedB",
+      "title": "Einzelbett",
+      "hint": "Startpunkt",
+      "mesh": "SM_Bed_01",
+      "width": 1.04,
+      "depth": 2.0,
+      "height": 1.07,
+      "tab": "Furniture",
+      "role": "Bed",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "WorkbenchA",
+      "title": "Werkbank",
+      "hint": "Arbeitstisch",
+      "mesh": "SM_Workbench_01",
+      "width": 2.06,
+      "depth": 0.9,
+      "height": 1.74,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "BoxA",
+      "title": "Lagerkiste",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_01",
+      "width": 1.02,
+      "depth": 0.98,
+      "height": 1.0,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "BarrelA",
+      "title": "Lagerfass",
+      "hint": "20 Plätze",
+      "mesh": "SM_Barrel",
+      "width": 0.48,
+      "depth": 0.48,
+      "height": 0.79,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "FoodShelfB",
+      "title": "Vorratsregal",
+      "hint": "20 Plätze",
+      "mesh": "SM_Food_Shelf_02",
+      "width": 1.84,
+      "depth": 0.7,
+      "height": 2.37,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "BonfireA",
+      "title": "Kleines Lagerfeuer",
+      "hint": "Feuerstelle im Steinring",
+      "mesh": "SM_Bonfire_01",
+      "width": 1.6,
+      "depth": 1.38,
+      "height": 0.47,
+      "tab": "Lighting",
+      "role": "Light",
+      "light": 12.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "BonfireC",
+      "title": "Großes Lagerfeuer",
+      "hint": "Feuerstelle mit Dreibein",
+      "mesh": "SM_Bonfire_03",
+      "width": 2.2,
+      "depth": 2.08,
+      "height": 1.55,
+      "tab": "Lighting",
+      "role": "Light",
+      "light": 12.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Brazier",
+      "title": "Grill",
+      "hint": "Lichtquelle",
+      "mesh": "SM_Brazier",
+      "width": 1.08,
+      "depth": 0.54,
+      "height": 1.07,
+      "tab": "Lighting",
+      "role": "Light",
+      "light": 10.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "LampA",
+      "title": "Baustrahler",
+      "hint": "Frei platzieren und ausrichten",
+      "mesh": "SM_Lamp_01",
+      "width": 0.32,
+      "depth": 0.26,
+      "height": 0.46,
+      "tab": "Lighting",
+      "role": "Light",
+      "light": 14.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "WoodFence",
+      "title": "Palisade",
+      "hint": "Holzpalisade",
+      "mesh": "SM_Wood_Fence",
+      "width": 2.0,
+      "depth": 0.46,
+      "height": 3.26,
+      "tab": "Fences",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "WoodFenceA",
+      "title": "Holzzaun mit Draht",
+      "hint": "Stacheldraht",
+      "mesh": "SM_Wooden_Fence_01",
+      "width": 3.0,
+      "depth": 0.36,
+      "height": 2.43,
+      "tab": "Fences",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Barricade05",
+      "title": "Kleine Spießsperre",
+      "hint": "Mit Steinen befestigt",
+      "mesh": "SM_Barricades_05",
+      "width": 1.56,
+      "depth": 1.18,
+      "height": 0.96,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Barricade06",
+      "title": "Kreuzsperre",
+      "hint": "Gekreuzte Holzspieße",
+      "mesh": "SM_Barricades_06",
+      "width": 3.2,
+      "depth": 2.22,
+      "height": 2.34,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Barricade08",
+      "title": "Pfahlwand",
+      "hint": "Hohe, dichte Holzpfähle",
+      "mesh": "SM_Barricades_08",
+      "width": 3.16,
+      "depth": 0.64,
+      "height": 2.86,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Barricade15",
+      "title": "Holzbarriere",
+      "hint": "Gestapelte Baumstämme",
+      "mesh": "SM_Barricades_15",
+      "width": 3.0,
+      "depth": 0.52,
+      "height": 1.21,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "SandbagsA",
+      "title": "Sandsackstapel",
+      "hint": "Hoher, schmaler Stapel",
+      "mesh": "SM_Sandbags_A",
+      "width": 0.78,
+      "depth": 0.8,
+      "height": 0.99,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    }
+  ],
+  "walls": [
+    {
+      "id": "Wall:FitDoor",
+      "title": "Tür einsetzen",
+      "hint": "Leere Türöffnung wählen",
+      "mesh": "SM_Door_With_Step",
+      "tab": "Walls",
+      "role": "Structure",
+      "source": "walls",
+      "cost": {
+        "wood": 0,
+        "other": 0,
+        "material": "None"
+      }
+    },
+    {
+      "id": "Wall:FitGlass",
+      "title": "Glas einsetzen",
+      "hint": "Leere Fensteröffnung wählen",
+      "mesh": "SM_Window_Lvl_1",
+      "tab": "Walls",
+      "role": "Structure",
+      "source": "walls",
+      "cost": {
+        "wood": 0,
+        "other": 0,
+        "material": "None"
+      }
+    },
+    {
+      "id": "Wall:FitBars",
+      "title": "Gitter einsetzen",
+      "hint": "Leere Fensteröffnung wählen",
+      "mesh": "SM_Wall_Lvl_1",
+      "tab": "Walls",
+      "role": "Structure",
+      "source": "walls",
+      "cost": {
+        "wood": 0,
+        "other": 0,
+        "material": "None"
+      }
+    },
+    {
+      "id": "Wall:RemoveInsert",
+      "title": "Einsatz entfernen",
+      "hint": "Tür, Glas oder Gitter ausbauen",
+      "mesh": "SM_Wall_Lvl_1",
+      "tab": "Walls",
+      "role": "Structure",
+      "source": "walls",
+      "cost": {
+        "wood": 0,
+        "other": 0,
+        "material": "None"
+      }
+    }
+  ],
+  "auto": [
+    {
+      "id": "Deck",
+      "title": "Flachdach / Geschossdecke",
+      "hint": "Automatisch",
+      "mesh": "SM_Floor_Lvl_1",
+      "tab": "Auto",
+      "role": "Structure",
+      "note": "Ein geschlossener Raum erhält das Dach ohne eigenen Plan. Darüber wird es zum Boden der nächsten Etage.",
+      "source": "auto",
+      "cost": {
+        "wood": 0,
+        "other": 0,
+        "material": "None"
+      },
+      "light": 0
+    },
+    {
+      "id": "Roof",
+      "title": "Abschlussdach",
+      "hint": "Automatisch",
+      "mesh": "SM_Roof_Lvl_1",
+      "tab": "Auto",
+      "role": "Structure",
+      "note": "Das vierte Geschoss schließt mit dem Dach. Darüber endet der Ausbau.",
+      "source": "auto",
+      "cost": {
+        "wood": 0,
+        "other": 0,
+        "material": "None"
+      },
+      "light": 0
+    }
+  ],
+  "props": [
+    {
+      "id": "Fire",
+      "title": "Lagerfeuer",
+      "hint": "Am Boden",
+      "mesh": "SM_Bonfire_02",
+      "width": 2.28,
+      "depth": 1.34,
+      "height": 1.4,
+      "tab": "Parts",
+      "role": "Light",
+      "light": 12.0,
+      "cost": {
+        "wood": 3,
+        "other": 4,
+        "material": "Stone"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Chest",
+      "title": "Holzkiste",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_02",
+      "width": 1.0,
+      "depth": 0.6,
+      "height": 0.7,
+      "tab": "Parts",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 5,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BedA",
+      "title": "Doppelbett",
+      "hint": "Startpunkt",
+      "mesh": "SM_Bed",
+      "width": 2.1,
+      "depth": 2.7,
+      "height": 0.86,
+      "tab": "Furniture",
+      "role": "Bed",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BedC",
+      "title": "Etagenbett",
+      "hint": "Startpunkt",
+      "mesh": "SM_Bed_02",
+      "width": 1.06,
+      "depth": 2.0,
+      "height": 2.0,
+      "tab": "Furniture",
+      "role": "Bed",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Cabinet",
+      "title": "Unterschrank",
+      "hint": "20 Plätze",
+      "mesh": "SM_Cabinet_A",
+      "width": 0.9,
+      "depth": 0.64,
+      "height": 0.91,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Cupboard",
+      "title": "Küchenschrank",
+      "hint": "20 Plätze",
+      "mesh": "SM_Cupboard",
+      "width": 2.06,
+      "depth": 0.9,
+      "height": 2.03,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "DresserA",
+      "title": "Kommode",
+      "hint": "20 Plätze",
+      "mesh": "SM_Dresser_A",
+      "width": 1.52,
+      "depth": 0.62,
+      "height": 0.92,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "FloorCabinetA",
+      "title": "Wandschrank",
+      "hint": "20 Plätze",
+      "mesh": "SM_Floor_Cabinet_A",
+      "width": 1.02,
+      "depth": 0.9,
+      "height": 1.89,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Gate",
+      "title": "Palisadentor",
+      "hint": "Nur vom Besitzer zu öffnen",
+      "mesh": "SM_Gate",
+      "width": 4.88,
+      "depth": 1.34,
+      "height": 3.91,
+      "tab": "Fences",
+      "role": "Gate",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade07",
+      "title": "Doppelte Pfahlreihe",
+      "hint": "Zwei Reihen Holzspieße",
+      "mesh": "SM_Barricades_07",
+      "width": 3.24,
+      "depth": 1.44,
+      "height": 2.41,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "SandbagsB",
+      "title": "Lose Sandsäcke",
+      "hint": "Niedrige, breite Deckung",
+      "mesh": "SM_Sandbags_B",
+      "width": 1.6,
+      "depth": 1.74,
+      "height": 0.66,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "WoodFenceB",
+      "title": "Holzzaun B",
+      "hint": "3 m",
+      "mesh": "SM_Wooden_Fence_02",
+      "width": 3.0,
+      "depth": 0.36,
+      "height": 2.43,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "WoodFenceCorner",
+      "title": "Zaunecke",
+      "hint": "3 × 3 m",
+      "mesh": "SM_Wooden_Fence_03",
+      "width": 3.16,
+      "depth": 3.14,
+      "height": 2.43,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade01",
+      "title": "Barrikade 1",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_01",
+      "width": 3.06,
+      "depth": 1.26,
+      "height": 0.84,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade02",
+      "title": "Barrikade 2",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_02",
+      "width": 2.3,
+      "depth": 1.0,
+      "height": 0.79,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade03",
+      "title": "Barrikade 3",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_03",
+      "width": 3.12,
+      "depth": 1.42,
+      "height": 1.05,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade04",
+      "title": "Barrikade 4",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_04",
+      "width": 2.94,
+      "depth": 2.1,
+      "height": 0.6,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade09",
+      "title": "Barrikade 9",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_09_B",
+      "width": 2.32,
+      "depth": 0.6,
+      "height": 2.25,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade10",
+      "title": "Barrikade 10",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_10_A",
+      "width": 2.32,
+      "depth": 0.6,
+      "height": 2.25,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade11",
+      "title": "Barrikade 11",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_11",
+      "width": 2.1,
+      "depth": 0.6,
+      "height": 1.13,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade12",
+      "title": "Barrikade 12",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_12",
+      "width": 2.1,
+      "depth": 0.56,
+      "height": 2.0,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade13",
+      "title": "Barrikade 13",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_13",
+      "width": 2.06,
+      "depth": 0.2,
+      "height": 1.0,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade14",
+      "title": "Barrikade 14",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_14",
+      "width": 1.5,
+      "depth": 0.94,
+      "height": 1.32,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Barricade16",
+      "title": "Barrikade 16",
+      "hint": "Deckung",
+      "mesh": "SM_Barricades_16",
+      "width": 1.38,
+      "depth": 0.56,
+      "height": 1.03,
+      "tab": "Defense",
+      "role": "Defense",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "MattressA",
+      "title": "Matratze gerollt",
+      "hint": "Startpunkt",
+      "mesh": "SM_Mattress_A",
+      "width": 0.92,
+      "depth": 1.24,
+      "height": 0.77,
+      "tab": "Furniture",
+      "role": "Bed",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "WorkbenchB",
+      "title": "Werkbank B",
+      "hint": "Platzieren",
+      "mesh": "SM_Workbench_02",
+      "width": 2.06,
+      "depth": 0.9,
+      "height": 1.74,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "TableA",
+      "title": "Tisch A",
+      "hint": "Platzieren",
+      "mesh": "SM_Table_01",
+      "width": 2.1,
+      "depth": 0.88,
+      "height": 1.12,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "TableB",
+      "title": "Tisch B",
+      "hint": "Platzieren",
+      "mesh": "SM_Table_02",
+      "width": 2.22,
+      "depth": 1.0,
+      "height": 0.91,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "ChairA",
+      "title": "Stuhl A",
+      "hint": "Platzieren",
+      "mesh": "SM_Chair_01_A",
+      "width": 0.46,
+      "depth": 0.54,
+      "height": 0.86,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "ChairB",
+      "title": "Stuhl B",
+      "hint": "Platzieren",
+      "mesh": "SM_Chair_01_B",
+      "width": 0.64,
+      "depth": 0.62,
+      "height": 0.85,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "ChairC",
+      "title": "Stuhl C",
+      "hint": "Platzieren",
+      "mesh": "SM_Chair_02_A",
+      "width": 0.42,
+      "depth": 0.48,
+      "height": 0.9,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "ChairD",
+      "title": "Hocker",
+      "hint": "Platzieren",
+      "mesh": "SM_Chair_02_B",
+      "width": 0.66,
+      "depth": 0.98,
+      "height": 0.42,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BenchA",
+      "title": "Bank A",
+      "hint": "Platzieren",
+      "mesh": "SM_Bench",
+      "width": 2.26,
+      "depth": 1.8,
+      "height": 0.86,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BenchB",
+      "title": "Bank B",
+      "hint": "Platzieren",
+      "mesh": "SM_Bench_01",
+      "width": 1.94,
+      "depth": 0.8,
+      "height": 0.94,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BenchC",
+      "title": "Bank C",
+      "hint": "Platzieren",
+      "mesh": "SM_Bench_02",
+      "width": 2.28,
+      "depth": 1.16,
+      "height": 0.9,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BenchD",
+      "title": "Bank D",
+      "hint": "Platzieren",
+      "mesh": "SM_Bench_03",
+      "width": 1.94,
+      "depth": 0.8,
+      "height": 0.94,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BenchE",
+      "title": "Bank E",
+      "hint": "Platzieren",
+      "mesh": "SM_Bench_04",
+      "width": 2.02,
+      "depth": 0.6,
+      "height": 0.74,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BenchF",
+      "title": "Bank F",
+      "hint": "Platzieren",
+      "mesh": "SM_Bench_05",
+      "width": 1.08,
+      "depth": 0.68,
+      "height": 0.51,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "LampB",
+      "title": "Lampe B",
+      "hint": "Licht",
+      "mesh": "SM_Lamp_02",
+      "width": 0.34,
+      "depth": 0.28,
+      "height": 0.46,
+      "tab": "Furniture",
+      "role": "Light",
+      "light": 8.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "LampC",
+      "title": "Lampe C",
+      "hint": "Licht",
+      "mesh": "SM_Lamp_03",
+      "width": 0.4,
+      "depth": 0.38,
+      "height": 0.4,
+      "tab": "Furniture",
+      "role": "Light",
+      "light": 8.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "LampD",
+      "title": "Lampe D",
+      "hint": "Licht",
+      "mesh": "SM_Lamp_A",
+      "width": 0.28,
+      "depth": 0.38,
+      "height": 0.44,
+      "tab": "Furniture",
+      "role": "Light",
+      "light": 8.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BonfireD",
+      "title": "Feuerstelle D",
+      "hint": "Licht",
+      "mesh": "SM_Bonfire_04",
+      "width": 0.92,
+      "depth": 0.8,
+      "height": 1.54,
+      "tab": "Furniture",
+      "role": "Light",
+      "light": 12.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BoxB",
+      "title": "Kiste B",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_014",
+      "width": 0.96,
+      "depth": 0.98,
+      "height": 1.0,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BoxC",
+      "title": "Kleine Kiste",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_03_B",
+      "width": 0.4,
+      "depth": 0.46,
+      "height": 0.23,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BoxD",
+      "title": "Kiste D",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_04",
+      "width": 0.62,
+      "depth": 0.62,
+      "height": 0.59,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BoxE",
+      "title": "Flache Kiste",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_05_A",
+      "width": 0.46,
+      "depth": 0.24,
+      "height": 0.22,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BoxF",
+      "title": "Kästchen",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_06_A",
+      "width": 0.34,
+      "depth": 0.32,
+      "height": 0.26,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BoxG",
+      "title": "Brett",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_07_A",
+      "width": 0.2,
+      "depth": 0.2,
+      "height": 0.05,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BarrelB",
+      "title": "Fass B",
+      "hint": "20 Plätze",
+      "mesh": "SM_Barrel_02",
+      "width": 0.62,
+      "depth": 0.68,
+      "height": 1.33,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "DresserB",
+      "title": "Kommode B",
+      "hint": "20 Plätze",
+      "mesh": "SM_Dresser_B",
+      "width": 1.5,
+      "depth": 0.94,
+      "height": 0.91,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "FloorCabinetB",
+      "title": "Bodenschrank B",
+      "hint": "20 Plätze",
+      "mesh": "SM_Floor_Cabinet_B",
+      "width": 1.06,
+      "depth": 1.3,
+      "height": 1.89,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "FoodShelfA",
+      "title": "Vorratsregal A",
+      "hint": "20 Plätze",
+      "mesh": "SM_Food_Shelf_01",
+      "width": 1.82,
+      "depth": 0.7,
+      "height": 2.35,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "Bookshelf",
+      "title": "Bücherregal",
+      "hint": "20 Plätze",
+      "mesh": "SM_Bookshelf",
+      "width": 0.56,
+      "depth": 0.22,
+      "height": 0.51,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "ToolCabinetA",
+      "title": "Werkzeugschrank A",
+      "hint": "20 Plätze",
+      "mesh": "SM_Tool_Cabinet_01",
+      "width": 2.6,
+      "depth": 0.68,
+      "height": 2.2,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "ToolCabinetB",
+      "title": "Werkzeugschrank B",
+      "hint": "20 Plätze",
+      "mesh": "SM_Tool_Cabinet_02",
+      "width": 1.84,
+      "depth": 0.7,
+      "height": 2.37,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    }
+  ]
+}

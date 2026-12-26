@@ -1,0 +1,700 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+using static WoodlandBagUI;
+using static WoodlandWire;
+
+sealed class WoodlandBuildUI
+{
+    sealed class Page
+    {
+        public readonly BuildTab? Tab;
+        public readonly VisualElement Row = new() { pickingMode = PickingMode.Ignore };
+        public readonly List<(VisualElement Cell, string Hint, Page Next, SiteKind Kind, SiteAction? Edit, bool Demolish)> Slots = new();
+
+        public Page(BuildTab? tab = null)
+        {
+            Tab = tab;
+            Row.AddToClassList(tab.HasValue ? "build-stack" : "row");
+            Show(Row,!tab.HasValue);
+        }
+
+        public void Slot(string label, string icon, string hint, Page next = null,
+            SiteKind kind = SiteKind.None, SiteAction? edit = null, bool demolish = false)
+        {
+            // Anchor each stack to its own column so resizing never shifts it off its category.
+            var parent = Row;
+            if (next != null)
+            {
+                parent = Add<VisualElement>(Row,"build-column");
+                parent.Add(next.Row);
+            }
+            var cell = Add<VisualElement>(parent,"slot");
+            cell.AddToClassList("build-slot");
+            var image = Add<Image>(cell,"build-icon");
+            image.image = Resources.Load<Texture2D>("WoodlandBuild/"+icon);
+            if (!image.image) Debug.LogError("Missing build icon: "+icon);
+            Add<Label>(cell,"build-name").text = label;
+            Add<Label>(cell,"number").text = (Slots.Count+1).ToString();
+            Slots.Add((cell,hint,next,kind,edit,demolish));
+        }
+
+        public int Hover(Vector2 pos)
+        {
+            int hovered = -1;
+            for (int i=0; i<Slots.Count; i++)
+            {
+                var cell = Slots[i].Cell;
+                bool over = cell.worldBound.Contains(pos);
+                cell.EnableInClassList("hovered",over);
+                if (over) hovered = i;
+            }
+            return hovered;
+        }
+    }
+
+    readonly WoodlandWorld world;
+    readonly WoodlandCampArt art;
+    readonly WoodlandStructures solids;
+    readonly System.Action<SiteRequest> send;
+    readonly VisualElement layer, panel;
+    readonly Label hint, target, title;
+    readonly Page categories;
+    Page page;
+    int story = -1;
+    string instruction;
+    SiteAction? edit;
+    readonly WoodlandBagUI bag;
+    SiteKind selected;
+    bool demolish;
+    byte rotation;
+    bool drawing;
+    byte flip;
+    Vector3 drawFrom;
+    readonly List<WoodlandSites.Site> strokeSites = new();
+    readonly List<WoodlandSites.FenceMark> stroke = new();
+    public bool Open { get; private set; }
+    internal BuildTab? OpenTab => page.Tab;
+    internal bool HasSelection => selected != SiteKind.None || edit.HasValue || demolish;
+    bool EditingWalls => edit.HasValue || demolish || OpenTab == BuildTab.Walls;
+    public readonly Dictionary<int,WoodlandSites.Site> Sites = new();
+    public SiteResult? Reply { get; private set; }
+
+    public WoodlandBuildUI(WoodlandWorld world, WoodlandBagUI bag, VisualElement layer,
+        System.Action<SiteRequest> send)
+    {
+        this.world = world;
+        this.send = send;
+        this.layer = layer;
+        this.bag = bag;
+        art = new WoodlandCampArt(world);
+        solids = new WoodlandStructures(world);
+        panel = Add<VisualElement>(layer,"bag");
+        panel.AddToClassList("build-panel");
+        var heading = Add<VisualElement>(panel,"heading");
+        title = Add<Label>(heading,"build-title");
+        hint = Add<Label>(heading,"build-hint");
+        categories = new Page();
+        panel.Add(categories.Row);
+
+        void Category(BuildTab tab, string name, string icon)
+        {
+            var items = new Page(tab);
+            if (tab == BuildTab.Walls)
+            {
+                void Wall(SiteAction action, string label, string rule) =>
+                    items.Slot(label,action.ToString(),rule,edit:action);
+                Wall(SiteAction.FitDoor,"Tür einsetzen","Leere Türöffnung wählen");
+                Wall(SiteAction.FitGlass,"Glas einsetzen","Leere Fensteröffnung wählen");
+                Wall(SiteAction.FitBars,"Gitter einsetzen","Leere Fensteröffnung wählen");
+                Wall(SiteAction.RemoveInsert,"Einsatz entfernen","Tür, Glas oder Gitter ausbauen");
+            }
+            foreach (var piece in WoodlandBuildCatalog.Pieces)
+                if (piece.Tab == tab)
+                    items.Slot(Caption(piece),piece.Kind.ToString(),Detail(piece),kind:piece.Kind);
+            categories.Slot(name,icon,$"{items.Slots.Count} {(tab == BuildTab.Walls ? "Aktionen" : "Bauteile")}    ·    B   Schließen",items);
+        }
+        Category(BuildTab.Parts,"Rohbau","House");
+        Category(BuildTab.Walls,"Türen & Fenster","Openings");
+        Category(BuildTab.Stairs,"Treppen","StraightStair");
+        Category(BuildTab.Furniture,"Einrichtung","BedA");
+        Category(BuildTab.Storage,"Lager","BoxA");
+        Category(BuildTab.Lighting,"Feuer & Licht","Fire");
+        Category(BuildTab.Fences,"Zäune & Tore","Gate");
+        Category(BuildTab.Defense,"Barrikaden","Barricade05");
+        categories.Slot("Abreißen","Demolish","Bauteil markieren    ·    F   Abreißen    ·    B   Schließen",demolish:true);
+        target = Add<Label>(layer,"site-target");
+        Show(target,false);
+        SetOpen(false);
+    }
+
+    static string Title(SiteKind kind) => WoodlandBuildCatalog.TryGet(kind,out var piece) ? piece.Title : "Bauteil";
+
+    // Keep line breaks on the narrow buttons out of the world prompts.
+    static string Caption(BuildPiece piece) => piece.Kind switch {
+        SiteKind.Floor => "Holz-\nfundament",
+        SiteKind.WallDoor => "Wand mit\nTür",
+        SiteKind.WallWindow => "Wand mit\nFenster",
+        SiteKind.StraightStair => "Treppe",
+        SiteKind.Gate => "Palisaden-\ntor",
+        SiteKind.FoodShelfB => "Vorrats-\nregal",
+        SiteKind.Barricade15 => "Holz-\nbarriere",
+        SiteKind.Cupboard => "Küchen-\nschrank",
+        SiteKind.Cabinet => "Unter-\nschrank",
+        SiteKind.FloorCabinetA => "Wand-\nschrank",
+        SiteKind.SandbagsA => "Sandsack-\nstapel",
+        _ => piece.Title
+    };
+
+    static string Detail(BuildPiece piece)
+    {
+        var recipe = new SiteData { Kind = piece.Kind };
+        if (!WoodlandBuildCatalog.ChargeMaterials || (recipe.WoodCost == 0 && recipe.OtherCost == 0)) return piece.Hint;
+        return $"{recipe.WoodCost} Holz" + (recipe.OtherCost > 0 ?
+            $" · {recipe.OtherCost} {(recipe.Material == Item.Fibre ? "Fasern" : Name(recipe.Material))}" : "");
+    }
+
+    static string SlotHint((VisualElement Cell, string Hint, Page Next, SiteKind Kind, SiteAction? Edit, bool Demolish) slot) =>
+        slot.Kind != SiteKind.None && WoodlandBuildCatalog.TryGet(slot.Kind,out var piece) ? Detail(piece) : slot.Hint;
+
+    public void SetOpen(bool open)
+    {
+        Open = open;
+        WoodlandAudio.Current?.HearBuildOpen(open);
+        layer.EnableInClassList("building",open);
+        Show(panel,open);
+        SetPage(categories);
+    }
+
+    void SetPage(Page next, SiteKind kind = SiteKind.None, SiteAction? change = null)
+    {
+        if (page != null)
+        {
+            if (page != categories) Show(page.Row,false);
+            foreach (var slot in page.Slots) slot.Cell.RemoveFromClassList("hovered");
+        }
+        page = next;
+        Show(page.Row,true);
+        if (Open) panel.BringToFront();
+        Select(kind,change);
+        PaintCategories();
+    }
+
+    void PaintCategories()
+    {
+        foreach (var slot in categories.Slots)
+            slot.Cell.EnableInClassList("active",slot.Next == page || demolish && slot.Demolish);
+    }
+
+    // Number keys address the open stack; the category row remains clickable.
+    internal bool Choose(int key)
+    {
+        if (key == 9 && page != categories)
+        {
+            SetPage(categories);
+            return true;
+        }
+        if (key < 0 || key >= page.Slots.Count) return false;
+        var slot = page.Slots[key];
+        if (slot.Demolish)
+        {
+            SetPage(categories);
+            ArmDemolish();
+            return true;
+        }
+        // Picking a tool collapses the stack but keeps the tool active in the world.
+        SetPage(slot.Next ?? categories,slot.Kind,slot.Edit);
+        return true;
+    }
+
+    void ArmDemolish()
+    {
+        selected = SiteKind.None;
+        edit = null;
+        demolish = true;
+        rotation = 0;
+        drawing = false;
+        flip = 0;
+        art.Preview(SiteKind.None,default,0,false);
+        instruction = "Bauteil anvisieren  ·  Linksklick markiert  ·  F   Abreißen";
+        hint.text = instruction;
+        PaintCategories();
+    }
+
+    void Select(SiteKind kind, SiteAction? change = null)
+    {
+        selected = kind;
+        edit = change;
+        demolish = false;
+        rotation = 0;
+        drawing = false;
+        flip = 0;
+        var cells = WoodlandBuildCatalog.Get(kind).Cells;
+        art.Preview(SiteKind.None,default,0,false);
+        instruction = kind switch {
+            SiteKind.None when edit.HasValue => "Wand anvisieren  ·  Linksklick bestätigt",
+            SiteKind.None when page == categories => "Kategorie wählen    ·    B   Schließen",
+            SiteKind.None when OpenTab == BuildTab.Walls => "Aktion für fertige Wand wählen",
+            SiteKind.None => "Bauteil wählen    ·    0   Zurück",
+            SiteKind.Floor => WoodlandBuildCatalog.Get(kind).Hint,
+            _ when WoodlandBuildCatalog.Wall(kind) => WoodlandBuildCatalog.Get(kind).Hint,
+            SiteKind.StraightStair => "4×4-Raster  ·  R   Drehen  ·  Rechtsklick   Abbrechen",
+            _ when WoodlandBuildCatalog.FenceLine(kind) => "Ziehen setzt eine Reihe  ·  R   Drehen  ·  Rechtsklick   Abbrechen",
+            _ when cells.x > 0 => $"{cells.x}×{cells.y} im 4×4-Raster  ·  R   Drehen  ·  Rechtsklick   Abbrechen",
+            _ => "R   Drehen    ·    Rechtsklick   Abbrechen"
+        };
+        hint.text = instruction;
+    }
+
+    public void Request(SiteRequest request)
+    {
+        Reply = null;
+        send(request);
+    }
+
+    public void Accept(SiteUpdate msg)
+    {
+        if (msg.Data.Kind == SiteKind.None) Sites.Remove(msg.Data.Id);
+        else Sites[msg.Data.Id] = new WoodlandSites.Site { Owner = msg.Mine, Data = msg.Data };
+        art.Accept(msg.Data,msg.Mine != 0);
+        if (msg.Data.Kind == SiteKind.None || !msg.Data.Complete) solids.Remove(msg.Data.Id);
+        else if (msg.Data.Kind == SiteKind.Deck) solids.Deck(msg.Data);
+        else
+        {
+            solids.Build(msg.Data);
+            solids.Toggle(msg.Data);
+        }
+        Physics.SyncTransforms();
+    }
+
+    static string Message(SiteResult result) => result switch {
+        SiteResult.Planned => "Bauplan gesetzt",
+        SiteResult.Paid => "Material eingezahlt",
+        SiteResult.Completed => "Bau abgeschlossen",
+        SiteResult.Missing => "Kein passendes Material",
+        SiteResult.Cancelled => "Plan abgebrochen · Material liegt am Bauplatz",
+        SiteResult.Refunded => "Andere Baufläche · Plan entfernt, Material liegt am Bauplatz",
+        SiteResult.Outside => "Eigene Baufläche erforderlich",
+        SiteResult.Conflict => "Flagge im Bereich einer anderen Flagge",
+        SiteResult.Blocked => "Bauplatz versperrt",
+        SiteResult.TooFar => "Zu weit entfernt",
+        SiteResult.Moving => "Zum Bauen stehen bleiben",
+        SiteResult.NotOwner => "Fremder Bauplan",
+        SiteResult.NeedFloor => "Fertige Fundamentkante anvisieren",
+        SiteResult.Opened => "Tür geöffnet",
+        SiteResult.Closed => "Tür geschlossen",
+        SiteResult.ChestOpened => "Truhe geöffnet",
+        SiteResult.HearthOpened => "Feuer geöffnet",
+        SiteResult.BenchOpened => "Werkbank geöffnet",
+        SiteResult.Lit => "Feuer angezündet",
+        SiteResult.Doused => "Feuer gelöscht",
+        SiteResult.BedSet => "Schlafsack als Startpunkt gesetzt",
+        SiteResult.BedBlocked => "Schlafsack belegt · Neustart an der Lichtung",
+        SiteResult.Obstructed => "Nicht erreichbar",
+        SiteResult.NeedRoom => "Zuerst den Raum schließen",
+        SiteResult.NeedLanding => "Treppe zum Nachbardach ausrichten",
+        SiteResult.NeedOutside => "Freies Außenfundament wählen",
+        SiteResult.HeightLimit => "Maximal vier Geschosse",
+        SiteResult.WallChanged => "Wand geändert",
+        SiteResult.Repaired => "Wand verschlossen",
+        SiteResult.NeedSolid => "Wand ohne Öffnung auswählen",
+        SiteResult.NeedDoorway => "Leere Türöffnung auswählen",
+        SiteResult.NeedWindow => "Leere Fensteröffnung auswählen",
+        SiteResult.NeedInsert => "Tür, Glasscheibe oder Gitter auswählen",
+        SiteResult.NeedEmpty => "Leere Öffnung auswählen",
+        SiteResult.Marked => "Zum Abreißen markiert",
+        SiteResult.Unmarked => "Markierung entfernt",
+        SiteResult.Demolished => "Abgerissen · halbe Ressourcen im Inventar",
+        SiteResult.NeedMark => "Zuerst mit Linksklick markieren",
+        _ => "Bauplan nicht mehr verfügbar"
+    };
+
+    public void Accept(SiteReply msg)
+    {
+        Reply = msg.Result;
+        if (msg.Result is SiteResult.WallChanged or SiteResult.Repaired && !WoodlandBuildCatalog.Wall(selected) && !demolish)
+            Select(SiteKind.None);
+        else if (msg.Result == SiteResult.Planned && selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) &&
+            WoodlandBuildCatalog.Get(selected).Cells.x == 0)
+            Select(SiteKind.None);
+        bag.Notify(Message(msg.Result));
+    }
+
+    Vector2 PanelPoint(Vector2 screen) => RuntimePanelUtils.ScreenToPanel(layer.panel,
+        new Vector2(screen.x,Screen.height-screen.y));
+
+    void ShowTarget(Camera camera, Vector3 point, string text)
+    {
+        var screen = camera.WorldToScreenPoint(point);
+        if (screen.z <= 0) return;
+        var pos = PanelPoint(screen);
+        target.style.left = Mathf.Clamp(pos.x,24,layer.resolvedStyle.width-24);
+        target.style.top = Mathf.Clamp(pos.y-12,24,layer.resolvedStyle.height-24);
+        target.text = text;
+        Show(target,true);
+    }
+
+    void Place(Camera camera, Vector3 player, Vector2 mouse, bool click, Keyboard key,
+        WoodlandGathering gathering)
+    {
+        bool fence = WoodlandBuildCatalog.FenceLine(selected);
+        var button = Mouse.current.leftButton;
+        bool release = button.wasReleasedThisFrame;
+        if (!fence || !button.isPressed && !release) drawing = false;
+        var ray = camera.ScreenPointToRay(mouse);
+        var aim = player;
+        for (int i=0; i<4; i++)
+        {
+            if (!new Plane(Vector3.up,aim).Raycast(ray,out float distance)) return;
+            aim = ray.GetPoint(distance);
+            aim.y = world.Surface(aim.x,aim.z,player.y);
+        }
+        if (fence && click) { drawing = true; drawFrom = aim; flip = 0; }
+        float span = fence ? WoodlandBuildCatalog.Get(selected).Footprint.x*2f : 0;
+        var drag = aim-drawFrom;
+        drag.y = 0;
+        bool stretch = drawing && drag.sqrMagnitude >= span*span*.25f;
+        if (stretch && key.rKey.wasPressedThisFrame) flip = (byte)((flip+4)%8);
+        else if (selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) && key.rKey.wasPressedThisFrame)
+        {
+            int step = new SiteData { Kind = selected }.Stair || WoodlandBuildCatalog.Get(selected).Cells.x > 0 ? 2 : 1;
+            rotation = (byte)((rotation+8+(key.shiftKey.isPressed ? -step : step))%8);
+        }
+        if (fence)
+        {
+            var from = drawing ? drawFrom : aim;
+            WoodlandSites.FenceStroke(Sites.Values,1,selected,from,aim,rotation,flip,player,strokeSites,stroke,world.Ground);
+            ClipStroke(player,gathering);
+            art.PreviewLine(selected,stroke);
+            int ready = 0;
+            var fault = SiteResult.Planned;
+            foreach (var mark in stroke)
+            {
+                if (mark.Result == SiteResult.Planned) ready++;
+                else { fault = mark.Result; break; }
+            }
+            var shown = stroke.Count > 0 ? stroke[stroke.Count-1].Plan.Point : aim;
+            string text = ready == 0 ? $"<color=#FF9988>{Message(fault)}</color>" :
+                !drawing ? "<color=#9AE6B1>Ziehen</color>   Reihe setzen" :
+                $"<color=#9AE6B1>Loslassen</color>   {(ready == 1 ? "Plan setzen" : $"{ready} Pläne setzen")}";
+            ShowTarget(camera,shown+Vector3.up*.8f,text);
+            if (release && drawing)
+            {
+                if (stretch && stroke.Count > 0) rotation = stroke[0].Turn;
+                drawing = false;
+                foreach (var mark in stroke)
+                {
+                    if (mark.Result != SiteResult.Planned) break;
+                    Request(new SiteRequest {
+                        Action = SiteAction.Place, Kind = selected,
+                        Point = new Vector2(mark.Plan.Point.x,mark.Plan.Point.z), Rotation = mark.Turn
+                    });
+                }
+            }
+            return;
+        }
+        var xz = new Vector2(aim.x,aim.z);
+        bool ground = world.BuildGround(xz,selected,rotation,player.y,out var anchor);
+        var result = WoodlandSites.Layout(Sites.Values,1,selected,ground ? anchor : aim,rotation,out var plan,world.Ground);
+        var point = plan.Point;
+        if (plan.DistanceSquared(player) > WoodlandSites.PlaceReach*WoodlandSites.PlaceReach) result = SiteResult.TooFar;
+        else if (!ground || !world.Fits(plan))
+            result = SiteResult.Blocked;
+        else foreach (var node in gathering.Nodes.Values)
+            if (node.Tool != Item.None && plan.ObstacleBlocks(node.Position))
+            {
+                result = SiteResult.Blocked;
+                break;
+            }
+        bool valid = result == SiteResult.Planned;
+        WoodlandSites.Site replace = null;
+        if (valid && plan.Edge)
+            foreach (var site in Sites.Values)
+                if (WoodlandSites.CanReplace(site,1,plan)) { replace = site; break; }
+        if (!WoodlandBuildCatalog.Wall(selected) || result != SiteResult.NeedFloor)
+        {
+            if (replace != null)
+            {
+                art.Preview(SiteKind.None,default,0,false);
+                var next = replace.Data;
+                next.Kind = selected;
+                next.Wall = WoodlandBuildCatalog.Frame(selected);
+                next.Open = 0;
+                art.PreviewWall(next);
+            }
+            else art.Preview(selected,point,plan.Rotation,valid,plan.Kind == SiteKind.StraightStair && plan.Room == 0);
+        }
+        else art.Preview(SiteKind.None,default,0,false);
+        ShowTarget(camera,point+Vector3.up*.8f,valid ?
+            $"<color=#9AE6B1>Linksklick</color>   {(replace != null ? "Wand ersetzen" : "Plan setzen")}" :
+            $"<color=#FF9988>{Message(result)}</color>");
+        if (click && valid)
+            Request(new SiteRequest { Action = SiteAction.Place, Kind = selected, Point = xz, Rotation = rotation });
+    }
+
+    void ClipStroke(Vector3 player, WoodlandGathering gathering)
+    {
+        for (int i=0; i<stroke.Count; i++)
+        {
+            var mark = stroke[i];
+            if (mark.Result != SiteResult.Planned)
+            {
+                if (i+1 < stroke.Count) stroke.RemoveRange(i+1,stroke.Count-(i+1));
+                return;
+            }
+            var xz = new Vector2(mark.Plan.Point.x,mark.Plan.Point.z);
+            bool open = world.BuildGround(xz,mark.Plan.Kind,mark.Turn,player.y,out _);
+            bool blocked = !open || !world.Fits(mark.Plan);
+            if (!blocked)
+                foreach (var node in gathering.Nodes.Values)
+                    if (node.Tool != Item.None && mark.Plan.ObstacleBlocks(node.Position))
+                    {
+                        blocked = true;
+                        break;
+                    }
+            if (!blocked) continue;
+            mark.Result = SiteResult.Blocked;
+            stroke[i] = mark;
+            if (i+1 < stroke.Count) stroke.RemoveRange(i+1,stroke.Count-(i+1));
+            return;
+        }
+    }
+
+    void EditWall(Camera camera, Vector3 player, Vector2 pointer, SiteAction action, bool click)
+    {
+        // Hit the whole panel including its empty opening, from either side.
+        var ray = camera.ScreenPointToRay(pointer);
+        var bounds = new Bounds(new(0,1.4f,0),new(4,2.8f,.2f));
+        WoodlandSites.Site best = null;
+        float nearest = float.MaxValue;
+        foreach (var site in Sites.Values)
+        {
+            var wall = site.Data;
+            if (!wall.Edge || !wall.Complete || Mathf.Abs(wall.Point.y-player.y)>1.25f) continue;
+            var inv = Quaternion.Inverse(wall.Basis);
+            var local = new Ray(inv*(ray.origin-wall.Point),inv*ray.direction);
+            if (!bounds.IntersectRay(local,out float distance) || distance >= nearest) continue;
+            best = site;
+            nearest = distance;
+        }
+        if (best == null) return;
+        var data = best.Data;
+        var result = WoodlandSites.EditWall(Sites.Values,data,action,out var next);
+        if (best.Owner != 1) result = SiteResult.NotOwner;
+        else if ((data.Point-player).sqrMagnitude > WoodlandSites.Reach*WoodlandSites.Reach) result = SiteResult.TooFar;
+        else if (!WoodlandStructures.Sees(player,data)) result = SiteResult.Obstructed;
+        bool valid = result is SiteResult.WallChanged or SiteResult.Repaired;
+        string text = result == SiteResult.NotOwner ? "Fremde Wand" : Message(result);
+        if (valid)
+        {
+            art.PreviewWall(next);
+            text = action switch {
+                SiteAction.CutDoor => "Türöffnung ausschneiden",
+                SiteAction.CutWindow => "Fensteröffnung ausschneiden",
+                SiteAction.FitDoor => "Tür einsetzen",
+                SiteAction.FitGlass => "Glasscheibe einsetzen",
+                SiteAction.FitBars => "Fenstergitter einsetzen",
+                SiteAction.RemoveInsert => "Einsatz ausbauen",
+                _ => "Verschließen"
+            };
+            if (click) Request(new SiteRequest { Id = data.Id, Action = action });
+        }
+        ShowTarget(camera,data.Point+Vector3.up*2.7f,valid ?
+            $"<color=#9AE6B1>Linksklick</color>   {text}" : $"<color=#FF9988>{text}</color>");
+    }
+
+    static Vector3 DemolishLabel(SiteData data)
+    {
+        float height = data.Edge ? 2.7f :
+            data.Kind == SiteKind.Flag ? WoodlandGrid.FlagHeight :
+            data.Floor ? 1.1f :
+            Mathf.Clamp(WoodlandBuildCatalog.Get(data.Kind).Height,.35f,2.4f);
+        return data.Point+Vector3.up*height;
+    }
+
+    void Strip(Camera camera, Vector3 player, Vector2 pointer, bool click, Keyboard key)
+    {
+        var ray = camera.ScreenPointToRay(pointer);
+        WoodlandSites.Site best = null;
+        float nearest = float.MaxValue;
+        foreach (var site in Sites.Values)
+        {
+            var piece = site.Data;
+            if (Mathf.Abs(piece.Point.y-player.y) > 1.25f) continue;
+            if (!WoodlandSites.DemolishHit(piece,ray,out float distance) || distance >= nearest) continue;
+            best = site;
+            nearest = distance;
+        }
+        if (best == null) return;
+        var data = best.Data;
+        SiteResult result = SiteResult.Marked;
+        if (best.Owner != 1) result = SiteResult.NotOwner;
+        else if ((data.Point-player).sqrMagnitude > WoodlandSites.Reach*WoodlandSites.Reach) result = SiteResult.TooFar;
+        else if (!WoodlandStructures.Sees(player,data)) result = SiteResult.Obstructed;
+        bool valid = result == SiteResult.Marked;
+        string text = result == SiteResult.NotOwner ? (data.Edge ? "Fremde Wand" : "Fremdes Bauteil") : Message(result);
+        if (valid)
+        {
+            if (data.Mark != 0)
+            {
+                text = "<color=#FFC443>F</color>   Abreißen    ·    <color=#9AE6B1>Linksklick</color>   Markierung lösen";
+                if (key.fKey.wasPressedThisFrame)
+                    Request(new SiteRequest { Id = data.Id, Action = SiteAction.Demolish });
+                else if (key.xKey.wasPressedThisFrame || click)
+                    Request(new SiteRequest { Id = data.Id, Action = SiteAction.Mark });
+            }
+            else
+            {
+                text = "<color=#9AE6B1>Linksklick</color>   Zum Abreißen markieren";
+                if (click) Request(new SiteRequest { Id = data.Id, Action = SiteAction.Mark });
+            }
+            ShowTarget(camera,DemolishLabel(data),text);
+            return;
+        }
+        ShowTarget(camera,DemolishLabel(data),$"<color=#FF9988>{text}</color>");
+    }
+
+    // Return true when world interaction belongs to building rather than gathering.
+    public bool Update(Camera camera, Vector3 player, bool interactive, WoodlandGathering gathering)
+    {
+        Show(target,false);
+        var key = Keyboard.current;
+        var mouse = Mouse.current;
+        bool input = interactive && Application.isFocused && key != null && mouse != null;
+        if (bag.Open || bag.Hud.Dead)
+        {
+            if (Open) SetOpen(false);
+            input = false;
+        }
+        Vector2 pointer = input ? mouse.position.ReadValue() : default;
+        bool click = input && mouse.leftButton.wasPressedThisFrame && !bag.Overlay.BlocksPointer;
+        bool consumed = false;
+        if (input && Open)
+        {
+            if (mouse.rightButton.wasPressedThisFrame || key.escapeKey.wasPressedThisFrame)
+            {
+                if (HasSelection) Select(SiteKind.None);
+                else if (page != categories) SetPage(categories);
+                else SetOpen(false);
+                consumed = true;
+            }
+            else
+            {
+                var pos = PanelPoint(pointer);
+                int category = categories.Hover(pos);
+                int item = page == categories ? -1 : page.Hover(pos);
+                consumed = panel.worldBound.Contains(pos) || page.Row.worldBound.Contains(pos);
+                hint.text = item >= 0 ? SlotHint(page.Slots[item]) :
+                    category >= 0 ? categories.Slots[category].Hint : instruction;
+                if (click && category >= 0)
+                {
+                    var next = categories.Slots[category];
+                    if (next.Demolish)
+                    {
+                        SetPage(categories);
+                        ArmDemolish();
+                    }
+                    else SetPage(next.Next == page ? categories : next.Next);
+                    consumed = true;
+                }
+                else
+                {
+                    int pressed = click && item >= 0 ? item : PressedSlot(key);
+                    if (pressed >= 0)
+                    {
+                        Choose(pressed);
+                        consumed = true;
+                    }
+                }
+            }
+        }
+        art.Update(Open,player,camera.transform.position,Open && (EditingWalls || WoodlandBuildCatalog.Wall(selected)));
+        if (Open && story != art.Story)
+        {
+            story = art.Story;
+            title.text = story == 0 ? "Bauen" : $"Bauen · {story}. Geschoss";
+        }
+        if (!input || consumed)
+        {
+            if (drawing || consumed)
+            {
+                drawing = false;
+                art.Preview(SiteKind.None,default,0,false);
+            }
+            return !input ? Open : true;
+        }
+        if (Open)
+        {
+            if (EditingWalls)
+            {
+                if (demolish) Strip(camera,player,pointer,click,key);
+                else if (edit.HasValue) EditWall(camera,player,pointer,edit.Value,click);
+                return true;
+            }
+            if (selected != SiteKind.None)
+            {
+                Place(camera,player,pointer,click,key,gathering);
+                return true;
+            }
+        }
+        WoodlandSites.Site best = null;
+        float score = float.MaxValue;
+        foreach (var site in Sites.Values)
+        {
+            var data = site.Data;
+            if (data.Complete && data.Mark == 0 && data.Wall != WallState.Door && !data.Gate && !data.Storage && !data.Bedroll && !data.Hearth && !data.Workbench) continue;
+            float distance = data.Complete ? (data.Point-player).sqrMagnitude : data.DistanceSquared(player);
+            if (distance > WoodlandSites.Reach*WoodlandSites.Reach) continue;
+            if (!WoodlandStructures.Sees(player,data)) continue;
+            var screen = camera.WorldToScreenPoint(data.Point+Vector3.up*(data.Edge ? 1.1f : data.Kind == SiteKind.Bed ? .12f : .45f));
+            float pixels = Vector2.Distance(pointer,screen);
+            if ((!Open && pixels > 52) || pixels >= score) continue;
+            score = pixels;
+            best = site;
+        }
+        if (best == null) return Open;
+        var plan = best.Data;
+        if (plan.Demolishable && plan.Mark != 0)
+        {
+            ShowTarget(camera,plan.Edge ? plan.Point+Vector3.up*1.3f : DemolishLabel(plan),best.Owner == 1 ?
+                "<color=#FFC443>F</color>   Abreißen" : plan.Edge ? "Fremde Wand" : "Fremdes Bauteil");
+            if (best.Owner == 1 && key.fKey.wasPressedThisFrame)
+                Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Demolish });
+            return true;
+        }
+        if (plan.Complete && (plan.Storage || plan.Bedroll || plan.Hearth || plan.Workbench))
+        {
+            bool chest = plan.Storage;
+            bool active = bag.State.Bed == plan.Id;
+            string label = chest ? "<color=#FFC443>F</color>   Lager öffnen" :
+                plan.Hearth ? "<color=#FFC443>F</color>   Feuer öffnen" :
+                plan.Workbench ? "<color=#FFC443>F</color>   Werkbank öffnen" :
+                best.Owner != 1 ? "Fremde Schlafstelle" : active ? "Startpunkt aktiv" :
+                "<color=#FFC443>F</color>   Als Startpunkt setzen";
+            float lift = chest || plan.Workbench ? .85f : plan.Hearth ? .55f : .32f;
+            ShowTarget(camera,plan.Point+Vector3.up*lift,label);
+            if ((chest || plan.Hearth || plan.Workbench || best.Owner == 1 && !active) && key.fKey.wasPressedThisFrame)
+                Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Use });
+            return true;
+        }
+        if (plan.Complete && (plan.Edge || plan.Gate))
+        {
+            string label = plan.Open == 0 ? (plan.Gate ? "Tor öffnen" : "Tür öffnen") : (plan.Gate ? "Tor schließen" : "Tür schließen");
+            ShowTarget(camera,plan.Point+Vector3.up*1.3f,best.Owner == 1 ?
+                $"<color=#FFC443>F</color>   {label}" : plan.Gate ? "Fremdes Tor" : "Fremde Tür");
+            if (best.Owner == 1 && key.fKey.wasPressedThisFrame)
+                Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Toggle });
+            return true;
+        }
+        string name = Title(plan.Kind);
+        string costs = WoodlandBuildCatalog.ChargeMaterials ? $"{plan.Wood}/{plan.WoodCost} Holz" : "Kostenlos";
+        if (WoodlandBuildCatalog.ChargeMaterials && plan.OtherCost > 0) costs += $"  ·  {plan.Other}/{plan.OtherCost} " +
+            (plan.Material == Item.Fibre ? "Fasern" : "Bruchstein");
+        string action = best.Owner == 1 ? "<color=#FFC443>F</color>   Fertigstellen    ·    <color=#FFC443>X</color>   Abbrechen" : "Fremder Bauplan";
+        ShowTarget(camera,plan.Point+Vector3.up*.9f,$"{name}  ·  {costs}\n{action}");
+        if (best.Owner == 1 && (key.fKey.wasPressedThisFrame || key.xKey.wasPressedThisFrame))
+            Request(new SiteRequest { Id = plan.Id, Action = key.fKey.wasPressedThisFrame ? SiteAction.Pay : SiteAction.Cancel });
+        return true;
+    }
+}

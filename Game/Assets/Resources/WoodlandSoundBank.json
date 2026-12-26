@@ -1,0 +1,1711 @@
+{
+  "clips": [
+    {
+      "id": "ForestDay",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Forest/Forest_Ambience_Day_Loop_v1.wav"
+    },
+    {
+      "id": "ForestNight",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Forest/Forest_Ambience_Night_Loop_v1.wav"
+    },
+    {
+      "id": "Wind",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Weather/Soft_Wind_Loop.wav"
+    },
+    {
+      "id": "Birds",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Birds/Small_Birds_Chirping_v1.wav"
+    },
+    {
+      "id": "Owl",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Birds/Owl_v1.wav"
+    },
+    {
+      "id": "Crickets",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Insects/Crickets_Loop.wav"
+    },
+    {
+      "id": "Walk",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Movement/Footstep_Grass_Loop_v1.wav"
+    },
+    {
+      "id": "Run",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Movement/Footstep_Run_Grass_Loop_v1.wav"
+    },
+    {
+      "id": "Crouch",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Movement/Crouch_Move_Loop_v1.wav"
+    },
+    {
+      "id": "WoodStep",
+      "pack": "Industrial_Sound_FX.zip",
+      "path": "Industrial_Sound_FX/Movement/Footsteps_Wood_v1.wav"
+    },
+    {
+      "id": "Axe1",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Tree_Axe_Impact_v1.wav"
+    },
+    {
+      "id": "Axe2",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Tree_Axe_Impact_v2.wav"
+    },
+    {
+      "id": "Pick1",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Pickaxe_Strike_v1.wav"
+    },
+    {
+      "id": "Pick2",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Pickaxe_Strike_v2.wav"
+    },
+    {
+      "id": "Pick3",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Pickaxe_Strike_v3.wav"
+    },
+    {
+      "id": "TreeFall",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Tree_Fall_v1.wav"
+    },
+    {
+      "id": "RockBreak",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Rock_Break_Small_v1.wav"
+    },
+    {
+      "id": "WoodBreak",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Building_Destruction/Wood_Break_v1.wav"
+    },
+    {
+      "id": "BranchBreak",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Branch_Break_v1.wav"
+    },
+    {
+      "id": "WoodHit",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Building_Destruction/Wood_Impact_v1.wav"
+    },
+    {
+      "id": "StoneHit",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Building_Destruction/Stone_Impact_v1.wav"
+    },
+    {
+      "id": "FleshHit",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Impact/Sandbag_Impact.wav"
+    },
+    {
+      "id": "BerryPick",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Gathering_resources/Berry_Pick.wav"
+    },
+    {
+      "id": "PlantPick",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Gathering_resources/Plant_Pick_v1.wav"
+    },
+    {
+      "id": "Pickup",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Gathering_resources/Resource_Pickup_v1.wav"
+    },
+    {
+      "id": "Drop",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Gathering_resources/Resource_Drop_v1.wav"
+    },
+    {
+      "id": "Eat",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Item_Interaction/Eating_v1.wav"
+    },
+    {
+      "id": "Bandage",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Cloth_Crafting_v1.wav"
+    },
+    {
+      "id": "BagOpen",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Item_Interaction/Backpack_Open_v1.wav"
+    },
+    {
+      "id": "BagClose",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Item_Interaction/Backpack_Close_v1.wav"
+    },
+    {
+      "id": "Equip",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Item_Interaction/Tool_Equip_v1.wav"
+    },
+    {
+      "id": "CraftStart",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Crafting_Start_v1.wav"
+    },
+    {
+      "id": "CraftDone",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Crafting_Complete_v1.wav"
+    },
+    {
+      "id": "CraftFail",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Crafting_Failed_v1.wav"
+    },
+    {
+      "id": "Hammer",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Crafting_Hammering_v1.wav"
+    },
+    {
+      "id": "BuildPlace",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Building_Destruction/Building_Placement_v1.wav"
+    },
+    {
+      "id": "BuildPay",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Building_Destruction/Nail_Hammering.wav"
+    },
+    {
+      "id": "BuildDone",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Building_Destruction/Building_Complete_v1.wav"
+    },
+    {
+      "id": "DoorOpen",
+      "pack": "Industrial_Sound_FX.zip",
+      "path": "Industrial_Sound_FX/Doors/Wooden_Door_Open_v1.wav"
+    },
+    {
+      "id": "DoorClose",
+      "pack": "Industrial_Sound_FX.zip",
+      "path": "Industrial_Sound_FX/Doors/Wooden_Door_Close.wav"
+    },
+    {
+      "id": "ChestOpen",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Item_Interaction/Wooden_Crate_Open.wav"
+    },
+    {
+      "id": "ChestClose",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Item_Interaction/Wooden_Crate_Close.wav"
+    },
+    {
+      "id": "FireLoop",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Fire/Campfire_Loop_v1.wav"
+    },
+    {
+      "id": "FireIgnite",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Fire/Fire_Ignition_v1.wav"
+    },
+    {
+      "id": "FireOut",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Fire/Fire_Extinguishing_v1.wav"
+    },
+    {
+      "id": "TorchLoop",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Fire/Torch_Burning_Loop_v1.wav"
+    },
+    {
+      "id": "TorchIgnite",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Fire/Torch_Ignite_v1.wav"
+    },
+    {
+      "id": "BowShot",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Forest/Branch_Snap_v1.wav"
+    },
+    {
+      "id": "ArrowHit",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Impact/Dirt_Impact_v1.wav"
+    },
+    {
+      "id": "DeerCall",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Animals/Deer_Call.wav"
+    },
+    {
+      "id": "BoarGrunt",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Animals/Boar_Grunt.wav"
+    },
+    {
+      "id": "BoarRoar",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Animals/Boar_Roar_v1.wav"
+    },
+    {
+      "id": "BunnyFlee",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Animals/Animal_Movement_Loop_v2.wav"
+    },
+    {
+      "id": "BowDraw",
+      "pack": "Nature_Sound_FX.zip",
+      "path": "Nature_Sound_FX/Forest/Trees_Creaking_v1.wav"
+    },
+    {
+      "id": "PistolShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Pistol_Shot_v1.wav"
+    },
+    {
+      "id": "PistolShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Pistol_Shot_v2.wav"
+    },
+    {
+      "id": "PistolReload",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Weapon_Actions/Reload_Pistol_v1.wav"
+    },
+    {
+      "id": "EmptyClick",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Weapon_Actions/Empty_Magazine_Click_v1.wav"
+    },
+    {
+      "id": "WeaponDraw",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Weapon_Actions/Weapon_Draw_v1.wav"
+    },
+    {
+      "id": "BloodHit",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Character/Male/Vocal_Sound/Pain_Impact_v1.wav"
+    },
+    {
+      "id": "BulletDirt",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Impact/Dirt_Impact_v2.wav"
+    },
+    {
+      "id": "UiOpen",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/UI/UI_Menu_Open_v1.wav"
+    },
+    {
+      "id": "UiClose",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/UI/UI_Menu_Close_v1.wav"
+    },
+    {
+      "id": "UiClick",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/UI/UI_Click_v1.wav"
+    },
+    {
+      "id": "UiError",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/UI/UI_Error_v1.wav"
+    },
+    {
+      "id": "Hunger",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/UI/UI_Notification_v1.wav"
+    },
+    {
+      "id": "Pain",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Character/Male/Vocal_Sound/Pain_v1.wav"
+    },
+    {
+      "id": "Death",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Character/Male/Vocal_Sound/Death.wav"
+    },
+    {
+      "id": "Breath",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Character/Male/Vocal_Sound/Breathing_Exhausted.wav"
+    },
+    {
+      "id": "DeathReactionv1",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Character/Male/Vocal_Sound/Death_Reaction_v1.wav"
+    },
+    {
+      "id": "AmmoBoxOpenv1",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Props/Ammo_Box_Open_v1.wav"
+    },
+    {
+      "id": "CraftingStartv2",
+      "pack": "Survival_Sound_FX.zip",
+      "path": "Survival_Sound_FX/Crafting/Crafting_Start_v2.wav"
+    }
+  ],
+  "cues": [
+    {
+      "id": "ForestDay",
+      "title": "Wald bei Tag",
+      "group": "Umgebung",
+      "hint": "Dauerschleife am Tag",
+      "search": "forest ambience day wind",
+      "clips": [
+        "ForestDay"
+      ],
+      "volume": 0.22,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "ForestNight",
+      "title": "Wald bei Nacht",
+      "group": "Umgebung",
+      "hint": "Dauerschleife in der Nacht",
+      "search": "forest ambience night",
+      "clips": [
+        "ForestNight"
+      ],
+      "volume": 0.24,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "Wind",
+      "title": "Wind",
+      "group": "Umgebung",
+      "hint": "Leiser Wind unter dem Wald",
+      "search": "wind weather",
+      "clips": [
+        "Wind"
+      ],
+      "volume": 0.12,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "Crickets",
+      "title": "Grillen",
+      "group": "Umgebung",
+      "hint": "Nachtinsekten",
+      "search": "cricket insect night",
+      "clips": [
+        "Crickets"
+      ],
+      "volume": 0.16,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "Birds",
+      "title": "Vögel",
+      "group": "Umgebung",
+      "hint": "Wenige Rufe pro Minute am Tag",
+      "search": "bird chirp",
+      "clips": [
+        "Birds"
+      ],
+      "volume": 0.18,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Owl",
+      "title": "Eule",
+      "group": "Umgebung",
+      "hint": "Wenige Rufe pro Minute in der Nacht",
+      "search": "owl bird",
+      "clips": [
+        "Owl"
+      ],
+      "volume": 0.18,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Walk",
+      "title": "Gehen",
+      "group": "Bewegung",
+      "hint": "Schritte auf Gras",
+      "search": "footstep walk grass",
+      "clips": [
+        "Walk"
+      ],
+      "volume": 0.28,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "Run",
+      "title": "Sprinten",
+      "group": "Bewegung",
+      "hint": "Laufschritte",
+      "search": "footstep run",
+      "clips": [
+        "Run"
+      ],
+      "volume": 0.42,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "Crouch",
+      "title": "Ducken",
+      "group": "Bewegung",
+      "hint": "Geduckte Schritte",
+      "search": "crouch footstep squat",
+      "clips": [
+        "Crouch"
+      ],
+      "volume": 0.16,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "WoodStep",
+      "title": "Schritt auf Holz",
+      "group": "Bewegung",
+      "hint": "Noch ohne Bodenwechsel im Spiel",
+      "search": "footstep wood",
+      "clips": [
+        "WoodStep"
+      ],
+      "volume": 0.28,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "AxeHit",
+      "title": "Axtschlag",
+      "group": "Sammeln",
+      "hint": "Jeder Axttreffer an Baum oder Wurzel",
+      "search": "axe tree chop impact",
+      "clips": [
+        "Axe1",
+        "Axe2"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0.05,
+      "volumeSpread": 0.05,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "PickHit",
+      "title": "Spitzhacke",
+      "group": "Sammeln",
+      "hint": "Jeder Hackentreffer am Felsen",
+      "search": "pickaxe rock strike",
+      "clips": [
+        "Pick1",
+        "Pick2",
+        "Pick3"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0.05,
+      "volumeSpread": 0.05,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "StoneHit",
+      "title": "Steinwerkzeug",
+      "group": "Sammeln",
+      "hint": "Schlag mit dem Steinwerkzeug",
+      "search": "stone impact rock",
+      "clips": [
+        "StoneHit"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0.04,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "WoodHit",
+      "title": "Holzschlag",
+      "group": "Sammeln",
+      "hint": "Schlag ohne Axt oder Hacke",
+      "search": "wood impact",
+      "clips": [
+        "WoodHit"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0.04,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "SpearHit",
+      "title": "Speerschlag",
+      "group": "Kampf",
+      "hint": "Speertreffer. Standard ist der bisherige Holzschlag.",
+      "search": "spear impact flesh wood swing whoosh",
+      "clips": [
+        "WoodHit"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0.04,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "TreeFall",
+      "title": "Baum fällt",
+      "group": "Sammeln",
+      "hint": "Wenn ein großer Baum umfällt",
+      "search": "tree fall",
+      "clips": [
+        "TreeFall"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "RockBreak",
+      "title": "Fels bricht",
+      "group": "Sammeln",
+      "hint": "Wenn ein Fels aufgebraucht ist",
+      "search": "rock break",
+      "clips": [
+        "RockBreak"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BranchBreak",
+      "title": "Ast bricht",
+      "group": "Sammeln",
+      "hint": "Kleiner Baum oder Busch gibt nach",
+      "search": "branch break",
+      "clips": [
+        "BranchBreak"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BerryPick",
+      "title": "Beeren pflücken",
+      "group": "Sammeln",
+      "hint": "Waldbeeren ins Inventar",
+      "search": "berry pick",
+      "clips": [
+        "BerryPick"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "PlantPick",
+      "title": "Fasern nehmen",
+      "group": "Sammeln",
+      "hint": "Pflanzenfasern ins Inventar",
+      "search": "plant pick fibre",
+      "clips": [
+        "PlantPick"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Pickup",
+      "title": "Aufheben",
+      "group": "Sammeln",
+      "hint": "Kiesel, Äste, Holz, Stein und Beute",
+      "search": "pickup collect resource",
+      "clips": [
+        "Pickup"
+      ],
+      "volume": 0.62,
+      "pitch": 0.98,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0.7,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Drop",
+      "title": "Ablegen",
+      "group": "Sammeln",
+      "hint": "Gegenstand in die Welt legen",
+      "search": "drop resource",
+      "clips": [
+        "Drop"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "FleshHit",
+      "title": "Fleischtreffer",
+      "group": "Kampf",
+      "hint": "Treffer auf Reh oder Wildschwein",
+      "search": "flesh impact sandbag body hit",
+      "clips": [
+        "FleshHit"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BowShot",
+      "title": "Bogenschuss",
+      "group": "Kampf",
+      "hint": "Pfeil wird abgeschossen",
+      "search": "bow arrow shot branch snap",
+      "clips": [
+        "BowShot"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "ArrowHit",
+      "title": "Pfeiltreffer",
+      "group": "Kampf",
+      "hint": "Pfeil trifft Boden, Tier oder Hindernis",
+      "search": "arrow impact dirt",
+      "clips": [
+        "ArrowHit"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BowDraw",
+      "title": "Bogen spannen",
+      "group": "Kampf",
+      "hint": "Sehne wird gezogen",
+      "search": "bow draw string pull creak",
+      "clips": [
+        "BowDraw"
+      ],
+      "volume": 0.38,
+      "pitch": 1.15,
+      "pitchSpread": 0.04,
+      "volumeSpread": 0,
+      "start": 0.2,
+      "length": 0.42,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "PistolShot",
+      "title": "Pistolenschuss",
+      "group": "Kampf",
+      "hint": "Jagdpistole feuert",
+      "search": "pistol shot gun",
+      "clips": [
+        "PistolShot",
+        "PistolShot2"
+      ],
+      "volume": 0.82,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 48.0,
+      "loop": false
+    },
+    {
+      "id": "PistolReload",
+      "title": "Pistole nachladen",
+      "group": "Kampf",
+      "hint": "Magazin der Jagdpistole wird gewechselt",
+      "search": "pistol reload magazine",
+      "clips": [
+        "PistolReload"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 18.0,
+      "loop": false
+    },
+    {
+      "id": "EmptyClick",
+      "title": "Leeres Magazin",
+      "group": "Kampf",
+      "hint": "Abzug klickt ohne Patrone",
+      "search": "empty magazine click",
+      "clips": [
+        "EmptyClick"
+      ],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 12.0,
+      "loop": false
+    },
+    {
+      "id": "WeaponDraw",
+      "title": "Waffe ziehen",
+      "group": "Kampf",
+      "hint": "Pistole wird ausgerüstet",
+      "search": "weapon draw holster",
+      "clips": [
+        "WeaponDraw"
+      ],
+      "volume": 0.48,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 16.0,
+      "loop": false
+    },
+    {
+      "id": "BloodHit",
+      "title": "Blutiger Treffer",
+      "group": "Kampf",
+      "hint": "Fleischtreffer mit Blut",
+      "search": "pain impact flesh blood",
+      "clips": [
+        "BloodHit"
+      ],
+      "volume": 0.72,
+      "pitch": 1.0,
+      "pitchSpread": 0.04,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 28.0,
+      "loop": false
+    },
+    {
+      "id": "BulletDirt",
+      "title": "Kugel im Boden",
+      "group": "Kampf",
+      "hint": "Pistolenkugel trifft Erde oder Hindernis",
+      "search": "bullet dirt impact",
+      "clips": [
+        "BulletDirt"
+      ],
+      "volume": 0.58,
+      "pitch": 1.0,
+      "pitchSpread": 0.05,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "DeerCall",
+      "title": "Rehruf",
+      "group": "Kampf",
+      "hint": "Reh flieht oder wird aufgeschreckt",
+      "search": "deer animal",
+      "clips": [
+        "DeerCall"
+      ],
+      "volume": 0.68,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BoarGrunt",
+      "title": "Keiler grunzt",
+      "group": "Kampf",
+      "hint": "Wildschwein wird getroffen oder flieht",
+      "search": "boar grunt animal",
+      "clips": [
+        "BoarGrunt"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BoarRoar",
+      "title": "Keiler brüllt",
+      "group": "Kampf",
+      "hint": "Wildschwein greift an",
+      "search": "boar roar animal",
+      "clips": [
+        "BoarRoar"
+      ],
+      "volume": 0.68,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BunnyFlee",
+      "title": "Hase flieht",
+      "group": "Kampf",
+      "hint": "Hase sprintet oder hoppelt davon",
+      "search": "animal movement rabbit bunny",
+      "clips": [
+        "BunnyFlee"
+      ],
+      "volume": 0.62,
+      "pitch": 1.18,
+      "pitchSpread": 0.06,
+      "volumeSpread": 0,
+      "start": 0.15,
+      "length": 0.7,
+      "spatial": true,
+      "range": 28.0,
+      "loop": false
+    },
+    {
+      "id": "Butcher",
+      "title": "Zerlegen",
+      "group": "Kampf",
+      "hint": "Noch ohne eigenen Klang im Spiel",
+      "search": "knife flesh meat cloth leather",
+      "clips": [],
+      "volume": 0.6,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Pain",
+      "title": "Schmerz",
+      "group": "Überleben",
+      "hint": "Eigene Figur nimmt Schaden",
+      "search": "pain male",
+      "clips": [
+        "Pain"
+      ],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Death",
+      "title": "Tod",
+      "group": "Überleben",
+      "hint": "Gesundheit fällt auf null",
+      "search": "death male",
+      "clips": [
+        "DeathReactionv1"
+      ],
+      "volume": 0.66,
+      "pitch": 0.92,
+      "pitchSpread": 0.33,
+      "volumeSpread": 0.37,
+      "start": 1.24,
+      "length": 0.97,
+      "spatial": true,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Breath",
+      "title": "Erschöpfung",
+      "group": "Überleben",
+      "hint": "Ausdauer ist fast leer",
+      "search": "breath exhausted",
+      "clips": [
+        "Breath"
+      ],
+      "volume": 0.28,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Hunger",
+      "title": "Hunger",
+      "group": "Überleben",
+      "hint": "Sättigung ist niedrig",
+      "search": "notify ui",
+      "clips": [
+        "Hunger"
+      ],
+      "volume": 0.22,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Eat",
+      "title": "Essen",
+      "group": "Überleben",
+      "hint": "Beere oder Fleisch gegessen",
+      "search": "eat chewing",
+      "clips": [
+        "Eat"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Bandage",
+      "title": "Verband",
+      "group": "Überleben",
+      "hint": "Verband angelegt",
+      "search": "cloth bandage",
+      "clips": [
+        "Bandage"
+      ],
+      "volume": 0.65,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Respawn",
+      "title": "Aufwachen",
+      "group": "Überleben",
+      "hint": "Noch ohne eigenen Klang im Spiel",
+      "search": "wake cloth",
+      "clips": [],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "CookDone",
+      "title": "Gare fertig",
+      "group": "Überleben",
+      "hint": "Noch ohne eigenen Klang im Spiel",
+      "search": "cook sizzle fire complete",
+      "clips": [],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "CraftStart",
+      "title": "Herstellung beginnt",
+      "group": "Handwerk",
+      "hint": "Rezept läuft an",
+      "search": "craft start",
+      "clips": [
+        "CraftingStartv2"
+      ],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0.67,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "CraftDone",
+      "title": "Herstellung fertig",
+      "group": "Handwerk",
+      "hint": "Rezept abgeschlossen",
+      "search": "craft complete",
+      "clips": [
+        "CraftingStartv2"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 1.04,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "CraftFail",
+      "title": "Herstellung scheitert",
+      "group": "Handwerk",
+      "hint": "Zutaten fehlen oder Auftrag unmöglich",
+      "search": "craft fail",
+      "clips": [
+        "CraftingStartv2"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0.31,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Hammer",
+      "title": "Werkbank",
+      "group": "Handwerk",
+      "hint": "Werkbank geöffnet",
+      "search": "hammer craft",
+      "clips": [
+        "Hammer"
+      ],
+      "volume": 0.45,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BuildPlace",
+      "title": "Bauplan setzen",
+      "group": "Bauen",
+      "hint": "Neuer Plan steht in der Welt",
+      "search": "place build wood",
+      "clips": [
+        "BuildPlace"
+      ],
+      "volume": 0.6,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BuildPay",
+      "title": "Material einzahlen",
+      "group": "Bauen",
+      "hint": "Holz, Stein oder Fasern am Plan",
+      "search": "hammer nail build",
+      "clips": [
+        "BuildPay"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BuildDone",
+      "title": "Bau fertig",
+      "group": "Bauen",
+      "hint": "Plan ist abgeschlossen",
+      "search": "build complete",
+      "clips": [
+        "BuildDone"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "WoodBreak",
+      "title": "Abriss",
+      "group": "Bauen",
+      "hint": "Bauteil wird abgerissen",
+      "search": "wood break destroy",
+      "clips": [
+        "WoodBreak"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "DoorOpen",
+      "title": "Tür öffnen",
+      "group": "Bauen",
+      "hint": "Holztür geht auf",
+      "search": "door open wood",
+      "clips": [
+        "DoorOpen"
+      ],
+      "volume": 0.65,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "DoorClose",
+      "title": "Tür schließen",
+      "group": "Bauen",
+      "hint": "Holztür geht zu",
+      "search": "door close wood",
+      "clips": [
+        "DoorClose"
+      ],
+      "volume": 0.65,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "ChestOpen",
+      "title": "Truhe öffnen",
+      "group": "Bauen",
+      "hint": "Holztruhe geht auf",
+      "search": "crate chest open wood",
+      "clips": [
+        "ChestOpen"
+      ],
+      "volume": 0.6,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "ChestClose",
+      "title": "Truhe schließen",
+      "group": "Bauen",
+      "hint": "Holztruhe geht zu",
+      "search": "crate chest close wood",
+      "clips": [
+        "ChestClose"
+      ],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "HearthOpen",
+      "title": "Feuerstelle öffnen",
+      "group": "Bauen",
+      "hint": "Lagerfeuer oder Grill geöffnet",
+      "search": "fire open craft",
+      "clips": [
+        "ChestOpen"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BedSet",
+      "title": "Schlafsack setzen",
+      "group": "Bauen",
+      "hint": "Startpunkt am Schlafsack gesetzt",
+      "search": "cloth bedroll bag",
+      "clips": [],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "FireLoop",
+      "title": "Feuer brennt",
+      "group": "Feuer",
+      "hint": "Dauerschleife am Lagerfeuer",
+      "search": "campfire fire loop",
+      "clips": [
+        "FireLoop"
+      ],
+      "volume": 0.55,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 18.0,
+      "loop": true
+    },
+    {
+      "id": "FireIgnite",
+      "title": "Feuer anzünden",
+      "group": "Feuer",
+      "hint": "Lagerfeuer oder Grill startet",
+      "search": "fire ignite",
+      "clips": [
+        "FireIgnite"
+      ],
+      "volume": 0.7,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "FireOut",
+      "title": "Feuer löschen",
+      "group": "Feuer",
+      "hint": "Flamme geht aus",
+      "search": "fire extinguish",
+      "clips": [
+        "FireOut"
+      ],
+      "volume": 0.6,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "TorchLoop",
+      "title": "Fackel brennt",
+      "group": "Feuer",
+      "hint": "Dauerschleife der ausgerüsteten Fackel",
+      "search": "torch fire loop",
+      "clips": [
+        "TorchLoop"
+      ],
+      "volume": 0.28,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "TorchIgnite",
+      "title": "Fackel anzünden",
+      "group": "Feuer",
+      "hint": "Fackel kommt in die Hand",
+      "search": "torch ignite",
+      "clips": [
+        "TorchIgnite"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "UiClick",
+      "title": "Klick",
+      "group": "Oberfläche",
+      "hint": "Knopf, Rezept oder Menge",
+      "search": "ui click",
+      "clips": [
+        "UiClick"
+      ],
+      "volume": 0.4,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "UiOpen",
+      "title": "Menü öffnen",
+      "group": "Oberfläche",
+      "hint": "Baumodus öffnet",
+      "search": "ui open menu",
+      "clips": [
+        "UiOpen"
+      ],
+      "volume": 0.45,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "UiClose",
+      "title": "Menü schließen",
+      "group": "Oberfläche",
+      "hint": "Baumodus schließt",
+      "search": "ui close menu",
+      "clips": [
+        "UiClose"
+      ],
+      "volume": 0.45,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "UiError",
+      "title": "Fehler",
+      "group": "Oberfläche",
+      "hint": "Aktion nicht möglich",
+      "search": "ui error",
+      "clips": [
+        "UiError"
+      ],
+      "volume": 0.45,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BagOpen",
+      "title": "Rucksack öffnen",
+      "group": "Oberfläche",
+      "hint": "Inventar geht auf",
+      "search": "backpack open bag",
+      "clips": [
+        "AmmoBoxOpenv1"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0.5,
+      "length": 0.78,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "BagClose",
+      "title": "Rucksack schließen",
+      "group": "Oberfläche",
+      "hint": "Inventar geht zu",
+      "search": "backpack close bag",
+      "clips": [
+        "BagClose"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "Equip",
+      "title": "Ausrüsten",
+      "group": "Oberfläche",
+      "hint": "Hotbar wechselt den Gegenstand",
+      "search": "equip tool",
+      "clips": [
+        "Equip"
+      ],
+      "volume": 0.4,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    }
+  ]
+}

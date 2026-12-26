@@ -1,0 +1,6 @@
+{
+    "name": "Woodland.Tests",
+    "references": ["Woodland.Core"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

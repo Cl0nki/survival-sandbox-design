@@ -1,0 +1,375 @@
+using System;
+
+public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms }
+public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload }
+public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed }
+
+public readonly struct ItemStack
+{
+    public readonly Item Kind;
+    public readonly byte Count;
+    public ItemStack(Item kind, int count)
+    {
+        if (count < 0 || count > Limit(kind)) throw new ArgumentOutOfRangeException(nameof(count));
+        Kind = count == 0 ? Item.None : kind;
+        Count = (byte)count;
+    }
+
+    public static int Limit(Item kind) => kind switch {
+        Item.Axe or Item.Pick or Item.StoneTool or Item.Bow or Item.Spear or Item.Pistol => 1,
+        Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow => 20,
+        Item.Bullet => 24,
+        Item.Torch or Item.Bandage => 5,
+        Item.Fibre or Item.Branch or Item.Pebble or Item.Wood or Item.Stone or Item.Handle => 50,
+        _ => 0
+    };
+
+    public int Space(Item kind) => Kind == Item.None || Kind == kind ? Limit(kind) - Count : 0;
+    public ItemStack Less(int count) => new(Kind,Count-count);
+}
+
+public sealed class WoodlandChest
+{
+    public const int Size = 20, Start = WoodlandInventory.Cursor+1;
+    internal readonly ItemStack[] Slots = new ItemStack[Size];
+    public ItemStack this[int index] => Slots[index];
+
+    public ItemStack[] Dump()
+    {
+        var copy = new ItemStack[Size];
+        Array.Copy(Slots,copy,Size);
+        return copy;
+    }
+
+    public void Load(ItemStack[] saved)
+    {
+        Array.Clear(Slots,0,Slots.Length);
+        if (saved == null) return;
+        Array.Copy(saved,Slots,Math.Min(saved.Length,Slots.Length));
+    }
+}
+
+// The cursor belongs to the server too. Always reserve enough space to put it back.
+public sealed class WoodlandInventory
+{
+    public const int Columns = 10, Bar = 3*Columns, Size = Bar+Columns, Cursor = Size;
+    readonly ItemStack[] slots = new ItemStack[Size+1];
+    int origin;
+    public int Selected { get; private set; } = Bar;
+    public Item Equipped => slots[Selected].Kind;
+    public ItemStack this[int index] => slots[index];
+
+    public ItemStack[] Dump()
+    {
+        var copy = new ItemStack[Size+1];
+        Array.Copy(slots,copy,copy.Length);
+        return copy;
+    }
+
+    public void Load(ItemStack[] saved, int selected)
+    {
+        Array.Clear(slots,0,slots.Length);
+        origin = 0;
+        if (saved != null)
+            Array.Copy(saved,slots,Math.Min(saved.Length,slots.Length));
+        Selected = selected >= 0 && selected < Size ? selected : Bar;
+    }
+    public const float StrikeInterval = .65f;
+    public double NextStrike { get; private set; }
+
+    public BagResult Swing(double now)
+    {
+        if (now < NextStrike) return BagResult.Busy;
+        NextStrike = now+StrikeInterval;
+        return BagResult.Ok;
+    }
+
+    public BagResult Strike(Item tool, ref ItemStack remaining, double now) =>
+        Strike(tool,ref remaining,Item.None,now);
+
+    public BagResult Strike(Item tool, ref ItemStack remaining, Item extra, double now)
+    {
+        if (now < NextStrike) return BagResult.Busy;
+        if (remaining.Count == 0 || tool is not (Item.Axe or Item.Pick)) return BagResult.Gone;
+        var result = extra == Item.None
+            ? Receive(new ItemStack(remaining.Kind,1),tool)
+            : Receive(new ItemStack(remaining.Kind,1),new ItemStack(extra,1),tool);
+        if (result != BagResult.Ok) return result;
+        remaining = remaining.Less(1);
+        NextStrike = now+StrikeInterval;
+        return BagResult.Ok;
+    }
+
+    // Stage the entire exchange so a full bag, moved ingredients or an occupied
+    // cursor cannot destroy materials. Consumed stacks may free the result slot.
+    internal BagResult Craft(WoodlandRecipes.Recipe recipe, bool commit)
+    {
+        var staged = new WoodlandInventory();
+        Array.Copy(slots,staged.slots,Size);
+        foreach (var cost in recipe.Costs)
+        {
+            int needed = cost.Amount;
+            for (int i=0; i<Size && needed>0; i++)
+            {
+                ref var slot = ref staged.slots[i];
+                if (slot.Kind != cost.Kind) continue;
+                int used = Math.Min(needed,slot.Count);
+                slot = slot.Less(used);
+                needed -= used;
+            }
+            if (needed != 0) return BagResult.Missing;
+        }
+        if (recipe.RequiredTool != Item.None && !Array.Exists(staged.slots,s => s.Kind == recipe.RequiredTool))
+            return BagResult.Missing;
+        var result = staged.Receive(new ItemStack(recipe.Output,recipe.Yield));
+        if (result != BagResult.Ok) return result;
+        var held = slots[Cursor];
+        if (held.Count > 0 && staged.Free(held.Kind) < held.Count) return BagResult.PutAway;
+        if (commit) Array.Copy(staged.slots,slots,Size);
+        return BagResult.Ok;
+    }
+
+    int Free(Item kind)
+    {
+        int free = 0;
+        for (int i=0; i<Size; i++) free += slots[i].Space(kind);
+        return free;
+    }
+
+    static void Move(ref ItemStack from, ref ItemStack to, int limit)
+    {
+        int amount = Math.Min(limit,Math.Min(from.Count,to.Space(from.Kind)));
+        if (amount == 0) return;
+        to = new ItemStack(from.Kind,to.Count+amount);
+        from = from.Less(amount);
+    }
+
+    static void Store(ref ItemStack stack, ItemStack[] slots, int start, int end)
+    {
+        // Top up existing stacks before using empty slots.
+        for (int pass=0; pass<2; pass++)
+        for (int i=start; i<end && stack.Count>0; i++)
+            if ((slots[i].Count == 0) == (pass == 1)) Move(ref stack,ref slots[i],stack.Count);
+    }
+
+    public int Count(Item kind)
+    {
+        int total = 0;
+        for (int i=0; i<Size; i++)
+            if (slots[i].Kind == kind) total += slots[i].Count;
+        return total;
+    }
+
+    public BagResult Consume(Item kind, int count)
+    {
+        if (count <= 0 || Count(kind) < count) return BagResult.Missing;
+        for (int i=0; i<Size && count>0; i++)
+        {
+            if (slots[i].Kind != kind) continue;
+            int used = Math.Min(count,slots[i].Count);
+            slots[i] = slots[i].Less(used);
+            count -= used;
+        }
+        return BagResult.Ok;
+    }
+
+    // Local test kit: fill missing hunt weapons without spending the craft chain.
+    public BagResult Armory()
+    {
+        if (slots[Cursor].Count != 0) return BagResult.PutAway;
+        var staged = new WoodlandInventory();
+        Array.Copy(slots,staged.slots,Size);
+        foreach (var stack in new[] {
+            new ItemStack(Item.Axe,1), new ItemStack(Item.StoneTool,1),
+            new ItemStack(Item.Spear,1), new ItemStack(Item.Bow,1),
+            new ItemStack(Item.Arrow,ItemStack.Limit(Item.Arrow)),
+            new ItemStack(Item.Pistol,1),
+            new ItemStack(Item.Bullet,ItemStack.Limit(Item.Bullet))
+        })
+        {
+            int missing = stack.Count-staged.Count(stack.Kind);
+            if (missing <= 0) continue;
+            var result = staged.Receive(new ItemStack(stack.Kind,missing));
+            if (result != BagResult.Ok) return result;
+        }
+        Array.Copy(staged.slots,slots,Size);
+        return BagResult.Ok;
+    }
+
+    public BagResult Receive(ItemStack stack, Item tool = Item.None)
+    {
+        if (slots[Cursor].Count != 0) return BagResult.PutAway;
+        if (tool != Item.None && Equipped != tool)
+            return tool == Item.Axe ? BagResult.NeedAxe : BagResult.NeedPick;
+        if (Free(stack.Kind) < stack.Count) return BagResult.Full;
+        Store(ref stack,slots,0,Size);
+        return BagResult.Ok;
+    }
+
+    BagResult Receive(ItemStack first, ItemStack second, Item tool)
+    {
+        if (slots[Cursor].Count != 0) return BagResult.PutAway;
+        if (tool != Item.None && Equipped != tool)
+            return tool == Item.Axe ? BagResult.NeedAxe : BagResult.NeedPick;
+        var staged = new WoodlandInventory();
+        Array.Copy(slots,staged.slots,Size);
+        var taken = staged.Receive(first);
+        if (taken != BagResult.Ok) return taken;
+        taken = staged.Receive(second);
+        if (taken != BagResult.Ok) return taken;
+        Array.Copy(staged.slots,slots,Size);
+        return BagResult.Ok;
+    }
+
+    public ItemStack Drop(int index, bool whole)
+    {
+        if ((uint)index > Cursor || slots[index].Count == 0) return default;
+        var value = slots[index];
+        int amount = whole ? value.Count : 1;
+        slots[index] = value.Less(amount);
+        return new ItemStack(value.Kind,amount);
+    }
+
+    public BagResult Exchange(WoodlandChest chest, BagAction action, int index, ItemStack expected)
+    {
+        if (chest == null) return BagResult.Gone;
+        ref var held = ref slots[Cursor];
+        if (action == BagAction.Transfer && (uint)index < Size)
+        {
+            if (held.Count > 0) return BagResult.PutAway;
+            var stack = slots[index];
+            int free = 0;
+            foreach (var space in chest.Slots) free += space.Space(stack.Kind);
+            if (free < stack.Count) return BagResult.ChestFull;
+            Store(ref slots[index],chest.Slots,0,WoodlandChest.Size);
+            return BagResult.Ok;
+        }
+        index -= WoodlandChest.Start;
+        if ((uint)index >= WoodlandChest.Size) return BagResult.Gone;
+        ref var slot = ref chest.Slots[index];
+        // A second viewer may have replaced the stack since the click.
+        if (slot.Kind != expected.Kind || slot.Count != expected.Count) return BagResult.Gone;
+        if (action == BagAction.Transfer)
+        {
+            var result = Receive(slot);
+            if (result == BagResult.Ok) slot = default;
+            return result;
+        }
+        if (action != BagAction.Click && action != BagAction.Split) return BagResult.Gone;
+        bool half = action == BagAction.Split;
+        if (held.Count > 0 && (slot.Count == 0 || slot.Kind == held.Kind || half))
+            Move(ref held,ref slot,half ? 1 : held.Count);
+        else
+        {
+            // The cursor must be returnable even if the door closes immediately.
+            int amount = half ? (slot.Count+1)/2 : slot.Count;
+            if (Free(slot.Kind) < amount) return BagResult.Full;
+            origin = 0;
+            if (held.Count == 0) Move(ref slot,ref held,amount);
+            else (held,slot) = (slot,held);
+        }
+        return BagResult.Ok;
+    }
+
+    public BagResult Exchange(WoodlandHearth hearth, BagAction action, int index, ItemStack expected)
+    {
+        if (hearth == null) return BagResult.Gone;
+        ref var held = ref slots[Cursor];
+        if (action == BagAction.Transfer && (uint)index < Size)
+        {
+            if (held.Count > 0) return BagResult.PutAway;
+            var stack = slots[index];
+            if (!StoreHearth(hearth,ref stack)) return BagResult.Gone;
+            slots[index] = stack;
+            return BagResult.Ok;
+        }
+        index -= WoodlandChest.Start;
+        if ((uint)index >= WoodlandHearth.Size) return BagResult.Gone;
+        ref var slot = ref hearth.Slots[index];
+        if (slot.Kind != expected.Kind || slot.Count != expected.Count) return BagResult.Gone;
+        if (action == BagAction.Transfer)
+        {
+            var result = Receive(slot);
+            if (result == BagResult.Ok) slot = default;
+            return result;
+        }
+        if (action != BagAction.Click && action != BagAction.Split) return BagResult.Gone;
+        bool half = action == BagAction.Split;
+        if (held.Count > 0)
+        {
+            if (!WoodlandHearth.Allows(index,held.Kind)) return BagResult.Gone;
+            if (slot.Count == 0 || slot.Kind == held.Kind || half)
+                Move(ref held,ref slot,half ? 1 : held.Count);
+            else return BagResult.Gone;
+            return BagResult.Ok;
+        }
+        int amount = half ? (slot.Count+1)/2 : slot.Count;
+        if (slot.Count == 0) return BagResult.Ok;
+        if (Free(slot.Kind) < amount) return BagResult.Full;
+        origin = 0;
+        Move(ref slot,ref held,amount);
+        return BagResult.Ok;
+    }
+
+    static bool StoreHearth(WoodlandHearth hearth, ref ItemStack stack)
+    {
+        int before = stack.Count;
+        for (int i=0; i<WoodlandHearth.Size && stack.Count>0; i++)
+        {
+            if (!WoodlandHearth.Allows(i,stack.Kind)) continue;
+            Move(ref stack,ref hearth.Slots[i],stack.Count);
+        }
+        return stack.Count < before;
+    }
+
+    public BagResult Edit(BagAction action, int index = 0, int hotkey = 0)
+    {
+        if ((uint)index >= Size || (uint)hotkey >= Columns) return BagResult.Ok;
+        ref var held = ref slots[Cursor];
+        ref var slot = ref slots[index];
+        switch (action)
+        {
+            case BagAction.Select:
+                Selected = Bar+hotkey;
+                break;
+            case BagAction.Close:
+                Move(ref held,ref slots[origin],held.Count);
+                Store(ref held,slots,0,Size);
+                break;
+            case BagAction.Click:
+            case BagAction.Split:
+                bool half = action == BagAction.Split;
+                if (held.Count == 0)
+                {
+                    origin = index;
+                    Move(ref slot,ref held,half ? (slot.Count+1)/2 : slot.Count);
+                }
+                else if (slot.Count == 0 || slot.Kind == held.Kind || half)
+                    Move(ref held,ref slot,half ? 1 : held.Count);
+                else
+                {
+                    (held,slot) = (slot,held);
+                    if (Free(held.Kind) < held.Count)
+                    {
+                        (held,slot) = (slot,held);
+                        return BagResult.Full;
+                    }
+                }
+                break;
+            case BagAction.Gather:
+                if (held.Count > 0)
+                    for (int i=0; i<Size; i++) Move(ref slots[i],ref held,slots[i].Count);
+                break;
+            case BagAction.Transfer:
+                if (held.Count > 0) return BagResult.PutAway;
+                if (index < Bar) Store(ref slot,slots,Bar,Size);
+                else Store(ref slot,slots,0,Bar);
+                break;
+            case BagAction.Swap:
+                if (held.Count > 0) return BagResult.PutAway;
+                (slot,slots[Bar+hotkey]) = (slots[Bar+hotkey],slot);
+                break;
+        }
+        return BagResult.Ok;
+    }
+}

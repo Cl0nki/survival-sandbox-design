@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baubare Teile</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 15px/1.45 "Segoe UI", sans-serif; background: #1c2118; color: #e8eedc; }
+    header { position: sticky; top: 0; z-index: 2; padding: 20px 24px 16px; background: #1c2118ee; border-bottom: 1px solid #3b4632; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    h2 { margin: 28px 0 12px; font-size: 18px; }
+    h2 span { color: #9aaa86; font-weight: 500; }
+    h3 { margin: 10px 0 4px; font-size: 16px; }
+    p { margin: 0; }
+    .lead, .hint, .ids, .meta { color: #b7c2a6; }
+    .ids { font-size: 12px; margin-top: 6px; word-break: break-all; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+    input { flex: 1 1 220px; min-width: 180px; padding: 8px 10px; border: 1px solid #3b4632; background: #262d20; color: inherit; }
+    button { padding: 7px 10px; border: 1px solid #3b4632; background: #262d20; color: inherit; cursor: pointer; }
+    button.on { background: #3d4d32; }
+    main { padding: 8px 24px 40px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .card { background: #262d20; padding: 10px; }
+    .shot { position: relative; height: 150px; background: #151910; display: grid; place-items: center; }
+    .shot img { width: 100%; height: 150px; object-fit: contain; }
+    .placeholder { color: #9aaa86; font-size: 12px; padding: 8px; text-align: center; }
+    .badge { position: absolute; top: 8px; right: 8px; background: #d7c27a; color: #1c2118; font-size: 11px; padding: 2px 6px; }
+    .card.hide, section.hide { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Baubare Teile</h1>
+    <p class="lead">30 baubare Einträge aus dem Baukatalog, den Wandaktionen und den automatischen Dächern. 55 zurückgestellte Teile bleiben als spätere Deko erhalten. Materialkosten sind eingeschaltet. Keine neuen Einträge seit dem letzten Lauf.</p>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="Suchen nach Name, Kennung oder Mesh">
+      <button type="button" data-filter="all" class="on">Alle</button><button type="button" data-filter="Parts">Rohbau</button><button type="button" data-filter="Walls">Türen &amp; Fenster</button><button type="button" data-filter="Stairs">Treppen</button><button type="button" data-filter="Furniture">Einrichtung</button><button type="button" data-filter="Storage">Lager</button><button type="button" data-filter="Lighting">Feuer &amp; Licht</button><button type="button" data-filter="Fences">Zäune &amp; Tore</button><button type="button" data-filter="Defense">Barrikaden</button><button type="button" data-filter="Auto">Automatisch</button><button type="button" data-filter="Props">Zurückgestellt</button>
+    </div>
+  </header>
+  <main>
+<section data-section="Parts">
+  <h2>Rohbau <span>5</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Parts" data-search="fundament mit flagge eigene baufläche abstecken flag sm_floor_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Floor_Lvl_1.png" alt="Fundament mit Flagge"></div>
+  <h3>Fundament mit Flagge</h3>
+  <p class="hint">Eigene Baufläche abstecken</p>
+  <p class="meta">4 × 4 m · 3 m hoch · 7 Holz + 3 Fasern</p>
+  <p class="ids">Flag · SM_Floor_Lvl_1 · Bauwerk</p>
+</article>
+<article class="card" data-tab="Parts" data-search="holzfundament im 4-m-raster platzieren floor sm_floor_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Floor_Lvl_1.png" alt="Holzfundament"></div>
+  <h3>Holzfundament</h3>
+  <p class="hint">Im 4-m-Raster platzieren</p>
+  <p class="meta">4 × 4 m · 3 m hoch · 5 Holz</p>
+  <p class="ids">Floor · SM_Floor_Lvl_1 · Bauwerk</p>
+</article>
+<article class="card" data-tab="Parts" data-search="holzwand kante oder fertige öffnungswand anvisieren wall sm_wall_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wall_Lvl_1.png" alt="Holzwand"></div>
+  <h3>Holzwand</h3>
+  <p class="hint">Kante oder fertige Öffnungswand anvisieren</p>
+  <p class="meta">4 × 0.28 m · 2.8 m hoch · 3 Holz</p>
+  <p class="ids">Wall · SM_Wall_Lvl_1 · Bauwerk</p>
+</article>
+<article class="card" data-tab="Parts" data-search="wand mit türaussparung kante oder fertige wand anvisieren walldoor  bauwerk">
+  <div class="shot"><div class="placeholder">eigene Geometrie</div></div>
+  <h3>Wand mit Türaussparung</h3>
+  <p class="hint">Kante oder fertige Wand anvisieren</p>
+  <p class="meta">4 × 0.56 m · 2.8 m hoch · 3 Holz</p>
+  <p class="ids">WallDoor · eigene Geometrie · Bauwerk</p>
+</article>
+<article class="card" data-tab="Parts" data-search="wand mit fensteraussparung kante oder fertige wand anvisieren wallwindow  bauwerk">
+  <div class="shot"><div class="placeholder">eigene Geometrie</div></div>
+  <h3>Wand mit Fensteraussparung</h3>
+  <p class="hint">Kante oder fertige Wand anvisieren</p>
+  <p class="meta">4 × 0.28 m · 2.8 m hoch · 3 Holz</p>
+  <p class="ids">WallWindow · eigene Geometrie · Bauwerk</p>
+</article>
+  </div>
+</section>
+<section data-section="Walls">
+  <h2>Türen &amp; Fenster <span>4</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Walls" data-search="tür einsetzen leere türöffnung wählen wall:fitdoor sm_door_with_step bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Door_With_Step.png" alt="Tür einsetzen"></div>
+  <h3>Tür einsetzen</h3>
+  <p class="hint">Leere Türöffnung wählen</p>
+  <p class="meta">Kostenlos</p>
+  <p class="ids">Wall:FitDoor · SM_Door_With_Step · Bauwerk</p>
+</article>
+<article class="card" data-tab="Walls" data-search="glas einsetzen leere fensteröffnung wählen wall:fitglass sm_window_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Window_Lvl_1.png" alt="Glas einsetzen"></div>
+  <h3>Glas einsetzen</h3>
+  <p class="hint">Leere Fensteröffnung wählen</p>
+  <p class="meta">Kostenlos</p>
+  <p class="ids">Wall:FitGlass · SM_Window_Lvl_1 · Bauwerk</p>
+</article>
+<article class="card" data-tab="Walls" data-search="gitter einsetzen leere fensteröffnung wählen wall:fitbars sm_wall_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wall_Lvl_1.png" alt="Gitter einsetzen"></div>
+  <h3>Gitter einsetzen</h3>
+  <p class="hint">Leere Fensteröffnung wählen</p>
+  <p class="meta">Kostenlos</p>
+  <p class="ids">Wall:FitBars · SM_Wall_Lvl_1 · Bauwerk</p>
+</article>
+<article class="card" data-tab="Walls" data-search="einsatz entfernen tür, glas oder gitter ausbauen wall:removeinsert sm_wall_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wall_Lvl_1.png" alt="Einsatz entfernen"></div>
+  <h3>Einsatz entfernen</h3>
+  <p class="hint">Tür, Glas oder Gitter ausbauen</p>
+  <p class="meta">Kostenlos</p>
+  <p class="ids">Wall:RemoveInsert · SM_Wall_Lvl_1 · Bauwerk</p>
+</article>
+  </div>
+</section>
+<section data-section="Stairs">
+  <h2>Treppen <span>2</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Stairs" data-search="ecktreppe 1 raumfeld turnstair  bauwerk">
+  <div class="shot"><div class="placeholder">eigene Geometrie</div></div>
+  <h3>Ecktreppe</h3>
+  <p class="hint">1 Raumfeld</p>
+  <p class="meta">4 × 4 m · 3 m hoch · 5 Holz</p>
+  <p class="ids">TurnStair · eigene Geometrie · Bauwerk</p>
+</article>
+<article class="card" data-tab="Stairs" data-search="treppe 4×4-raster, innen und außen straightstair  bauwerk">
+  <div class="shot"><div class="placeholder">eigene Geometrie</div></div>
+  <h3>Treppe</h3>
+  <p class="hint">4×4-Raster, innen und außen</p>
+  <p class="meta">4 × 4 m · 3 m hoch · 5 Holz</p>
+  <p class="ids">StraightStair · eigene Geometrie · Bauwerk</p>
+</article>
+  </div>
+</section>
+<section data-section="Furniture">
+  <h2>Einrichtung <span>3</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Furniture" data-search="schlafsack startpunkt bed sm_sleeping_bag schlafstelle">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Sleeping_Bag.png" alt="Schlafsack"></div>
+  <h3>Schlafsack</h3>
+  <p class="hint">Startpunkt</p>
+  <p class="meta">1.02 × 2.44 m · 0.24 m hoch · 2 Holz + 6 Fasern</p>
+  <p class="ids">Bed · SM_Sleeping_Bag · Schlafstelle</p>
+</article>
+<article class="card" data-tab="Furniture" data-search="einzelbett startpunkt bedb sm_bed_01 schlafstelle">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bed_01.png" alt="Einzelbett"></div>
+  <h3>Einzelbett</h3>
+  <p class="hint">Startpunkt</p>
+  <p class="meta">1.04 × 2 m · 1.07 m hoch · 3 Holz</p>
+  <p class="ids">BedB · SM_Bed_01 · Schlafstelle</p>
+</article>
+<article class="card" data-tab="Furniture" data-search="werkbank arbeitstisch workbencha sm_workbench_01 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Workbench_01.png" alt="Werkbank"></div>
+  <h3>Werkbank</h3>
+  <p class="hint">Arbeitstisch</p>
+  <p class="meta">2.06 × 0.9 m · 1.74 m hoch · 3 Holz</p>
+  <p class="ids">WorkbenchA · SM_Workbench_01 · Möbel</p>
+</article>
+  </div>
+</section>
+<section data-section="Storage">
+  <h2>Lager <span>3</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Storage" data-search="lagerkiste 20 plätze boxa sm_box_01 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_01.png" alt="Lagerkiste"></div>
+  <h3>Lagerkiste</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.02 × 0.98 m · 1 m hoch · 3 Holz</p>
+  <p class="ids">BoxA · SM_Box_01 · Lager</p>
+</article>
+<article class="card" data-tab="Storage" data-search="lagerfass 20 plätze barrela sm_barrel lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barrel.png" alt="Lagerfass"></div>
+  <h3>Lagerfass</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.48 × 0.48 m · 0.79 m hoch · 3 Holz</p>
+  <p class="ids">BarrelA · SM_Barrel · Lager</p>
+</article>
+<article class="card" data-tab="Storage" data-search="vorratsregal 20 plätze foodshelfb sm_food_shelf_02 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Food_Shelf_02.png" alt="Vorratsregal"></div>
+  <h3>Vorratsregal</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.84 × 0.7 m · 2.37 m hoch · 3 Holz</p>
+  <p class="ids">FoodShelfB · SM_Food_Shelf_02 · Lager</p>
+</article>
+  </div>
+</section>
+<section data-section="Lighting">
+  <h2>Feuer &amp; Licht <span>4</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Lighting" data-search="kleines lagerfeuer feuerstelle im steinring bonfirea sm_bonfire_01 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bonfire_01.png" alt="Kleines Lagerfeuer"></div>
+  <h3>Kleines Lagerfeuer</h3>
+  <p class="hint">Feuerstelle im Steinring</p>
+  <p class="meta">1.6 × 1.38 m · 0.47 m hoch · Licht 12 m · 3 Holz</p>
+  <p class="ids">BonfireA · SM_Bonfire_01 · Licht</p>
+</article>
+<article class="card" data-tab="Lighting" data-search="großes lagerfeuer feuerstelle mit dreibein bonfirec sm_bonfire_03 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bonfire_03.png" alt="Großes Lagerfeuer"></div>
+  <h3>Großes Lagerfeuer</h3>
+  <p class="hint">Feuerstelle mit Dreibein</p>
+  <p class="meta">2.2 × 2.08 m · 1.55 m hoch · Licht 12 m · 3 Holz</p>
+  <p class="ids">BonfireC · SM_Bonfire_03 · Licht</p>
+</article>
+<article class="card" data-tab="Lighting" data-search="grill lichtquelle brazier sm_brazier licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Brazier.png" alt="Grill"></div>
+  <h3>Grill</h3>
+  <p class="hint">Lichtquelle</p>
+  <p class="meta">1.08 × 0.54 m · 1.07 m hoch · Licht 10 m · 3 Holz</p>
+  <p class="ids">Brazier · SM_Brazier · Licht</p>
+</article>
+<article class="card" data-tab="Lighting" data-search="baustrahler frei platzieren und ausrichten lampa sm_lamp_01 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Lamp_01.png" alt="Baustrahler"></div>
+  <h3>Baustrahler</h3>
+  <p class="hint">Frei platzieren und ausrichten</p>
+  <p class="meta">0.32 × 0.26 m · 0.46 m hoch · Licht 14 m · 3 Holz</p>
+  <p class="ids">LampA · SM_Lamp_01 · Licht</p>
+</article>
+  </div>
+</section>
+<section data-section="Fences">
+  <h2>Zäune &amp; Tore <span>2</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Fences" data-search="palisade holzpalisade woodfence sm_wood_fence schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wood_Fence.png" alt="Palisade"></div>
+  <h3>Palisade</h3>
+  <p class="hint">Holzpalisade</p>
+  <p class="meta">2 × 0.46 m · 3.26 m hoch · 3 Holz</p>
+  <p class="ids">WoodFence · SM_Wood_Fence · Schutz</p>
+</article>
+<article class="card" data-tab="Fences" data-search="holzzaun mit draht stacheldraht woodfencea sm_wooden_fence_01 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wooden_Fence_01.png" alt="Holzzaun mit Draht"></div>
+  <h3>Holzzaun mit Draht</h3>
+  <p class="hint">Stacheldraht</p>
+  <p class="meta">3 × 0.36 m · 2.43 m hoch · 3 Holz</p>
+  <p class="ids">WoodFenceA · SM_Wooden_Fence_01 · Schutz</p>
+</article>
+  </div>
+</section>
+<section data-section="Defense">
+  <h2>Barrikaden <span>5</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Defense" data-search="kleine spießsperre mit steinen befestigt barricade05 sm_barricades_05 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_05.png" alt="Kleine Spießsperre"></div>
+  <h3>Kleine Spießsperre</h3>
+  <p class="hint">Mit Steinen befestigt</p>
+  <p class="meta">1.56 × 1.18 m · 0.96 m hoch · 3 Holz</p>
+  <p class="ids">Barricade05 · SM_Barricades_05 · Schutz</p>
+</article>
+<article class="card" data-tab="Defense" data-search="kreuzsperre gekreuzte holzspieße barricade06 sm_barricades_06 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_06.png" alt="Kreuzsperre"></div>
+  <h3>Kreuzsperre</h3>
+  <p class="hint">Gekreuzte Holzspieße</p>
+  <p class="meta">3.2 × 2.22 m · 2.34 m hoch · 3 Holz</p>
+  <p class="ids">Barricade06 · SM_Barricades_06 · Schutz</p>
+</article>
+<article class="card" data-tab="Defense" data-search="pfahlwand hohe, dichte holzpfähle barricade08 sm_barricades_08 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_08.png" alt="Pfahlwand"></div>
+  <h3>Pfahlwand</h3>
+  <p class="hint">Hohe, dichte Holzpfähle</p>
+  <p class="meta">3.16 × 0.64 m · 2.86 m hoch · 3 Holz</p>
+  <p class="ids">Barricade08 · SM_Barricades_08 · Schutz</p>
+</article>
+<article class="card" data-tab="Defense" data-search="holzbarriere gestapelte baumstämme barricade15 sm_barricades_15 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_15.png" alt="Holzbarriere"></div>
+  <h3>Holzbarriere</h3>
+  <p class="hint">Gestapelte Baumstämme</p>
+  <p class="meta">3 × 0.52 m · 1.21 m hoch · 3 Holz</p>
+  <p class="ids">Barricade15 · SM_Barricades_15 · Schutz</p>
+</article>
+<article class="card" data-tab="Defense" data-search="sandsackstapel hoher, schmaler stapel sandbagsa sm_sandbags_a schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Sandbags_A.png" alt="Sandsackstapel"></div>
+  <h3>Sandsackstapel</h3>
+  <p class="hint">Hoher, schmaler Stapel</p>
+  <p class="meta">0.78 × 0.8 m · 0.99 m hoch · 3 Holz</p>
+  <p class="ids">SandbagsA · SM_Sandbags_A · Schutz</p>
+</article>
+  </div>
+</section>
+<section data-section="Auto">
+  <h2>Automatisch <span>2</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Auto" data-search="flachdach / geschossdecke automatisch deck sm_floor_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Floor_Lvl_1.png" alt="Flachdach / Geschossdecke"></div>
+  <h3>Flachdach / Geschossdecke</h3>
+  <p class="hint">Automatisch</p>
+  <p class="meta">Kostenlos · Ein geschlossener Raum erhält das Dach ohne eigenen Plan. Darüber wird es zum Boden der nächsten Etage.</p>
+  <p class="ids">Deck · SM_Floor_Lvl_1 · Bauwerk</p>
+</article>
+<article class="card" data-tab="Auto" data-search="abschlussdach automatisch roof sm_roof_lvl_1 bauwerk">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Roof_Lvl_1.png" alt="Abschlussdach"></div>
+  <h3>Abschlussdach</h3>
+  <p class="hint">Automatisch</p>
+  <p class="meta">Kostenlos · Das vierte Geschoss schließt mit dem Dach. Darüber endet der Ausbau.</p>
+  <p class="ids">Roof · SM_Roof_Lvl_1 · Bauwerk</p>
+</article>
+  </div>
+</section>
+<section data-section="Props">
+  <h2>Zurückgestellt <span>55</span></h2>
+  <div class="grid">
+<article class="card" data-tab="Props" data-search="lagerfeuer am boden fire sm_bonfire_02 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bonfire_02.png" alt="Lagerfeuer"></div>
+  <h3>Lagerfeuer</h3>
+  <p class="hint">Am Boden</p>
+  <p class="meta">2.28 × 1.34 m · 1.4 m hoch · Licht 12 m · 3 Holz + 4 Bruchstein</p>
+  <p class="ids">Fire · SM_Bonfire_02 · Licht</p>
+</article>
+<article class="card" data-tab="Props" data-search="holzkiste 20 plätze chest sm_box_02 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_02.png" alt="Holzkiste"></div>
+  <h3>Holzkiste</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1 × 0.6 m · 0.7 m hoch · 5 Holz</p>
+  <p class="ids">Chest · SM_Box_02 · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="doppelbett startpunkt beda sm_bed schlafstelle">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bed.png" alt="Doppelbett"></div>
+  <h3>Doppelbett</h3>
+  <p class="hint">Startpunkt</p>
+  <p class="meta">2.1 × 2.7 m · 0.86 m hoch · 3 Holz</p>
+  <p class="ids">BedA · SM_Bed · Schlafstelle</p>
+</article>
+<article class="card" data-tab="Props" data-search="etagenbett startpunkt bedc sm_bed_02 schlafstelle">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bed_02.png" alt="Etagenbett"></div>
+  <h3>Etagenbett</h3>
+  <p class="hint">Startpunkt</p>
+  <p class="meta">1.06 × 2 m · 2 m hoch · 3 Holz</p>
+  <p class="ids">BedC · SM_Bed_02 · Schlafstelle</p>
+</article>
+<article class="card" data-tab="Props" data-search="unterschrank 20 plätze cabinet sm_cabinet_a lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Cabinet_A.png" alt="Unterschrank"></div>
+  <h3>Unterschrank</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.9 × 0.64 m · 0.91 m hoch · 3 Holz</p>
+  <p class="ids">Cabinet · SM_Cabinet_A · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="küchenschrank 20 plätze cupboard sm_cupboard lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Cupboard.png" alt="Küchenschrank"></div>
+  <h3>Küchenschrank</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">2.06 × 0.9 m · 2.03 m hoch · 3 Holz</p>
+  <p class="ids">Cupboard · SM_Cupboard · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="kommode 20 plätze dressera sm_dresser_a lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Dresser_A.png" alt="Kommode"></div>
+  <h3>Kommode</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.52 × 0.62 m · 0.92 m hoch · 3 Holz</p>
+  <p class="ids">DresserA · SM_Dresser_A · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="wandschrank 20 plätze floorcabineta sm_floor_cabinet_a lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Floor_Cabinet_A.png" alt="Wandschrank"></div>
+  <h3>Wandschrank</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.02 × 0.9 m · 1.89 m hoch · 3 Holz</p>
+  <p class="ids">FloorCabinetA · SM_Floor_Cabinet_A · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="palisadentor nur vom besitzer zu öffnen gate sm_gate tor">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Gate.png" alt="Palisadentor"></div>
+  <h3>Palisadentor</h3>
+  <p class="hint">Nur vom Besitzer zu öffnen</p>
+  <p class="meta">4.88 × 1.34 m · 3.91 m hoch · 3 Holz</p>
+  <p class="ids">Gate · SM_Gate · Tor</p>
+</article>
+<article class="card" data-tab="Props" data-search="doppelte pfahlreihe zwei reihen holzspieße barricade07 sm_barricades_07 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_07.png" alt="Doppelte Pfahlreihe"></div>
+  <h3>Doppelte Pfahlreihe</h3>
+  <p class="hint">Zwei Reihen Holzspieße</p>
+  <p class="meta">3.24 × 1.44 m · 2.41 m hoch · 3 Holz</p>
+  <p class="ids">Barricade07 · SM_Barricades_07 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="lose sandsäcke niedrige, breite deckung sandbagsb sm_sandbags_b schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Sandbags_B.png" alt="Lose Sandsäcke"></div>
+  <h3>Lose Sandsäcke</h3>
+  <p class="hint">Niedrige, breite Deckung</p>
+  <p class="meta">1.6 × 1.74 m · 0.66 m hoch · 3 Holz</p>
+  <p class="ids">SandbagsB · SM_Sandbags_B · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="holzzaun b 3 m woodfenceb sm_wooden_fence_02 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wooden_Fence_02.png" alt="Holzzaun B"></div>
+  <h3>Holzzaun B</h3>
+  <p class="hint">3 m</p>
+  <p class="meta">3 × 0.36 m · 2.43 m hoch · 3 Holz</p>
+  <p class="ids">WoodFenceB · SM_Wooden_Fence_02 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="zaunecke 3 × 3 m woodfencecorner sm_wooden_fence_03 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Wooden_Fence_03.png" alt="Zaunecke"></div>
+  <h3>Zaunecke</h3>
+  <p class="hint">3 × 3 m</p>
+  <p class="meta">3.16 × 3.14 m · 2.43 m hoch · 3 Holz</p>
+  <p class="ids">WoodFenceCorner · SM_Wooden_Fence_03 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 1 deckung barricade01 sm_barricades_01 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_01.png" alt="Barrikade 1"></div>
+  <h3>Barrikade 1</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">3.06 × 1.26 m · 0.84 m hoch · 3 Holz</p>
+  <p class="ids">Barricade01 · SM_Barricades_01 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 2 deckung barricade02 sm_barricades_02 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_02.png" alt="Barrikade 2"></div>
+  <h3>Barrikade 2</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.3 × 1 m · 0.79 m hoch · 3 Holz</p>
+  <p class="ids">Barricade02 · SM_Barricades_02 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 3 deckung barricade03 sm_barricades_03 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_03.png" alt="Barrikade 3"></div>
+  <h3>Barrikade 3</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">3.12 × 1.42 m · 1.05 m hoch · 3 Holz</p>
+  <p class="ids">Barricade03 · SM_Barricades_03 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 4 deckung barricade04 sm_barricades_04 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_04.png" alt="Barrikade 4"></div>
+  <h3>Barrikade 4</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.94 × 2.1 m · 0.6 m hoch · 3 Holz</p>
+  <p class="ids">Barricade04 · SM_Barricades_04 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 9 deckung barricade09 sm_barricades_09_b schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_09_B.png" alt="Barrikade 9"></div>
+  <h3>Barrikade 9</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.32 × 0.6 m · 2.25 m hoch · 3 Holz</p>
+  <p class="ids">Barricade09 · SM_Barricades_09_B · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 10 deckung barricade10 sm_barricades_10_a schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_10_A.png" alt="Barrikade 10"></div>
+  <h3>Barrikade 10</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.32 × 0.6 m · 2.25 m hoch · 3 Holz</p>
+  <p class="ids">Barricade10 · SM_Barricades_10_A · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 11 deckung barricade11 sm_barricades_11 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_11.png" alt="Barrikade 11"></div>
+  <h3>Barrikade 11</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.1 × 0.6 m · 1.13 m hoch · 3 Holz</p>
+  <p class="ids">Barricade11 · SM_Barricades_11 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 12 deckung barricade12 sm_barricades_12 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_12.png" alt="Barrikade 12"></div>
+  <h3>Barrikade 12</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.1 × 0.56 m · 2 m hoch · 3 Holz</p>
+  <p class="ids">Barricade12 · SM_Barricades_12 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 13 deckung barricade13 sm_barricades_13 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_13.png" alt="Barrikade 13"></div>
+  <h3>Barrikade 13</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">2.06 × 0.2 m · 1 m hoch · 3 Holz</p>
+  <p class="ids">Barricade13 · SM_Barricades_13 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 14 deckung barricade14 sm_barricades_14 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_14.png" alt="Barrikade 14"></div>
+  <h3>Barrikade 14</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">1.5 × 0.94 m · 1.32 m hoch · 3 Holz</p>
+  <p class="ids">Barricade14 · SM_Barricades_14 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="barrikade 16 deckung barricade16 sm_barricades_16 schutz">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barricades_16.png" alt="Barrikade 16"></div>
+  <h3>Barrikade 16</h3>
+  <p class="hint">Deckung</p>
+  <p class="meta">1.38 × 0.56 m · 1.03 m hoch · 3 Holz</p>
+  <p class="ids">Barricade16 · SM_Barricades_16 · Schutz</p>
+</article>
+<article class="card" data-tab="Props" data-search="matratze gerollt startpunkt mattressa sm_mattress_a schlafstelle">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Mattress_A.png" alt="Matratze gerollt"></div>
+  <h3>Matratze gerollt</h3>
+  <p class="hint">Startpunkt</p>
+  <p class="meta">0.92 × 1.24 m · 0.77 m hoch · 3 Holz</p>
+  <p class="ids">MattressA · SM_Mattress_A · Schlafstelle</p>
+</article>
+<article class="card" data-tab="Props" data-search="werkbank b platzieren workbenchb sm_workbench_02 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Workbench_02.png" alt="Werkbank B"></div>
+  <h3>Werkbank B</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">2.06 × 0.9 m · 1.74 m hoch · 3 Holz</p>
+  <p class="ids">WorkbenchB · SM_Workbench_02 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="tisch a platzieren tablea sm_table_01 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Table_01.png" alt="Tisch A"></div>
+  <h3>Tisch A</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">2.1 × 0.88 m · 1.12 m hoch · 3 Holz</p>
+  <p class="ids">TableA · SM_Table_01 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="tisch b platzieren tableb sm_table_02 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Table_02.png" alt="Tisch B"></div>
+  <h3>Tisch B</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">2.22 × 1 m · 0.91 m hoch · 3 Holz</p>
+  <p class="ids">TableB · SM_Table_02 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="stuhl a platzieren chaira sm_chair_01_a möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Chair_01_A.png" alt="Stuhl A"></div>
+  <h3>Stuhl A</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">0.46 × 0.54 m · 0.86 m hoch · 3 Holz</p>
+  <p class="ids">ChairA · SM_Chair_01_A · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="stuhl b platzieren chairb sm_chair_01_b möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Chair_01_B.png" alt="Stuhl B"></div>
+  <h3>Stuhl B</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">0.64 × 0.62 m · 0.85 m hoch · 3 Holz</p>
+  <p class="ids">ChairB · SM_Chair_01_B · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="stuhl c platzieren chairc sm_chair_02_a möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Chair_02_A.png" alt="Stuhl C"></div>
+  <h3>Stuhl C</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">0.42 × 0.48 m · 0.9 m hoch · 3 Holz</p>
+  <p class="ids">ChairC · SM_Chair_02_A · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="hocker platzieren chaird sm_chair_02_b möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Chair_02_B.png" alt="Hocker"></div>
+  <h3>Hocker</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">0.66 × 0.98 m · 0.42 m hoch · 3 Holz</p>
+  <p class="ids">ChairD · SM_Chair_02_B · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="bank a platzieren bencha sm_bench möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bench.png" alt="Bank A"></div>
+  <h3>Bank A</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">2.26 × 1.8 m · 0.86 m hoch · 3 Holz</p>
+  <p class="ids">BenchA · SM_Bench · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="bank b platzieren benchb sm_bench_01 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bench_01.png" alt="Bank B"></div>
+  <h3>Bank B</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">1.94 × 0.8 m · 0.94 m hoch · 3 Holz</p>
+  <p class="ids">BenchB · SM_Bench_01 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="bank c platzieren benchc sm_bench_02 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bench_02.png" alt="Bank C"></div>
+  <h3>Bank C</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">2.28 × 1.16 m · 0.9 m hoch · 3 Holz</p>
+  <p class="ids">BenchC · SM_Bench_02 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="bank d platzieren benchd sm_bench_03 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bench_03.png" alt="Bank D"></div>
+  <h3>Bank D</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">1.94 × 0.8 m · 0.94 m hoch · 3 Holz</p>
+  <p class="ids">BenchD · SM_Bench_03 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="bank e platzieren benche sm_bench_04 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bench_04.png" alt="Bank E"></div>
+  <h3>Bank E</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">2.02 × 0.6 m · 0.74 m hoch · 3 Holz</p>
+  <p class="ids">BenchE · SM_Bench_04 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="bank f platzieren benchf sm_bench_05 möbel">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bench_05.png" alt="Bank F"></div>
+  <h3>Bank F</h3>
+  <p class="hint">Platzieren</p>
+  <p class="meta">1.08 × 0.68 m · 0.51 m hoch · 3 Holz</p>
+  <p class="ids">BenchF · SM_Bench_05 · Möbel</p>
+</article>
+<article class="card" data-tab="Props" data-search="lampe b licht lampb sm_lamp_02 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Lamp_02.png" alt="Lampe B"></div>
+  <h3>Lampe B</h3>
+  <p class="hint">Licht</p>
+  <p class="meta">0.34 × 0.28 m · 0.46 m hoch · Licht 8 m · 3 Holz</p>
+  <p class="ids">LampB · SM_Lamp_02 · Licht</p>
+</article>
+<article class="card" data-tab="Props" data-search="lampe c licht lampc sm_lamp_03 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Lamp_03.png" alt="Lampe C"></div>
+  <h3>Lampe C</h3>
+  <p class="hint">Licht</p>
+  <p class="meta">0.4 × 0.38 m · 0.4 m hoch · Licht 8 m · 3 Holz</p>
+  <p class="ids">LampC · SM_Lamp_03 · Licht</p>
+</article>
+<article class="card" data-tab="Props" data-search="lampe d licht lampd sm_lamp_a licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Lamp_A.png" alt="Lampe D"></div>
+  <h3>Lampe D</h3>
+  <p class="hint">Licht</p>
+  <p class="meta">0.28 × 0.38 m · 0.44 m hoch · Licht 8 m · 3 Holz</p>
+  <p class="ids">LampD · SM_Lamp_A · Licht</p>
+</article>
+<article class="card" data-tab="Props" data-search="feuerstelle d licht bonfired sm_bonfire_04 licht">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bonfire_04.png" alt="Feuerstelle D"></div>
+  <h3>Feuerstelle D</h3>
+  <p class="hint">Licht</p>
+  <p class="meta">0.92 × 0.8 m · 1.54 m hoch · Licht 12 m · 3 Holz</p>
+  <p class="ids">BonfireD · SM_Bonfire_04 · Licht</p>
+</article>
+<article class="card" data-tab="Props" data-search="kiste b 20 plätze boxb sm_box_014 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_014.png" alt="Kiste B"></div>
+  <h3>Kiste B</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.96 × 0.98 m · 1 m hoch · 3 Holz</p>
+  <p class="ids">BoxB · SM_Box_014 · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="kleine kiste 20 plätze boxc sm_box_03_b lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_03_B.png" alt="Kleine Kiste"></div>
+  <h3>Kleine Kiste</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.4 × 0.46 m · 0.23 m hoch · 3 Holz</p>
+  <p class="ids">BoxC · SM_Box_03_B · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="kiste d 20 plätze boxd sm_box_04 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_04.png" alt="Kiste D"></div>
+  <h3>Kiste D</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.62 × 0.62 m · 0.59 m hoch · 3 Holz</p>
+  <p class="ids">BoxD · SM_Box_04 · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="flache kiste 20 plätze boxe sm_box_05_a lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_05_A.png" alt="Flache Kiste"></div>
+  <h3>Flache Kiste</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.46 × 0.24 m · 0.22 m hoch · 3 Holz</p>
+  <p class="ids">BoxE · SM_Box_05_A · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="kästchen 20 plätze boxf sm_box_06_a lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_06_A.png" alt="Kästchen"></div>
+  <h3>Kästchen</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.34 × 0.32 m · 0.26 m hoch · 3 Holz</p>
+  <p class="ids">BoxF · SM_Box_06_A · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="brett 20 plätze boxg sm_box_07_a lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Box_07_A.png" alt="Brett"></div>
+  <h3>Brett</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.2 × 0.2 m · 0.05 m hoch · 3 Holz</p>
+  <p class="ids">BoxG · SM_Box_07_A · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="fass b 20 plätze barrelb sm_barrel_02 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Barrel_02.png" alt="Fass B"></div>
+  <h3>Fass B</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.62 × 0.68 m · 1.33 m hoch · 3 Holz</p>
+  <p class="ids">BarrelB · SM_Barrel_02 · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="kommode b 20 plätze dresserb sm_dresser_b lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Dresser_B.png" alt="Kommode B"></div>
+  <h3>Kommode B</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.5 × 0.94 m · 0.91 m hoch · 3 Holz</p>
+  <p class="ids">DresserB · SM_Dresser_B · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="bodenschrank b 20 plätze floorcabinetb sm_floor_cabinet_b lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Floor_Cabinet_B.png" alt="Bodenschrank B"></div>
+  <h3>Bodenschrank B</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.06 × 1.3 m · 1.89 m hoch · 3 Holz</p>
+  <p class="ids">FloorCabinetB · SM_Floor_Cabinet_B · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="vorratsregal a 20 plätze foodshelfa sm_food_shelf_01 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Food_Shelf_01.png" alt="Vorratsregal A"></div>
+  <h3>Vorratsregal A</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.82 × 0.7 m · 2.35 m hoch · 3 Holz</p>
+  <p class="ids">FoodShelfA · SM_Food_Shelf_01 · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="bücherregal 20 plätze bookshelf sm_bookshelf lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Bookshelf.png" alt="Bücherregal"></div>
+  <h3>Bücherregal</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">0.56 × 0.22 m · 0.51 m hoch · 3 Holz</p>
+  <p class="ids">Bookshelf · SM_Bookshelf · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="werkzeugschrank a 20 plätze toolcabineta sm_tool_cabinet_01 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Tool_Cabinet_01.png" alt="Werkzeugschrank A"></div>
+  <h3>Werkzeugschrank A</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">2.6 × 0.68 m · 2.2 m hoch · 3 Holz</p>
+  <p class="ids">ToolCabinetA · SM_Tool_Cabinet_01 · Lager</p>
+</article>
+<article class="card" data-tab="Props" data-search="werkzeugschrank b 20 plätze toolcabinetb sm_tool_cabinet_02 lager">
+  <div class="shot"><img src="../../Game/Builds/Buildable/thumbs/SM_Tool_Cabinet_02.png" alt="Werkzeugschrank B"></div>
+  <h3>Werkzeugschrank B</h3>
+  <p class="hint">20 Plätze</p>
+  <p class="meta">1.84 × 0.7 m · 2.37 m hoch · 3 Holz</p>
+  <p class="ids">ToolCabinetB · SM_Tool_Cabinet_02 · Lager</p>
+</article>
+  </div>
+</section>
+  </main>
+  <script>
+    const query = document.getElementById("q");
+    const buttons = [...document.querySelectorAll("button[data-filter]")];
+    let tab = "all";
+    function apply() {
+      const text = query.value.trim().toLowerCase();
+      document.querySelectorAll(".card").forEach(card => {
+        const tabOk = tab === "all" || card.dataset.tab === tab;
+        const textOk = !text || card.dataset.search.includes(text);
+        card.classList.toggle("hide", !(tabOk && textOk));
+      });
+      document.querySelectorAll("section").forEach(section => {
+        section.classList.toggle("hide", ![...section.querySelectorAll(".card")].some(card => !card.classList.contains("hide")));
+      });
+    }
+    buttons.forEach(button => button.addEventListener("click", () => {
+      tab = button.dataset.filter;
+      buttons.forEach(item => item.classList.toggle("on", item === button));
+      apply();
+    }));
+    query.addEventListener("input", apply);
+  </script>
+</body>
+</html>

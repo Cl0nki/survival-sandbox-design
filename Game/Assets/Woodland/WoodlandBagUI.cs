@@ -1,0 +1,368 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+using static WoodlandWire;
+
+sealed class WoodlandBagUI
+{
+    const int Cursor = WoodlandInventory.Cursor;
+    const int Columns = WoodlandInventory.Columns, Bar = WoodlandInventory.Bar, Size = WoodlandInventory.Size;
+    static readonly Key[] Digits = { Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4,Key.Digit5,
+        Key.Digit6,Key.Digit7,Key.Digit8,Key.Digit9,Key.Digit0 };
+
+    internal static int PressedSlot(Keyboard keyboard)
+    {
+        for (int i=0; i<Digits.Length; i++)
+            if (keyboard[Digits[i]].wasPressedThisFrame) return i;
+        return -1;
+    }
+    readonly VisualElement layer, contents, inventory, chest, hearth;
+    public readonly WoodlandHud Hud;
+    public readonly WoodlandBuildUI Build;
+    public readonly WoodlandDebugUI Overlay;
+    readonly WoodlandCraftUI craft;
+    const int Total = WoodlandChest.Start+WoodlandChest.Size;
+    readonly VisualElement[] cells = new VisualElement[Total];
+    readonly Image[] icons = new Image[Total];
+    readonly Label[] counts = new Label[Total];
+    readonly VisualElement[] fireCells = new VisualElement[WoodlandHearth.Size];
+    readonly Image[] fireIcons = new Image[WoodlandHearth.Size];
+    readonly Label[] fireCounts = new Label[WoodlandHearth.Size];
+    readonly Label capacity, prompt, notice, chestCapacity, fireStatus, fireToggle, cookFill;
+    readonly System.Action<SiteRequest> build;
+    readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
+    readonly System.Action<BagRequest> send;
+    readonly PanelSettings panel;
+    int hovered = -1, drag = -1, previous = -1;
+    int promptId;
+    Item promptTool;
+    float lastClick, until;
+    public bool Open { get; private set; }
+    public BagState State { get; private set; }
+
+    public static string Name(Item item) => item switch {
+        Item.Pebble => "Kieselstein", Item.Branch => "Ast", Item.Fibre => "Pflanzenfasern",
+        Item.Berries => "Waldbeeren", Item.Wood => "Holz", Item.Stone => "Bruchstein",
+        Item.Axe => "Axt", Item.Pick => "Spitzhacke", Item.StoneTool => "Steinwerkzeug",
+        Item.Handle => "Stiel", Item.Torch => "Fackel", Item.CookedBerries => "Gebratene Beeren",
+        Item.Bandage => "Verband", Item.Meat => "Rohes Fleisch", Item.CookedMeat => "Gebratenes Fleisch",
+        Item.Bow => "Bogen", Item.Spear => "Speer", Item.Arrow => "Pfeil",
+        Item.Pistol => "Jagdpistole", Item.Bullet => "Patrone",
+        Item.Mushrooms => "Steinpilze", Item.CookedMushrooms => "Gebratene Pilze", _ => ""
+    };
+
+    internal static T Add<T>(VisualElement parent, string style) where T : VisualElement,new()
+    {
+        var element = new T { pickingMode = PickingMode.Ignore };
+        element.AddToClassList(style);
+        parent.Add(element);
+        return element;
+    }
+
+    internal static void Show(VisualElement element, bool visible) =>
+        element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+
+    public WoodlandBagUI(UIDocument doc, System.Action<BagRequest> send, WoodlandWorld world,
+        System.Action<SiteRequest> build, System.Action<byte> skipClock, System.Action<byte> setCharge)
+    {
+        this.send = send;
+        this.build = build;
+        panel = doc.panelSettings;
+        panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+        for (int i=1; i<pictures.Length; i++) pictures[i] = Resources.Load<Texture2D>("WoodlandItems/"+(Item)i);
+        layer = Add<VisualElement>(doc.rootVisualElement,"bag-layer");
+        layer.style.unityFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        layer.styleSheets.Add(Resources.Load<StyleSheet>("WoodlandBag"));
+        inventory = Add<VisualElement>(layer,"inventory");
+        var bag = Add<VisualElement>(inventory,"bag");
+        contents = Add<VisualElement>(bag,"contents");
+        var header = Add<VisualElement>(contents,"heading");
+        Add<Label>(header,"title").text = "Inventar";
+        capacity = Add<Label>(header,"capacity");
+        Add<VisualElement>(contents,"rule");
+        chest = Add<VisualElement>(inventory,"recipes");
+        var chestHeader = Add<VisualElement>(chest,"heading");
+        Add<Label>(chestHeader,"title").text = "Holztruhe";
+        chestCapacity = Add<Label>(chestHeader,"capacity");
+        Add<Label>(chest,"detail").text = "Shift + Klick   ·   Stapel verschieben";
+        Add<VisualElement>(chest,"rule");
+        Show(chest,false);
+        hearth = Add<VisualElement>(inventory,"recipes");
+        hearth.AddToClassList("hearth");
+        var fireHeader = Add<VisualElement>(hearth,"heading");
+        Add<Label>(fireHeader,"title").text = "Lagerfeuer";
+        fireStatus = Add<Label>(fireHeader,"capacity");
+        Add<Label>(hearth,"detail").text = "Kocht Waldbeeren, Pilze und Fleisch. Brennstoff: Holz.";
+        Add<VisualElement>(hearth,"rule");
+        var fireRow = Add<VisualElement>(hearth,"hearth-row");
+        string[] fireNames = { "Eingang", "Brennstoff", "Ausgang" };
+        for (int i=0; i<WoodlandHearth.Size; i++)
+        {
+            var column = Add<VisualElement>(fireRow,"hearth-col");
+            Add<Label>(column,"hearth-label").text = fireNames[i];
+            fireCells[i] = Add<VisualElement>(column,"slot");
+            fireIcons[i] = Add<Image>(fireCells[i],"icon");
+            fireCounts[i] = Add<Label>(fireCells[i],"count");
+        }
+        cookFill = Add<Label>(hearth,"hearth-cook");
+        fireToggle = Add<Label>(hearth,"hearth-toggle");
+        fireToggle.text = "Anzünden";
+        Show(hearth,false);
+        VisualElement row = null;
+        for (int i=0; i<Total; i++)
+        {
+            if (i == Bar) Add<VisualElement>(contents,"rule").AddToClassList("bottom");
+            if (i < Size && i%Columns == 0) row = Add<VisualElement>(i < Bar ? contents : bag,"row");
+            if (i > Cursor && (i-WoodlandChest.Start)%Columns == 0) row = Add<VisualElement>(chest,"row");
+            var cell = cells[i] = i == Cursor ? Add<VisualElement>(layer,"floating") : Add<VisualElement>(row,"slot");
+            icons[i] = Add<Image>(cell,"icon");
+            counts[i] = Add<Label>(cell,"count");
+            if (i >= Bar && i < Size) Add<Label>(cell,"number").text = ((i-Bar+1)%10).ToString();
+        }
+        craft = new WoodlandCraftUI(layer,inventory,pictures);
+        Build = new WoodlandBuildUI(world,this,layer,build);
+        prompt = Add<Label>(layer,"prompt");
+        notice = Add<Label>(layer,"notice");
+        Hud = new WoodlandHud(layer);
+        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge);
+        Show(prompt,false);
+        Show(notice,false);
+        Show(cells[Cursor],false);
+        Show(contents,false);
+    }
+
+    public void SetOpen(bool open, bool local = true)
+    {
+        if (open && Build.Open) Build.SetOpen(false);
+        Open = open;
+        layer.EnableInClassList("open",open);
+        Show(contents,open);
+        bool station = State.Chest != 0;
+        bool bench = station && WoodlandBuildCatalog.Workbench(State.Station);
+        bool fire = station && WoodlandBuildCatalog.Hearth(State.Station);
+        bool store = station && !bench && !fire;
+        craft.UseBench(bench);
+        craft.SetOpen(open && (!station || bench));
+        Show(chest,open && store);
+        Show(hearth,open && fire);
+        Show(prompt,false);
+        PaintHover(hovered,false);
+        hovered = drag = previous = -1;
+        WoodlandAudio.Current?.HearBagOpen(open);
+        if (!open)
+        {
+            Show(cells[Cursor],false);
+            if (local && !Hud.Dead) Request(BagAction.Close);
+        }
+    }
+
+    public void Request(BagAction action, int index = 0, int key = 0) =>
+        send(new BagRequest { Action = action, Index = index, Hotkey = key, Chest = State.Chest,
+            Expected = index > Cursor && index < State.Slots.Length ? State.Slots[index] : default });
+
+    public void Accept(BagState state)
+    {
+        int previousChest = State.Chest;
+        if (State.Bed != state.Bed) Hud.SetBed(state.Bed != 0);
+        State = state;
+        if (previousChest != state.Chest) SetOpen(state.Chest != 0,false);
+        craft.Accept(state);
+        var queued = craft.Pull();
+        if (queued != Item.None) Request(BagAction.Craft,(int)queued);
+        int used = 0, stored = 0;
+        bool fire = WoodlandBuildCatalog.Hearth(state.Station);
+        for (int i=0; i<state.Slots.Length; i++)
+        {
+            var stack = state.Slots[i];
+            if (i < Bar && stack.Count > 0) used++;
+            if (i > Cursor && stack.Count > 0) stored++;
+            if (i < cells.Length)
+            {
+                icons[i].image = pictures[(int)stack.Kind];
+                counts[i].text = stack.Count > 1 ? stack.Count.ToString() : "";
+                cells[i].EnableInClassList("active",i == state.Selected);
+            }
+            int slot = i-WoodlandChest.Start;
+            if (fire && (uint)slot < WoodlandHearth.Size)
+            {
+                fireIcons[slot].image = pictures[(int)stack.Kind];
+                fireCounts[slot].text = stack.Count > 1 ? stack.Count.ToString() : "";
+            }
+        }
+        capacity.text = $"{used} / {Bar}";
+        chestCapacity.text = $"{stored} / {WoodlandChest.Size}";
+        if (fire)
+        {
+            fireStatus.text = state.Lit != 0 ? $"brennt · {Mathf.CeilToInt(state.FuelLeft)} s" : "kalt";
+            fireToggle.text = state.Lit != 0 ? "Löschen" : "Anzünden";
+            cookFill.text = state.CookLeft > 0 ? $"Garen {Mathf.Clamp01(state.CookLeft/WoodlandHearth.CookSeconds)*100:0} %" : "";
+        }
+        Show(cells[Cursor],Open && state.Slots[Cursor].Count > 0);
+        string text = state.Result switch {
+            BagResult.Full => "Inventar voll", BagResult.Gone => "Nicht mehr verfügbar",
+            BagResult.ChestFull => "Truhe voll",
+            BagResult.TooFar => "Zu weit entfernt", BagResult.Obstructed => "Nicht erreichbar",
+            BagResult.PutAway => "Stapel zuerst ablegen",
+            BagResult.Ate => "Gegessen", BagResult.Sated => "Du bist schon satt",
+            BagResult.Looted => "Beutel geleert", BagResult.Partial => "Inventar voll · Rest im Beutel",
+            BagResult.Missing => "Material oder Werkzeug fehlt", BagResult.Busy => "Herstellung läuft bereits",
+            BagResult.Healed => "Verband angelegt", BagResult.NeedStill => "Zum Verbinden stehen bleiben",
+            BagResult.Healthy => "Du bist unverletzt",
+            _ => state.Received.Count == 0 ? null : state.Extra.Count > 0
+                ? $"+{state.Received.Count}  {Name(state.Received.Kind)}   +{state.Extra.Count}  {Name(state.Extra.Kind)}"
+                : $"+{state.Received.Count}  {Name(state.Received.Kind)}"
+        };
+        if (text != null) Notify(text);
+    }
+
+    public void Notify(string text)
+    {
+        until = Time.unscaledTime+1.8f;
+        notice.text = text;
+    }
+
+    Vector2 PanelPoint(Vector2 screen) =>
+        RuntimePanelUtils.ScreenToPanel(layer.panel,new Vector2(screen.x,Screen.height-screen.y));
+
+    public void Target(ResourceNode target, Vector3 screen)
+    {
+        var equipped = State.Slots[State.Selected].Kind;
+        bool visible = !Open && target.Id != 0 && target.Tool == Item.None && screen.z > 0;
+        Show(prompt,visible);
+        if (!visible) return;
+        var point = PanelPoint(screen);
+        prompt.style.left = Mathf.Clamp(point.x,125,layer.resolvedStyle.width-125);
+        prompt.style.top = Mathf.Max(38,point.y-16);
+        if (promptId == target.Id && promptTool == equipped) return;
+        promptId = target.Id;
+        promptTool = equipped;
+        prompt.text = target.Loot != 0
+            ? "<color=#FFC443>[F]</color> Beutel"
+            : $"<color=#FFC443>[F]</color> {Name(target.Yield.Kind)}";
+    }
+
+    public void Update(bool interactive, Vector3 position, float yaw)
+    {
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        bool input = interactive && Application.isFocused && keyboard != null;
+        if (input && !Hud.Dead && !Open && keyboard.bKey.wasPressedThisFrame)
+            Build.SetOpen(!Build.Open);
+        // Same scale as the closed hotbar, so opening the bag does not resize or move it.
+        float fit = Build.Open ? Mathf.Min(Screen.width/1140f,Screen.height/690f) :
+            Mathf.Min(Screen.width/760f,Screen.height/500f);
+        float scale = Mathf.Min(Mathf.Clamp(Screen.height/900f,1,2),fit);
+        if (panel.scale != scale) panel.scale = scale;
+        Hud.Update(position,yaw,Open,Screen.width/scale,Build.Open);
+        layer.EnableInClassList("dead",Hud.Dead);
+        craft.UpdateProgress();
+        if (Hud.Dead)
+        {
+            if (Open) SetOpen(false);
+            Show(prompt,false);
+            Show(notice,false);
+            until = 0;
+            if (input && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+                Request(BagAction.Respawn);
+            return;
+        }
+        bool recent = Time.unscaledTime < until;
+        Show(notice,recent);
+        if (State.Slots.Length == 0) return;
+        if (input && (keyboard.tabKey.wasPressedThisFrame || (Open && keyboard.escapeKey.wasPressedThisFrame)))
+            SetOpen(!Open);
+        int over = -1;
+        bool craftClick = false;
+        var pointer = default(Vector2);
+        if (Open && mouse != null && !Overlay.BlocksPointer)
+        {
+            pointer = PanelPoint(mouse.position.ReadValue());
+            bool bench = WoodlandBuildCatalog.Workbench(State.Station);
+            bool fire = WoodlandBuildCatalog.Hearth(State.Station);
+            if (State.Chest == 0 || bench)
+            {
+                craft.Hover(pointer);
+                if (input && mouse.leftButton.wasPressedThisFrame && craft.Press(pointer,out var recipe))
+                {
+                    previous = drag = -1;
+                    craftClick = true;
+                    var queued = craft.Pull();
+                    if (queued != Item.None) Request(BagAction.Craft,(int)queued);
+                }
+            }
+            if (fire)
+            {
+                fireToggle.EnableInClassList("hovered",fireToggle.worldBound.Contains(pointer));
+                if (input && mouse.leftButton.wasPressedThisFrame && fireToggle.worldBound.Contains(pointer))
+                {
+                    previous = drag = -1;
+                    craftClick = true;
+                    Build.Request(new SiteRequest { Id = State.Chest, Action = SiteAction.Toggle });
+                }
+                for (int i=0; i<WoodlandHearth.Size; i++)
+                    if (fireCells[i].worldBound.Contains(pointer)) { over = WoodlandChest.Start+i; break; }
+            }
+            for (int i=0; i<State.Slots.Length; i++)
+                if (over < 0 && i != Cursor && i < cells.Length && !(fire && i > Cursor) && cells[i].worldBound.Contains(pointer))
+                { over = i; break; }
+            cells[Cursor].style.left = pointer.x-28;
+            cells[Cursor].style.top = pointer.y-28;
+        }
+        if (hovered != over)
+        {
+            PaintHover(hovered,false);
+            PaintHover(over,true);
+            hovered = over;
+        }
+        var held = State.Slots[Cursor];
+        if (!input || Build.Open || !Open && keyboard.bKey.wasPressedThisFrame) { drag = -1; return; }
+        int slot = PressedSlot(keyboard);
+        if (over < Size && slot >= 0)
+            Request(over >= 0 ? BagAction.Swap : BagAction.Select,Mathf.Max(0,over),slot);
+        if (keyboard.gKey.wasPressedThisFrame)
+        {
+            int source = !Open ? State.Selected : held.Count > 0 ? Cursor : over;
+            if (source >= 0 && source <= Cursor)
+            {
+                WoodlandAudio.Current?.Play("Drop");
+                Request(keyboard.ctrlKey.isPressed ? BagAction.DropStack : BagAction.Drop,source);
+            }
+        }
+        if (!Open || mouse == null || Overlay.BlocksPointer) return;
+        // The carried stack follows the pointer. Letting go outside the window drops it.
+        bool outside = over < 0 && !inventory.worldBound.Contains(pointer);
+        if (!craftClick && over >= 0 && mouse.leftButton.wasPressedThisFrame)
+        {
+            bool gather = over < Size && previous == over && Time.unscaledTime-lastClick < .32f;
+            bool lift = !keyboard.shiftKey.isPressed && !gather && held.Count == 0 && State.Slots[over].Count > 0;
+            drag = previous = lift ? over : -1;
+            lastClick = Time.unscaledTime;
+            Request(keyboard.shiftKey.isPressed ? BagAction.Transfer : gather ? BagAction.Gather : BagAction.Click,over);
+        }
+        if (mouse.leftButton.wasReleasedThisFrame)
+        {
+            if (drag >= 0 && over >= 0 && drag != over) { Request(BagAction.Click,over); previous = -1; }
+            else if (outside && (drag >= 0 || held.Count > 0))
+            {
+                Request(BagAction.DropStack,Cursor);
+                previous = -1;
+            }
+            drag = -1;
+        }
+        if (mouse.rightButton.wasPressedThisFrame)
+        {
+            previous = -1;
+            if (over >= 0) Request(BagAction.Split,over);
+            else if (outside && held.Count > 0) Request(BagAction.Drop,Cursor);
+        }
+    }
+
+    void PaintHover(int index, bool on)
+    {
+        if (index < 0) return;
+        int slot = index-WoodlandChest.Start;
+        if (WoodlandBuildCatalog.Hearth(State.Station) && (uint)slot < WoodlandHearth.Size)
+            fireCells[slot].EnableInClassList("hovered",on);
+        else if (index < cells.Length) cells[index].EnableInClassList("hovered",on);
+    }
+}

@@ -1,0 +1,26 @@
+---
+description: Use the project's licensed graphic and sound assets in later work
+alwaysApply: true
+---
+
+# Local graphic and sound assets
+
+Use the assets already bought for this project. Do not invent replacement art or placeholder tones when a fitting local asset exists.
+
+## Graphics
+
+- Nature, survival props, construction and the player figure come from the local Animpic POLY packs under `assets/`.
+- Imported meshes live in `Game/Assets/Resources/Animpic`. Reuse those meshes before adding new blockout shapes.
+- Keep the licensed source packs and exports local. They stay out of public repositories.
+
+## Sound
+
+- Survival, forest, firearm, vehicle and machine clips come from the ithappy packs in `assets/sound`.
+- Playable copies live in `Game/Assets/Resources/WoodlandSound`. Refresh them with `tools/extract_ithappy_sound.ps1`.
+- Match a clip to the action: footsteps, tools, gathering, crafting, building, fire, animals, UI, later guns and Nexus machines.
+- Keep continuous background music out of the game. Forest beds, fire and footsteps are ambience, not a score.
+- Leave unused pack files in `assets/sound` until a later feature needs them.
+
+## Future work
+
+When adding a creature, tool, building, weapon or machine, dress it with these graphic assets and give it a fitting clip from the same sound library.

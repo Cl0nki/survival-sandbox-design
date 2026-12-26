@@ -1,0 +1,79 @@
+# Tastenbelegung
+
+Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWERTZ-Tastatur liegen WASD, Q und E an denselben Stellen wie auf US-QWERTY. Die Maus bleibt frei; der Cursor ist das Ziel.
+
+## Bewegung
+
+| Taste | Aktion |
+| --- | --- |
+| **W A S D** oder Pfeiltasten | Laufen (kamera-relativ). Seitlich aus der Bahn gehen, um einem Wildschwein-Ansturm auszuweichen |
+| **Shift** | Sprinten |
+| **Strg** | Ducken (halten) |
+| **Q** / **E** | Nach links / rechts lehnen. Blick und Mündung gehen zur Seite, das Gehen wird sehr langsam |
+
+## Kampf und Werkzeuge
+
+| Taste | Aktion |
+| --- | --- |
+| **Linksklick** | In Blickrichtung schlagen. Der Schlag trifft, was die Werkzeug- oder Waffenbewegung berührt: Felsen mit der Spitzhacke, Bäume, Wurzeln und kleine Bäume mit der Axt, Rehe, Wildschweine, Hasen und andere Spieler im Nahkampf, Kadaver mit dem Steinwerkzeug. Halten wiederholt den Schlag. Mit gezogenem Bogen den Pfeil lösen; kürzer halten schießt kürzer. Mit der Jagdpistole feuern. Weitere Aktionen je nach Ausrüstung: reparieren, aufrüsten, platzieren |
+| **Rechte Maustaste** | Mit ausgerüstetem Bogen zielen und die Sehne ziehen. Länger halten gibt dem Pfeil mehr Reichweite. Mit der Jagdpistole zielen. Beim Bauen abbrechen; im Inventar halben Stapel / ein Stück |
+| **R** | Jagdpistole nachladen. Beim Bauen drehen |
+| **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer oder Grill öffnen, eigenen Schlafsack als Startpunkt wählen, Tür. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
+| **1–0** | Hotbar-Slot wählen; bei Waldbeeren oder Fleisch essen, bei einem Verband im Stillstand heilen. Eine Fackel leuchtet nur im gewählten Platz |
+| **Enter** | Nach dem Tod am aktiven Schlafsack neu starten, sonst nahe der Startlichtung |
+
+## Kamera
+
+| Taste | Aktion |
+| --- | --- |
+| **Mausrad** | Zoomen |
+| **Mittlere Maustaste** + horizontal ziehen | Kamera frei um 360° drehen, ohne Einrasten beim Loslassen |
+| **Z** oder **Y** | Kamera vom aktuellen Winkel 90° nach links drehen (auf QWERTZ ist **Z** die beschriftete Taste) |
+
+## Inventar
+
+| Taste | Aktion |
+| --- | --- |
+| **Tab** | Inventar mit Handrezepten darüber öffnen / schließen, einschließlich Fackel. WASD bleibt aktiv |
+| **Linksklick auf Rezept** | Ein Stück herstellen. Der Auftrag läuft beim Gehen und Schließen weiter |
+| **Esc** | Inventar, Kiste oder Tech-Baum schließen. Danach öffnet Esc das Menü |
+| **H** | Tech-Baum |
+| **G** | Ein Item droppen |
+| **Strg+G** | Ganzen Stapel droppen |
+| **Linksklick** | Stapel nehmen / legen |
+| **Rechtsklick** | Halben Stapel nehmen / ein Stück legen |
+| **Shift+Linksklick** | Stapel zwischen Inventar und offener Truhe verschieben, sonst zwischen Rucksack und Hotbar |
+| **Doppelklick** | Gleiche Stapel auf den Cursor sammeln |
+| **1–0** über einem Slot | Slot mit der Hotbar tauschen |
+
+## Bauen und Platzieren
+
+Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen auch beim Laufen und Sprinten.
+
+| Taste | Aktion |
+| --- | --- |
+| **B** | Bauauswahl mit „Bauteile“, „Wände“ und „Treppen“ öffnen / schließen, eigene Bauflächen anzeigen |
+| **Linksklick** | Bauteil auswählen und Plan setzen. Holzfundament im Fahnenraster, Wand an einer Bodenkante. Zaun und Palisade: halten und ziehen legt eine Reihe |
+| **B → Wände**, dann **Linksklick** | Aktion wählen und an fertiger eigener Wand bestätigen: Öffnung ausschneiden, Tür, Scheibe oder Gitter einsetzen, Einsatz ausbauen oder leere Öffnung für 1 Holz verschließen |
+| **Rechtsklick** | Vorschau abbrechen, ohne Vorschau Baumodus schließen |
+| **R** / **Shift+R** | Fahnenfundament, Feuer, Truhe oder Schlafsack um 45° drehen / rückwärts drehen, Treppen um 90° im Hausraster |
+| **WASD** / **Pfeile** | Treppen normal hinauf- und hinuntergehen. Die Ansicht wechselt das Geschoss automatisch |
+| **F** | Am eigenen Plan alle passenden Materialien bis zum Restbedarf einzahlen; fertige eigene Tür öffnen oder schließen |
+| **X** | Eigenen unfertigen Plan abbrechen; Material bleibt am Bauplatz |
+| **Esc** | Baumodus verlassen. Danach öffnet Esc das Menü |
+
+## Menü
+
+| Taste | Aktion |
+| --- | --- |
+| **Esc** | Pausenmenü öffnen. Nochmal Esc schließt es oder geht eine Seite zurück |
+| **Optionen** | Audio mit Gesamtlautstärke, Umgebung und Effekten. Video mit Vollbild, VSync und Auflösung |
+| **Tastenbelegung** | Aktuelle Tasten |
+| **Spiel beenden** | Client schließen. Der lokale Server speichert die Welt |
+
+## Anzeige
+
+| Taste | Aktion |
+| --- | --- |
+| **F1** | Debug-Anzeige: Position, Weltzeit, Kameraausrichtung und Weltkarte unten rechts. In einer lokalen Sitzung zusätzlich Tag/Nacht und Bauressourcen an oder aus |
+| **F11** | Fenster und Vollbild wechseln |

@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2a4b382576f400da0ade0d309eb6e66, type: 3}
+  m_Name: WoodlandRecipes
+  m_EditorClassIdentifier:
+  Hand:
+  - Output: 9
+    RequiredTool: 0
+    Seconds: 2
+    Costs:
+    - Kind: 1
+      Amount: 2
+  - Output: 10
+    RequiredTool: 9
+    Seconds: 1.5
+    Costs:
+    - Kind: 2
+      Amount: 1
+  - Output: 8
+    RequiredTool: 0
+    Seconds: 3
+    Costs:
+    - Kind: 10
+      Amount: 1
+    - Kind: 1
+      Amount: 2
+    - Kind: 3
+      Amount: 2
+  - Output: 7
+    RequiredTool: 0
+    Seconds: 3
+    Costs:
+    - Kind: 10
+      Amount: 1
+    - Kind: 6
+      Amount: 3
+    - Kind: 3
+      Amount: 1
+  - Output: 11
+    RequiredTool: 0
+    Seconds: 2
+    Costs:
+    - Kind: 2
+      Amount: 1
+    - Kind: 3
+      Amount: 1
+  - Output: 17
+    RequiredTool: 0
+    Seconds: 3
+    Costs:
+    - Kind: 9
+      Amount: 1
+    - Kind: 10
+      Amount: 1
+  Bench:
+  - Output: 13
+    RequiredTool: 0
+    Seconds: 3
+    Costs:
+    - Kind: 3
+      Amount: 4
+  - Output: 16
+    RequiredTool: 0
+    Seconds: 4
+    Costs:
+    - Kind: 5
+      Amount: 2
+    - Kind: 3
+      Amount: 2
+  - Output: 18
+    RequiredTool: 0
+    Seconds: 2
+    Amount: 3
+    Costs:
+    - Kind: 5
+      Amount: 1
+    - Kind: 3
+      Amount: 1
+  - Output: 19
+    RequiredTool: 0
+    Seconds: 6
+    Costs:
+    - Kind: 6
+      Amount: 6
+    - Kind: 5
+      Amount: 2
+    - Kind: 10
+      Amount: 1
+    - Kind: 3
+      Amount: 2
+  - Output: 20
+    RequiredTool: 0
+    Seconds: 2
+    Amount: 4
+    Costs:
+    - Kind: 6
+      Amount: 1
+    - Kind: 3
+      Amount: 1

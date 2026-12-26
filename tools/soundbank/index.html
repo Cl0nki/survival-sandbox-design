@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Klangbank</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <strong>Klangbank</strong>
+      <span>Aktionen vertonen, Pakete durchhören, Lautstärke und Tonhöhe setzen</span>
+    </div>
+    <div class="top-actions">
+      <span id="dirty" class="pill hidden">Ungespeichert</span>
+      <button type="button" id="save">Speichern</button>
+      <button type="button" id="apply" class="primary">Ins Spiel übernehmen</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel actions">
+      <div class="panel-head">
+        <h2>Aktionen</h2>
+        <input id="actionSearch" type="search" placeholder="Aktion suchen" autocomplete="off">
+        <label class="check"><input id="silentOnly" type="checkbox"> Nur ohne Klang</label>
+      </div>
+      <div id="actionList" class="scroll"></div>
+    </aside>
+
+    <section class="panel stage">
+      <div id="emptyStage" class="empty">Links eine Aktion wählen, rechts einen Klang aus den Paketen.</div>
+      <div id="cueStage" class="hidden">
+        <div class="cue-head">
+          <div>
+            <p id="cueGroup" class="eyebrow"></p>
+            <h1 id="cueTitle"></h1>
+            <p id="cueHint" class="hint"></p>
+          </div>
+          <div class="cue-actions">
+            <button type="button" id="previewCue" class="primary">Aktion hören</button>
+            <button type="button" id="suggestClips">Passende Clips</button>
+          </div>
+        </div>
+        <div id="pickBar" class="pick-bar hidden">
+          <div>
+            <strong id="pickName">Kein Clip gewählt</strong>
+            <div id="pickMeta" class="hint"></div>
+          </div>
+          <button type="button" id="assignClip" class="primary">Zuweisen</button>
+          <button type="button" id="assignVariant">Als Variante</button>
+        </div>
+
+        <div class="wave-wrap">
+          <canvas id="wave" width="900" height="120"></canvas>
+          <div class="wave-meta">
+            <span id="waveName">Kein Clip</span>
+            <span id="waveTime">0,00 s</span>
+          </div>
+        </div>
+
+        <div class="assigned">
+          <div class="row-head">
+            <h2>Zugewiesene Klänge</h2>
+            <span class="hint">Mehrere Clips wechseln zufällig</span>
+          </div>
+          <ul id="assignedList"></ul>
+        </div>
+
+        <div class="tuners">
+          <label>Lautstärke <b id="volumeVal">70%</b>
+            <input id="volume" type="range" min="0" max="100" step="1">
+          </label>
+          <label>Tonhöhe <b id="pitchVal">1,00</b>
+            <input id="pitch" type="range" min="50" max="200" step="1">
+          </label>
+          <label>Tonhöhe streuen <b id="pitchSpreadVal">0%</b>
+            <input id="pitchSpread" type="range" min="0" max="40" step="1">
+          </label>
+          <label>Lautstärke streuen <b id="volumeSpreadVal">0%</b>
+            <input id="volumeSpread" type="range" min="0" max="40" step="1">
+          </label>
+          <label>Start <b id="startVal">0,00 s</b>
+            <input id="start" type="range" min="0" max="500" step="1">
+          </label>
+          <label>Länge <b id="lengthVal">ganz</b>
+            <input id="length" type="range" min="0" max="500" step="1">
+          </label>
+          <label>Hörweite <b id="rangeVal">32 m</b>
+            <input id="range" type="range" min="4" max="64" step="1">
+          </label>
+          <div class="flags">
+            <label class="check"><input id="spatial" type="checkbox"> Im Raum hören</label>
+            <label class="check"><input id="loop" type="checkbox"> Schleife</label>
+            <button type="button" id="resetTune">Werte zurücksetzen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel library">
+      <div class="panel-head">
+        <h2>Soundpakete</h2>
+        <input id="clipSearch" type="search" placeholder="Clip suchen, z. B. axe, door, fire" autocomplete="off">
+        <div id="packTabs" class="tabs"></div>
+        <div id="folderTabs" class="folders"></div>
+        <label class="check"><input id="showMusic" type="checkbox"> Musikordner zeigen</label>
+      </div>
+      <div id="clipList" class="scroll"></div>
+    </aside>
+  </main>
+
+  <footer class="status">
+    <span id="status">Lade Pakete…</span>
+    <span>Leertaste hört, Enter weist zu, Esc stoppt</span>
+  </footer>
+  <audio id="player" preload="auto"></audio>
+  <script src="/static/app.js"></script>
+</body>
+</html>
