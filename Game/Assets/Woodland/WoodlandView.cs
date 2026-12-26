@@ -23,8 +23,7 @@ public sealed class WoodlandView
         Item previous;
         byte previousSwing, previousDraw;
         Vector3 lastPose, lastShown, lastMove;
-        float travel, shownAim, lastPoseTime;
-        bool haveShownAim, havePose;
+        float travel;
         public Pose State;
         public float Received;
         public CapsuleCollider Hit;
@@ -66,25 +65,18 @@ public sealed class WoodlandView
         {
             State = pose;
             Received = Time.unscaledTime;
-            if (!haveShownAim)
-            {
-                shownAim = pose.Aim;
-                haveShownAim = true;
-            }
             if (!Figure.gameObject.activeSelf)
             {
                 Figure.position = pose.Position;
                 lastPose = pose.Position;
                 lastShown = pose.Position;
                 lastMove = Vector3.zero;
-                lastPoseTime = Time.time;
                 travel = 0;
-                havePose = true;
                 Figure.gameObject.SetActive(true);
             }
         }
 
-        public void Animate(WoodlandGathering gathering, Vector3 listener, bool own, float face)
+        public void Animate(WoodlandGathering gathering, Vector3 listener, bool own)
         {
             bool dead = State.Dead != 0;
             bool visible = own || dead || Time.unscaledTime - Received <= .45f;
@@ -97,64 +89,27 @@ public sealed class WoodlandView
                 return;
             }
             float dt = Mathf.Max(Time.deltaTime, .0001f);
-            if (!havePose)
-            {
-                Figure.position = State.Position;
-                lastPose = State.Position;
-                lastShown = State.Position;
-                lastMove = Vector3.zero;
-                lastPoseTime = Time.time;
-                travel = 0;
-                havePose = true;
-            }
             float poseStep = Vector3.Distance(State.Position, lastPose);
+            lastPose = State.Position;
             Figure.position = Vector3.Lerp(Figure.position, State.Position, 1-Mathf.Exp(-22*Time.deltaTime));
             var move = Figure.position - lastShown;
             move.y = 0;
             lastShown = Figure.position;
             if (poseStep > 3f)
             {
-                Figure.position = State.Position;
-                lastShown = State.Position;
-                lastPose = State.Position;
-                lastPoseTime = Time.time;
                 travel = 0;
                 move = Vector3.zero;
                 lastMove = Vector3.zero;
             }
             else
             {
-                var poseFlat = State.Position;
-                var lastFlat = lastPose;
-                poseFlat.y = 0;
-                lastFlat.y = 0;
-                float poseFlatStep = Vector3.Distance(poseFlat, lastFlat);
-                if (poseFlatStep > .0008f)
-                {
-                    float poseDt = Mathf.Max(Time.time - lastPoseTime, 1f / 90f);
-                    travel = Mathf.Lerp(travel, poseFlatStep / poseDt, 1-Mathf.Exp(-14*dt));
-                    lastPose = State.Position;
-                    lastPoseTime = Time.time;
-                    if (move.sqrMagnitude > .0001f) lastMove = move;
-                    else if (travel > .35f) move = lastMove;
-                }
-                else
-                {
-                    travel = Mathf.Lerp(travel, 0f, 1-Mathf.Exp(-10*dt));
-                    lastPose.y = State.Position.y;
-                    if (travel > .35f) move = lastMove;
-                    else move = Vector3.zero;
-                }
+                travel = Mathf.Lerp(travel, move.magnitude / dt, 1-Mathf.Exp(-14*dt));
+                if (move.sqrMagnitude > .0001f) lastMove = move;
+                else if (travel > .35f) move = lastMove;
             }
             bool melee = State.Equipped is not (Item.Bow or Item.Pistol);
             float swing = melee ? 1f - State.Swing/255f : 0f;
-            if (!haveShownAim)
-            {
-                shownAim = face;
-                haveShownAim = true;
-            }
-            shownAim = WoodlandSight.Turn(shownAim, face, Time.deltaTime);
-            if (!dead && motion != null) motion.Play(model, Time.time, travel, State.Crouch != 0, State.Swing > 8 ? swing : 0, melee, move, shownAim);
+            if (!dead && motion != null) motion.Play(model, Time.time, travel, State.Crouch != 0, State.Swing > 8 ? swing : 0, melee, move, State.Aim);
             else if (idle && !dead) idle.SampleAnimation(model,Time.time % idle.length);
             if (model) WoodlandGore.CollapseArm(model.transform,dead && State.Gore != 0);
             if (Hit)
@@ -192,17 +147,17 @@ public sealed class WoodlandView
             WoodlandAudio.Current?.HearWalker(Slot,Figure.position,State.Crouch,own,!dead);
             if (dead)
             {
-                Figure.rotation = Quaternion.Euler(0,shownAim,82);
+                Figure.rotation = Quaternion.Euler(0,State.Aim,82);
                 Figure.localScale = Vector3.one;
                 if (model) model.transform.localPosition = rest;
                 ShowGore(gathering,true);
             }
             else
             {
-                Figure.rotation = Quaternion.Euler(0,shownAim,-State.Lean*12);
+                Figure.rotation = Quaternion.Euler(0,State.Aim,-State.Lean*12);
                 if (model)
                     model.transform.localPosition = rest+
-                        Figure.InverseTransformDirection(WoodlandSight.LeanShift(shownAim,State.Lean))*.55f;
+                        Figure.InverseTransformDirection(WoodlandSight.LeanShift(State.Aim,State.Lean))*.55f;
                 Figure.localScale = State.Crouch != 0 && (motion == null || !motion.HasCrouch) ? new Vector3(1,.68f,1) : Vector3.one;
                 ShowGore(gathering,false);
             }
@@ -268,7 +223,6 @@ public sealed class WoodlandView
     readonly Texture2D combat;
     public readonly OrbitDrag Drag = new();
     float yaw = 154, distance = 31, aim, pitch, wantAim, wantPitch;
-    bool aimReady;
     bool aiming;
     float clock = WoodlandClock.StartSeconds, clockAge;
     public float Seconds => clock + clockAge;
@@ -326,15 +280,7 @@ public sealed class WoodlandView
         return tex;
     }
 
-    public void Accept(Pose pose)
-    {
-        actors[pose.Slot].Accept(pose);
-        if (pose.Slot == self.Slot && !aimReady)
-        {
-            aim = wantAim = pose.Aim;
-            aimReady = true;
-        }
-    }
+    public void Accept(Pose pose) => actors[pose.Slot].Accept(pose);
 
     public void Accept(Clock message)
     {
@@ -408,8 +354,7 @@ public sealed class WoodlandView
 
     internal void AnimateActors(WoodlandGathering gathering)
     {
-        foreach (var actor in actors)
-            actor.Animate(gathering,self.Figure.position,actor == self, actor == self && aimReady ? aim : actor.State.Aim);
+        foreach (var actor in actors) actor.Animate(gathering,self.Figure.position,actor == self);
         gathering?.Animate();
     }
 

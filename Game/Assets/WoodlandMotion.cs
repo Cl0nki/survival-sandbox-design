@@ -6,20 +6,14 @@ using UnityEngine.Playables;
 // Plays Humanoid locomotion retargeted onto the survival rig. Aim stays on the
 // figure yaw; walk, run and sprint pick the clip that matches travel relative to
 // that facing. Crouch keeps that walk cycle and lowers the Humanoid pose.
-// After 30 seconds of standing idle the long-idle fidget plays once and returns to idle.
+// After 30 seconds of standing idle the long-idle fidget plays once and holds.
 // Standing idle uses the Mixamo body clip; neck and head keep the original idle look.
-// Idle skips foot IK so the Mixamo stance stays straight on this rig.
-// Standing rotation plays the Mixamo left and right turn steps while aim yaw changes.
 // The melee swing still comes from the Blender clip.
 public sealed class WoodlandMotion
 {
-    public readonly AnimationClip Idle, HeadIdle, Walk, Run, CrouchIdle, CrouchWalk, Swing, IdleFidget, LeftTurn, RightTurn;
+    public readonly AnimationClip Idle, HeadIdle, Walk, Run, CrouchIdle, CrouchWalk, Swing, IdleFidget;
     const float IdleFidgetAfter = 30f;
     const float IdleFidgetFade = .2f;
-    const float TurnFade = .12f;
-    const float TurnHold = .16f;
-    const float TurnStartAngle = .4f;
-    const float TurnAuthoredRate = 120f;
     readonly AnimationClip[] walk = new AnimationClip[8];
     readonly AnimationClip[] run = new AnimationClip[8];
     readonly AnimationClip[] sprint = new AnimationClip[8];
@@ -34,11 +28,11 @@ public sealed class WoodlandMotion
     HumanPose pose;
     PlayableGraph graph;
     AnimationMixerPlayable mixer;
-    AnimationClip boundIdle, boundFidget, boundA, boundB, boundTurn;
+    AnimationClip boundIdle, boundFidget, boundA, boundB;
     float walkTime, runTime, crouchTime, crouchWalkTime, phase;
-    float idleStill, fidgetAge, idleBreak, turnAge, turnClock, turnHold, heldYawRate, lastAim, lastPlayTime;
-    int gaitMode, turnSign;
-    bool humanoid, haveAim, turning, fidgeting;
+    float idleStill, fidgetAge, idleBreak;
+    int gaitMode;
+    bool humanoid;
 
     static readonly string[] Dir =
     {
@@ -64,10 +58,6 @@ public sealed class WoodlandMotion
         CacheRig();
         LoadHumanoid();
         IdleFidget = LoadIdleFidget();
-        LeftTurn = LoadTurn("XBotLeftTurn");
-        RightTurn = LoadTurn("XBotRightTurn");
-        if (!LeftTurn || !RightTurn)
-            Debug.LogWarning($"Standing turn clips missing: left={(LeftTurn ? LeftTurn.name : "none")} right={(RightTurn ? RightTurn.name : "none")}");
         humanoid = walk[0] && BindAnimator(model);
         if (!humanoid && model.TryGetComponent<Animator>(out var existing)) existing.enabled = false;
     }
@@ -123,80 +113,22 @@ public sealed class WoodlandMotion
         float rate = moving ? Mathf.Clamp(speed / authored, .55f, 1.7f) : 1f;
         if (moving) phase += Time.deltaTime * rate;
 
-        bool swinging = melee && swing > .02f;
-        bool walking = speed > 2.1f;
-        bool standing = !crouch && !walking && !swinging;
-        float dt = Time.deltaTime;
-        if (haveAim)
-        {
-            float step = time - lastPlayTime;
-            if (step > .0001f && step < .25f) dt = step;
-        }
-        lastPlayTime = time;
-        float yawDelta = haveAim ? Mathf.DeltaAngle(lastAim, aim) : 0f;
-        lastAim = aim;
-        haveAim = true;
-        bool looking = Mathf.Abs(yawDelta) >= TurnStartAngle;
-        bool canTurn = standing && (LeftTurn || RightTurn);
-        if (canTurn && looking)
-        {
-            int want = yawDelta > 0f ? 1 : -1;
-            if (turnHold <= 0f || want != turnSign)
-            {
-                turnClock = 0f;
-                turnAge = 0f;
-                turnSign = want;
-            }
-            heldYawRate = yawDelta / Mathf.Max(dt, .0001f);
-            turnHold = TurnHold;
-        }
-        else
-        {
-            turnHold = Mathf.Max(0f, turnHold - dt);
-            if (crouch || swinging || walking) turnHold = 0f;
-        }
-        turning = turnHold > 0f && (LeftTurn || RightTurn) && !crouch && !swinging;
-        float yawRate = turning ? heldYawRate : 0f;
+        bool standing = !crouch && !moving && !(melee && swing > .02f);
         if (standing) idleBreak = 0f;
-        else idleBreak += dt;
-        if (idleBreak >= .18f || turning || looking || !standing)
+        else idleBreak += Time.deltaTime;
+        if (idleBreak >= .18f)
         {
             idleStill = 0f;
-            fidgeting = false;
             fidgetAge = 0f;
         }
-        else if (standing) idleStill += dt;
-        if (IdleFidget && standing && !turning && !looking && idleStill >= IdleFidgetAfter)
-            fidgeting = true;
-        if (fidgeting) fidgetAge += dt;
-        if (fidgeting && fidgetAge >= IdleFidget.length + IdleFidgetFade)
-        {
-            fidgeting = false;
-            fidgetAge = 0f;
-            idleStill = 0f;
-        }
-        float fidgetFade = 0f;
-        if (fidgeting)
-        {
-            if (fidgetAge < IdleFidgetFade) fidgetFade = fidgetAge / IdleFidgetFade;
-            else if (fidgetAge > IdleFidget.length) fidgetFade = 1f - Mathf.Clamp01((fidgetAge - IdleFidget.length) / IdleFidgetFade);
-            else fidgetFade = 1f;
-        }
-        bool fidget = fidgetFade > 0f;
-        if (turning) turnAge += dt;
-        else turnAge = Mathf.Max(0f, turnAge - dt);
-        float turnFade = Mathf.Clamp01(turnAge / TurnFade);
-        AnimationClip turnClip = turnSign < 0 ? LeftTurn ?? RightTurn : RightTurn ?? LeftTurn;
-        if (turning && turnClip)
-        {
-            float turnRate = Mathf.Clamp(Mathf.Abs(yawRate) / TurnAuthoredRate, .75f, 1.85f);
-            turnClock += dt * turnRate;
-        }
-        else if (turnFade <= 0f) turnClock = 0f;
+        else if (standing) idleStill += Time.deltaTime;
+        bool fidget = IdleFidget && idleBreak < .18f && idleStill >= IdleFidgetAfter;
+        if (fidget) fidgetAge += Time.deltaTime;
+        else fidgetAge = 0f;
+        float fidgetFade = fidget ? Mathf.Clamp01(fidgetAge / IdleFidgetFade) : 0f;
 
         AnimationClip idleClip = Idle ? Idle : boundIdle;
         float idleWeight = 1f;
-        if (turning || turnFade > 0f) moving = false;
         AnimationClip clipA = idleClip, clipB = idleClip;
         float split = 0f;
         if (moving)
@@ -214,23 +146,19 @@ public sealed class WoodlandMotion
         float fidgetClock = IdleFidget ? Mathf.Min(fidgetAge, IdleFidget.length) : 0f;
         float clockA = clipA ? Mathf.Repeat(phase, 1f) * clipA.length : 0f;
         float clockB = clipB ? Mathf.Repeat(phase, 1f) * clipB.length : 0f;
-        Bind(0, idleClip, idleClock, false);
+        Bind(0, idleClip, idleClock, true);
         Bind(1, fidget ? IdleFidget : idleClip, fidgetClock, false);
         Bind(2, clipA, clockA, true);
         Bind(3, clipB, clockB, true);
-        Bind(4, turnClip ? turnClip : idleClip, turnClip ? Mathf.Repeat(turnClock, turnClip.length) : 0f, false);
-        float turnWeight = (turning || turnFade > 0f) ? turnFade : 0f;
-        float standWeight = idleWeight * (1f - turnWeight);
-        mixer.SetInputWeight(0, standWeight * (1f - fidgetFade));
-        mixer.SetInputWeight(1, standWeight * fidgetFade);
+        mixer.SetInputWeight(0, idleWeight * (1f - fidgetFade));
+        mixer.SetInputWeight(1, idleWeight * fidgetFade);
         mixer.SetInputWeight(2, (1f - idleWeight) * (1f - split));
         mixer.SetInputWeight(3, (1f - idleWeight) * split);
-        mixer.SetInputWeight(4, idleWeight * turnWeight);
         graph.Evaluate(0f);
         model.transform.localRotation = restRotation;
         model.transform.localScale = Vector3.one;
         if (crouch) ApplyCrouch(model);
-        ApplyIdleHead(model, time, idleWeight * (1f - fidgetFade) * (1f - turnWeight));
+        ApplyIdleHead(model, time, idleWeight * (1f - fidgetFade));
 
         if (Swing && melee && swing > .02f)
             OverlaySwing(model, swing);
@@ -363,13 +291,6 @@ public sealed class WoodlandMotion
         return null;
     }
 
-    static AnimationClip LoadTurn(string name)
-    {
-        foreach (var clip in Resources.LoadAll<AnimationClip>("TurnMotions"))
-            if (clip && clip.length > 0f && clip.humanMotion && clip.name == name) return clip;
-        return null;
-    }
-
     void ApplyIdleHead(GameObject model, float time, float weight)
     {
         if (!HeadIdle || HeadIdle == Idle || weight <= 0f) return;
@@ -440,7 +361,7 @@ public sealed class WoodlandMotion
         {
             graph = PlayableGraph.Create("SurvivalMotion");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            mixer = AnimationMixerPlayable.Create(graph, 5);
+            mixer = AnimationMixerPlayable.Create(graph, 4);
             var output = AnimationPlayableOutput.Create(graph, "locomotion", animator);
             output.SetSourcePlayable(mixer);
             graph.Play();
@@ -452,7 +373,7 @@ public sealed class WoodlandMotion
     {
         if (!clip) return;
         var current = mixer.GetInput(index);
-        AnimationClip bound = index == 0 ? boundIdle : index == 1 ? boundFidget : index == 2 ? boundA : index == 3 ? boundB : boundTurn;
+        AnimationClip bound = index == 0 ? boundIdle : index == 1 ? boundFidget : index == 2 ? boundA : boundB;
         if (!current.IsValid() || bound != clip)
         {
             if (current.IsValid())
@@ -466,8 +387,7 @@ public sealed class WoodlandMotion
             if (index == 0) boundIdle = clip;
             else if (index == 1) boundFidget = clip;
             else if (index == 2) boundA = clip;
-            else if (index == 3) boundB = clip;
-            else boundTurn = clip;
+            else boundB = clip;
             current = playable;
         }
         ((AnimationClipPlayable)current).SetTime(clock);
