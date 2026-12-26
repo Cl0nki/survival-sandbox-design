@@ -131,6 +131,8 @@ sealed class WoodlandBagUI
         Show(contents,false);
     }
 
+    public void Cover(bool covered) => Show(layer,!covered);
+
     public void SetOpen(bool open, bool local = true)
     {
         if (open && Build.Open) Build.SetOpen(false);

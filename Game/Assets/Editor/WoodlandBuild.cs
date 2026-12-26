@@ -35,6 +35,8 @@ public static class WoodlandBuild
             if (!EditorSceneManager.SaveScene(scene,Scene)) throw new IOException(Scene);
         }
         AssetDatabase.SaveAssets();
+        PlayerSettings.SplashScreen.show = false;
+        PlayerSettings.SplashScreen.showUnityLogo = false;
         string previous = PlayerSettings.productName;
         try
         {

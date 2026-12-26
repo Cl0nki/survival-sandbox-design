@@ -18,6 +18,7 @@ public sealed class WoodlandSession : MonoBehaviour
     WoodlandFauna fauna;
     WoodlandBagUI bag;
     WoodlandMenuUI menu;
+    WoodlandStartUI start;
     WoodlandWorld clientWorld;
     Intent intent;
     float sentAspect;
@@ -96,6 +97,7 @@ public sealed class WoodlandSession : MonoBehaviour
         ui.SetActive(false);
         var doc = ui.AddComponent<UIDocument>();
         doc.panelSettings = Resources.Load<PanelSettings>("WoodlandPanel");
+        doc.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
         ui.SetActive(true);
         status = new Label("Connecting to local woodland…");
         status.style.unityFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -104,11 +106,20 @@ public sealed class WoodlandSession : MonoBehaviour
         status.style.marginTop = 24;
         status.style.marginLeft = 24;
         doc.rootVisualElement.Add(status);
+        if (!smoke)
+        {
+            start = new WoodlandStartUI(doc);
+            status.style.display = DisplayStyle.None;
+        }
         net.OnClientDisconnectCallback += _ =>
         {
             disconnected = true;
-            status.text = "Disconnected  ·  Check the local server and restart the client.  Esc to exit.";
-            status.style.display = DisplayStyle.Flex;
+            if (start != null) start.SetDisconnected();
+            else
+            {
+                status.text = "Disconnected  ·  Check the local server and restart the client.  Esc to exit.";
+                status.style.display = DisplayStyle.Flex;
+            }
         };
         net.OnClientConnectedCallback += _ =>
         {
@@ -134,6 +145,12 @@ public sealed class WoodlandSession : MonoBehaviour
             _ = new WoodlandAudio();
             if (!smoke) menu = new WoodlandMenuUI(doc,bag,Application.Quit);
             if (smoke) check = new WoodlandCheck(msg.Slot,world,view,Option("-woodlandShot"));
+            if (start != null)
+            {
+                start.BringToFront();
+                start.SetReady(true);
+                bag.Cover(true);
+            }
             Debug.Log($"JOIN slot={msg.Slot} seed={msg.Seed} size={msg.Size} terrain={world.Signature}");
             SyncViewport();
             Send(net,from,new Ready { Signature = world.Signature });
@@ -247,7 +264,22 @@ public sealed class WoodlandSession : MonoBehaviour
         ToggleFullscreen();
         if (disconnected)
         {
+            start?.Tick(true);
             if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) Application.Quit();
+            return;
+        }
+        if (start?.Open == true)
+        {
+            start.Tick(true);
+            if (view == null) return;
+            SyncViewport();
+            clientWorld.Stream(view.Position);
+            bag.Cover(start.Open);
+            bag.Overlay.Refresh(view.Position,view.Seconds,view.Yaw);
+            bag.Overlay.Tick(false);
+            intent = view.Update(bag,gathering,fauna,false);
+            WoodlandAudio.Current?.Tick(view,bag);
+            bag.Hud.SetPhase(WoodlandClock.Phase(view.Seconds));
             return;
         }
         if (view == null) return;

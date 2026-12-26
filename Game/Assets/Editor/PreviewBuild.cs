@@ -15,6 +15,8 @@ public static class PreviewBuild
     public static void Prepare()
     {
         PlayerSettings.productName = "Nexus Yard";
+        PlayerSettings.SplashScreen.show = false;
+        PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1280;

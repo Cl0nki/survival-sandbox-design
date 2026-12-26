@@ -533,3 +533,48 @@
     font-size: 12px;
     -unity-text-align: middle-center;
 }
+.start-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: #0c1210;
+    color: #fafafa;
+}
+.start-title {
+    margin: 0 0 22px 0;
+    color: #f7f7f5;
+    font-size: 42px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+.start-by {
+    margin: 0 0 8px 0;
+    color: #8e949e;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+}
+.start-name {
+    margin: 2px 0;
+    color: #ffc443;
+    font-size: 24px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+.start-status {
+    margin: 28px 0 0 0;
+    min-height: 20px;
+    color: #afb5c0;
+    font-size: 14px;
+    -unity-text-align: middle-center;
+}
+.start-hint {
+    margin: 8px 0 0 0;
+    min-height: 22px;
+    color: #d7e4d2;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+}

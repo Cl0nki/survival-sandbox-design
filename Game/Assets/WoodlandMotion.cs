@@ -6,7 +6,7 @@ using UnityEngine.Playables;
 // Plays Humanoid locomotion retargeted onto the survival rig. Aim stays on the
 // figure yaw; walk, run and sprint pick the clip that matches travel relative to
 // that facing. Crouch keeps that walk cycle and lowers the Humanoid pose.
-// After 30 seconds of standing idle the long-idle fidget plays once, then returns to idle.
+// After 30 seconds of standing idle the long-idle fidget has a 1 in 100 chance to play, then returns to idle.
 // Standing idle uses the Mixamo body clip; neck and head keep the original idle look.
 // The melee swing still comes from the Blender clip.
 public sealed class WoodlandMotion
@@ -14,6 +14,7 @@ public sealed class WoodlandMotion
     public readonly AnimationClip Idle, HeadIdle, Walk, Run, CrouchIdle, CrouchWalk, Swing, IdleFidget;
     const float IdleFidgetAfter = 30f;
     const float IdleFidgetFade = .2f;
+    const int IdleFidgetChance = 100;
     readonly AnimationClip[] walk = new AnimationClip[8];
     readonly AnimationClip[] run = new AnimationClip[8];
     readonly AnimationClip[] sprint = new AnimationClip[8];
@@ -32,7 +33,7 @@ public sealed class WoodlandMotion
     float walkTime, runTime, crouchTime, crouchWalkTime, phase;
     float idleStill, fidgetAge, idleBreak;
     int gaitMode;
-    bool humanoid, fidgetDone;
+    bool humanoid, fidgeting;
 
     static readonly string[] Dir =
     {
@@ -120,18 +121,24 @@ public sealed class WoodlandMotion
         {
             idleStill = 0f;
             fidgetAge = 0f;
-            fidgetDone = false;
+            fidgeting = false;
         }
         else if (standing) idleStill += Time.deltaTime;
-        bool fidget = IdleFidget && !fidgetDone && idleBreak < .18f && idleStill >= IdleFidgetAfter;
+        if (!fidgeting && IdleFidget && idleBreak < .18f && idleStill >= IdleFidgetAfter)
+        {
+            idleStill = 0f;
+            if (Random.Range(0, IdleFidgetChance) == 0) fidgeting = true;
+        }
+        bool fidget = fidgeting && idleBreak < .18f;
         if (fidget)
         {
             fidgetAge += Time.deltaTime;
             if (fidgetAge >= IdleFidget.length + IdleFidgetFade)
             {
-                fidgetDone = true;
+                fidgeting = false;
                 fidget = false;
                 fidgetAge = 0f;
+                idleStill = 0f;
             }
         }
         else fidgetAge = 0f;
