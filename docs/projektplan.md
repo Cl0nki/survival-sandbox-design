@@ -143,6 +143,8 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 
 ## Prüfprotokoll
 
+26.12.2026: **Leeres Pistolenmagazin.** Ein Trockenabzug ohne Patrone klickt und zeigt keine Fehlermeldung. Sind noch Patronen da, lädt das Magazin nach. 116/116 Unity-EditMode-Tests bestanden. Vorschauclient und Vorschauserver gebaut, weil die Standardfassung noch lief.
+
 26.12.2026: **Playtest ohne Jagd.** Der Zweispieler-Check jagt kein Reh mehr. Nach der Werkzeugkette sammelt Slot 1 direkt das Bauholz. EditMode-Tests zur Jagd bleiben.
 
 26.12.2026: **Playtest-Hütte 2×2.** Der Zweispieler-Check baut nach dem Fahnenfundament drei weitere Holzfundamente, schließt das 2×2-Haus und setzt die Lagerkiste auf das Westfeld. Die Ecktreppe bleibt auf dem Fahnenfeld. Slot 0 prüft die geschlossene Tür von außen, geht nach dem Öffnen über den Nordgang zur Kiste und nimmt einen Bruchstein. 115/115 Unity-EditMode-Tests bestanden. Windows-Client und Dedicated Server gebaut. Zweispielertest auf Seed 2031 bestanden.

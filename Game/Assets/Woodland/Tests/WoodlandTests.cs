@@ -2452,6 +2452,21 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void EmptyPistolClicksWithoutMissingAmmo()
+    {
+        var hands = new WoodlandInventory();
+        hands.Receive(new ItemStack(Item.Pistol,1));
+        hands.Edit(BagAction.Swap,Slot(hands,Item.Pistol),0);
+        var gun = new WoodlandPistol();
+        Assert.AreEqual(0,gun.Loaded);
+        Assert.AreEqual(BagResult.Busy,gun.Fire(hands,false,1));
+        Assert.AreEqual(0,gun.Loaded);
+        hands.Receive(new ItemStack(Item.Bullet,2));
+        Assert.AreEqual(BagResult.Ok,gun.Fire(hands,false,2));
+        Assert.AreEqual(2,gun.Loaded);
+    }
+
+    [Test]
     public void CampfireCooksMeatAndCookedMeatFeedsLonger()
     {
         var hearth = new WoodlandHearth();

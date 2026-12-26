@@ -62,7 +62,8 @@ public sealed class WoodlandPistol
         if (Loaded <= 0)
         {
             if (bag.Count(Item.Bullet) > 0) return Reload(bag,now);
-            return BagResult.Missing;
+            NextShot = now+WoodlandGun.FireInterval;
+            return BagResult.Busy;
         }
         Loaded--;
         NextShot = now+WoodlandGun.FireInterval;

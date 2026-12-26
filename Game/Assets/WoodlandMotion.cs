@@ -6,7 +6,7 @@ using UnityEngine.Playables;
 // Plays Humanoid locomotion retargeted onto the survival rig. Aim stays on the
 // figure yaw; walk, run and sprint pick the clip that matches travel relative to
 // that facing. Crouch keeps that walk cycle and lowers the Humanoid pose.
-// After 30 seconds of standing idle the long-idle fidget plays once and holds.
+// After 30 seconds of standing idle the long-idle fidget plays once, then returns to idle.
 // Standing idle uses the Mixamo body clip; neck and head keep the original idle look.
 // The melee swing still comes from the Blender clip.
 public sealed class WoodlandMotion
@@ -32,7 +32,7 @@ public sealed class WoodlandMotion
     float walkTime, runTime, crouchTime, crouchWalkTime, phase;
     float idleStill, fidgetAge, idleBreak;
     int gaitMode;
-    bool humanoid;
+    bool humanoid, fidgetDone;
 
     static readonly string[] Dir =
     {
@@ -120,12 +120,29 @@ public sealed class WoodlandMotion
         {
             idleStill = 0f;
             fidgetAge = 0f;
+            fidgetDone = false;
         }
         else if (standing) idleStill += Time.deltaTime;
-        bool fidget = IdleFidget && idleBreak < .18f && idleStill >= IdleFidgetAfter;
-        if (fidget) fidgetAge += Time.deltaTime;
+        bool fidget = IdleFidget && !fidgetDone && idleBreak < .18f && idleStill >= IdleFidgetAfter;
+        if (fidget)
+        {
+            fidgetAge += Time.deltaTime;
+            if (fidgetAge >= IdleFidget.length + IdleFidgetFade)
+            {
+                fidgetDone = true;
+                fidget = false;
+                fidgetAge = 0f;
+            }
+        }
         else fidgetAge = 0f;
-        float fidgetFade = fidget ? Mathf.Clamp01(fidgetAge / IdleFidgetFade) : 0f;
+        float fidgetFade = 0f;
+        if (fidget)
+        {
+            if (fidgetAge < IdleFidgetFade) fidgetFade = fidgetAge / IdleFidgetFade;
+            else if (fidgetAge > IdleFidget.length) fidgetFade = 1f - (fidgetAge - IdleFidget.length) / IdleFidgetFade;
+            else fidgetFade = 1f;
+            fidgetFade = Mathf.Clamp01(fidgetFade);
+        }
 
         AnimationClip idleClip = Idle ? Idle : boundIdle;
         float idleWeight = 1f;
