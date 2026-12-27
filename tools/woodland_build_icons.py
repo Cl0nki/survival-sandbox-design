@@ -167,6 +167,27 @@ for name in ("CutDoor", "CutWindow", "FitDoor", "FitGlass", "FitBars", "RemoveIn
     save(name)
 
 art = canvas()
+face(shade, (8, 78), (18, 18), (28, 22), (26, 82))
+face(mid, (26, 82), (28, 22), (40, 16), (42, 78))
+face(light, (42, 78), (40, 16), (54, 20), (52, 84))
+face(shade, (52, 84), (54, 20), (68, 14), (70, 80))
+face(mid, (70, 80), (68, 14), (82, 18), (80, 86))
+face(dark, (18, 48), (84, 40), (90, 52), (22, 62))
+face(light, (18, 48), (84, 40), (86, 46), (20, 54))
+line(shade, 4, (22, 62), (22, 88))
+line(shade, 4, (86, 52), (86, 82))
+save("Walkway")
+
+art = canvas()
+line(shade, 7, (34, 8), (34, 92))
+line(mid, 5, (36, 8), (36, 92))
+line(shade, 7, (66, 8), (66, 92))
+line(mid, 5, (64, 8), (64, 92))
+for y in range(18, 88, 12):
+    line(light, 4, (34, y), (66, y))
+save("Ladder")
+
+art = canvas()
 face(shade, (6, 43), (46, 9), (46, 30), (77, 30), (92, 46), (92, 86), (72, 86),
      (72, 57), (46, 57), (46, 78))
 face(light, (6, 43), (46, 9), (46, 30), (77, 30), (92, 46), (92, 79), (77, 79),

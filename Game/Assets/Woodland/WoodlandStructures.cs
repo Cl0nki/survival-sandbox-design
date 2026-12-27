@@ -17,6 +17,13 @@ sealed class WoodlandStructures
     public bool Free(SiteData data)
     {
         if (!world.Fits(data)) return false;
+        if (data.Walkway || data.Ladder)
+        {
+            var half = data.Ladder ? new Vector3(.32f,1.05f,.28f) : new Vector3(data.Footprint.x,1.05f,data.Footprint.y);
+            foreach (var hit in Physics.OverlapBox(data.Point+Vector3.up*1.05f,half,data.Basis))
+                if (hit is not (TerrainCollider or CharacterController) && !hit.transform.IsChildOf(root)) return false;
+            return true;
+        }
         if (data.Stair)
         {
             bool Clear(Vector3 center, Vector3 half, Quaternion rotation)
@@ -25,14 +32,15 @@ sealed class WoodlandStructures
                     if (hit is not (TerrainCollider or CharacterController) && !hit.transform.IsChildOf(root)) return false;
                 return true;
             }
-            foreach (var run in WoodlandStairs.Flights(data.Kind))
+            float width = data.WalkStair ? WoodlandWalkway.StairWidth : WoodlandStairs.Width;
+            foreach (var run in data.WalkStair ? WoodlandWalkway.StairFlights(data) : WoodlandStairs.Flights(data.Kind))
             {
                 float length = Vector3.ProjectOnPlane(run.End-run.Start,Vector3.up).magnitude;
                 var middle = (run.Start+run.End)/2;
                 middle.y = 1.6f;
-                if (!Clear(middle,new(WoodlandStairs.Width/2,1.6f,length/2),run.Rotation)) return false;
+                if (!Clear(middle,new(width/2,1.6f,length/2),run.Rotation)) return false;
             }
-            var landing = WoodlandStairs.Landing(data.Kind);
+            var landing = data.WalkStair ? WoodlandWalkway.StairLanding(data) : WoodlandStairs.Landing(data.Kind);
             return Clear(new(landing.center.x,1.6f,landing.center.z),
                 new(landing.extents.x,1.6f,landing.extents.z),Quaternion.identity);
         }
@@ -56,6 +64,7 @@ sealed class WoodlandStructures
         float height = item.Edge || item.Gate ? 1.2f :
             item.Floor ? .25f :
             item.Stair ? 1.1f :
+            item.Walkway || item.Ladder ? 1.35f :
             item.Furniture || item.Kind == SiteKind.Fire
                 ? Mathf.Clamp(WoodlandBuildCatalog.Height(item)*.55f,.22f,1.15f) : .7f;
         return item.Point+Vector3.up*height;
@@ -214,9 +223,27 @@ sealed class WoodlandStructures
         }
         if (data.Furniture || data.Kind == SiteKind.Fire)
             furniture.Add(data.Id, go);
-        if (data.Stair)
+        if (data.Walkway)
         {
-            foreach (var run in WoodlandStairs.Flights(data.Kind))
+            var deck = go.AddComponent<BoxCollider>();
+            deck.center = new Vector3(0,WoodlandWalkway.Deck-.05f,0);
+            deck.size = new Vector3(WoodlandWalkway.Length,.1f,WoodlandWalkway.Width);
+            foreach (int x in new[] { -1,1 })
+            foreach (int z in new[] { -1,1 })
+            {
+                var post = go.AddComponent<BoxCollider>();
+                post.center = new Vector3(x*1.72f,(WoodlandWalkway.Deck-.34f)*.5f,z*(WoodlandWalkway.HalfWidth-.12f));
+                post.size = new Vector3(.13f,WoodlandWalkway.Deck-.34f,.13f);
+            }
+        }
+        else if (data.Ladder)
+        {
+            // The climb volume stays open so the figure can step onto the rungs.
+        }
+        else if (data.Stair)
+        {
+            float width = data.WalkStair ? WoodlandWalkway.StairWidth : WoodlandStairs.Width;
+            foreach (var run in data.WalkStair ? WoodlandWalkway.StairFlights(data) : WoodlandStairs.Flights(data.Kind))
             {
                 var delta = run.End-run.Start;
                 var ramp = new GameObject("Lauf").transform;
@@ -225,9 +252,9 @@ sealed class WoodlandStructures
                 ramp.localPosition = (run.Start+run.End)/2;
                 var surface = ramp.gameObject.AddComponent<BoxCollider>();
                 surface.center = Vector3.down*.08f;
-                surface.size = new(WoodlandStairs.Width,.16f,delta.magnitude);
+                surface.size = new(width,.16f,delta.magnitude);
             }
-            var landing = WoodlandStairs.Landing(data.Kind);
+            var landing = data.WalkStair ? WoodlandWalkway.StairLanding(data) : WoodlandStairs.Landing(data.Kind);
             var top = go.AddComponent<BoxCollider>();
             top.center = landing.center;
             top.size = landing.size;

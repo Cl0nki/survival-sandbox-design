@@ -97,6 +97,8 @@ public static class WoodlandStairs
 
     public static bool Conflict(SiteData stair, SiteData other)
     {
+        if (WoodlandWalkway.WalkStair(stair)) return WoodlandWalkway.StairConflict(stair,other);
+        if (WoodlandWalkway.WalkStair(other)) return WoodlandWalkway.StairConflict(other,stair);
         if (other.Floor || other.Level < stair.Level || other.Level > stair.Level+1) return false;
         var origin = Anchor(stair);
         var tile = Quaternion.Inverse(stair.Basis)*(other.Point-origin);

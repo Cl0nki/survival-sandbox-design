@@ -1810,6 +1810,7 @@ public sealed class WoodlandTests
         Construct(sites,SiteKind.Flag,Vector3.zero);
         var bag = Materials();
         Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.WorkbenchA));
+        Assert.AreEqual("SM_Wood_Workbench",WoodlandBuildCatalog.Get(SiteKind.WorkbenchA).Mesh);
         Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.WoodBarrel));
         Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.WoodBarrel));
         Assert.AreEqual("Fass",WoodlandBuildCatalog.Get(SiteKind.WoodBarrel).Title);
@@ -1834,6 +1835,13 @@ public sealed class WoodlandTests
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.WoodFence));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Gate));
         Assert.AreEqual("Zaun",WoodlandBuildCatalog.Get(SiteKind.WoodFenceA).Title);
+        Assert.AreEqual("Wehrgang",WoodlandBuildCatalog.Get(SiteKind.Walkway).Title);
+        Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.Walkway));
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Ladder));
+        Assert.AreEqual("Treppe",WoodlandBuildCatalog.Get(SiteKind.StraightStair).Title);
+        Assert.AreEqual(4f,WoodlandBuildCatalog.Get(SiteKind.Walkway).Footprint.x*2,.001f);
+        Assert.AreEqual(1.5f,WoodlandBuildCatalog.Get(SiteKind.Walkway).Footprint.y*2,.001f);
+        Assert.AreEqual(2f,WoodlandBuildCatalog.Get(SiteKind.Walkway).Height,.001f);
         Assert.AreEqual(4f,WoodlandBuildCatalog.Get(SiteKind.WoodFenceA).Footprint.x*2,.001f);
         Assert.AreEqual(2f,WoodlandBuildCatalog.Get(SiteKind.WoodFence).Footprint.x*2,.001f);
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Barricade07));
@@ -2855,6 +2863,163 @@ public sealed class WoodlandTests
         Assert.AreEqual(SiteResult.Marked,sites.Interact(1,plan.Point,fence,SiteAction.Mark,salvage));
         Assert.AreEqual(SiteResult.Demolished,sites.Interact(1,plan.Point,fence,SiteAction.Demolish,salvage));
         Assert.AreEqual(plan.ListedWood/2+WoodlandBuildCatalog.FenceUpgradeWood/2,salvage.Count(Item.Wood));
+    }
+
+    [Test]
+    public void WalkwaySnapsBehindAFinishedFenceAndDropsWithIt()
+    {
+        int dropped = 0;
+        var sites = new WoodlandSites((_,stack) => dropped += stack.Count);
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        Assert.AreEqual(SiteResult.NeedFence,WoodlandSites.Layout(sites.All,1,SiteKind.Walkway,
+            new Vector3(0,0,-1),0,out _));
+        int fence = Construct(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2));
+        var host = sites.Get(fence).Data;
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.Walkway,
+            host.Point+Vector3.forward,0,out var inner));
+        Assert.AreEqual(SiteKind.Walkway,inner.Kind);
+        Assert.AreEqual(5,inner.ListedWood);
+        Assert.AreEqual(WoodlandWalkway.Deck,WoodlandBuildCatalog.Get(SiteKind.Walkway).Height,.001f);
+        Assert.AreEqual(1.5f,inner.Footprint.y*2,.001f);
+        Assert.Less(Vector3.Distance(inner.Point,host.Point+host.Basis*Vector3.forward*WoodlandWalkway.Offset),.001f);
+        Assert.AreEqual(0,inner.Rotation);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.Walkway,
+            host.Point+Vector3.back,0,out var outer));
+        Assert.AreEqual(4,outer.Rotation);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.Walkway,
+            host.Point+Vector3.forward,4,out var flipped));
+        Assert.AreEqual(outer.Point,flipped.Point);
+        Assert.AreEqual(SiteResult.NeedFence,WoodlandSites.Layout(sites.All,2,SiteKind.Walkway,
+            host.Point+Vector3.forward,0,out _));
+
+        int walk = Construct(sites,SiteKind.Walkway,inner.Point);
+        var built = sites.Get(walk).Data;
+        Assert.IsTrue(built.Complete);
+        Assert.AreEqual(5,built.WoodCost);
+        Assert.IsTrue(WoodlandWalkway.Hosts(host,built));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,inner.Point,SiteKind.Walkway,inner.Point,0));
+        int other = Construct(sites,SiteKind.Walkway,outer.Point);
+        Assert.AreNotEqual(walk,other);
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,built.Point+Vector3.up*WoodlandWalkway.Deck));
+        Assert.AreEqual(Footing.Grass,WoodlandFooting.At(sites.All,Vector3.right*8));
+        Assert.IsFalse(WoodlandWalkway.TryClimb(sites.All,built.Point,built.Basis*Vector3.forward*.2f,.1f,out _));
+
+        var bag = new WoodlandInventory();
+        bag.Receive(new ItemStack(Item.Wood,WoodlandBuildCatalog.FenceUpgradeWood));
+        Assert.AreEqual(SiteResult.Upgraded,sites.Interact(1,host.Point,fence,SiteAction.Upgrade,bag));
+        Assert.IsTrue(WoodlandWalkway.Hosts(sites.Get(fence).Data,sites.Get(walk).Data));
+
+        Assert.AreEqual(SiteResult.NeedFloor,WoodlandSites.Layout(sites.All,1,SiteKind.StraightStair,
+            built.Point+Vector3.right*8,0,out _));
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.StraightStair,
+            built.Point,0,out var stairPlan));
+        Assert.IsTrue(stairPlan.WalkStair);
+        Assert.AreEqual(2,stairPlan.Lane);
+        Assert.Less(WoodlandWalkway.StairRun/2,WoodlandBuildCatalog.Get(SiteKind.StraightStair).Footprint.x);
+        Assert.GreaterOrEqual(stairPlan.Footprint.x,WoodlandWalkway.StairRun/2+WoodlandWalkway.LandingLength);
+        Assert.Less(WoodlandWalkway.StairWidth,WoodlandStairs.Width);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.StraightStair,
+            built.Point,4,out var flippedStair));
+        Assert.AreEqual(3,flippedStair.Lane);
+        var far = sites.Get(other).Data;
+        var outerAim = far.Point+far.Basis*Vector3.forward*
+            (WoodlandWalkway.StairShift+WoodlandWalkway.StairWidth/2);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.StraightStair,
+            outerAim,far.Rotation,out var outerStair));
+        Assert.IsTrue(outerStair.WalkStair);
+        int stair = Construct(sites,SiteKind.StraightStair,stairPlan.Point);
+        var steps = sites.Get(stair).Data;
+        Assert.AreEqual(5,steps.ListedWood);
+        Assert.IsTrue(WoodlandWalkway.HostsStair(sites.Get(walk).Data,steps));
+        var flight = WoodlandWalkway.StairFlights(steps)[0];
+        var mid = steps.Point+steps.Basis*((flight.Start+flight.End)/2);
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,mid));
+        var pad = WoodlandWalkway.StairLanding(steps);
+        var landing = steps.Point+steps.Basis*pad.center;
+        Assert.Greater(Vector3.Dot(landing-built.Point,built.Basis*Vector3.forward),WoodlandWalkway.HalfWidth);
+        var lip = steps.Point+steps.Basis*new Vector3(pad.center.x,0,pad.center.z-pad.extents.z);
+        Assert.AreEqual(WoodlandWalkway.BoardHalf,Vector3.Dot(lip-built.Point,built.Basis*Vector3.forward),.02f);
+        Assert.AreEqual(WoodlandWalkway.LandingLength,pad.size.x,.001f);
+        Assert.AreEqual(WoodlandWalkway.LandingDepth,pad.size.z,.001f);
+        float dir = WoodlandWalkway.Reverse(steps) ? -1 : 1;
+        Assert.AreEqual(dir*WoodlandWalkway.StairRun/2,pad.center.x-dir*pad.extents.x,.001f);
+        var rear = steps.Point+steps.Basis*new Vector3(pad.center.x,0,pad.center.z+pad.extents.z);
+        Assert.AreEqual(WoodlandWalkway.BoardHalf+pad.size.z,Vector3.Dot(rear-built.Point,built.Basis*Vector3.forward),.02f);
+        Assert.AreEqual(WoodlandWalkway.Deck,pad.center.y+pad.extents.y,.001f);
+        Assert.LessOrEqual(Mathf.Abs(flight.End.z-pad.center.z),pad.extents.z+.001f);
+        var top = steps.Point+steps.Basis*flight.End;
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,top));
+        var stand = landing;
+        stand.y = steps.Point.y+WoodlandWalkway.Deck;
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,stand));
+
+        var salvage = new WoodlandInventory();
+        Assert.AreEqual(SiteResult.Marked,sites.Interact(1,host.Point,fence,SiteAction.Mark,salvage));
+        Assert.AreEqual(SiteResult.Demolished,sites.Interact(1,host.Point,fence,SiteAction.Demolish,salvage));
+        Assert.IsNull(sites.Get(walk));
+        Assert.IsNull(sites.Get(other));
+        Assert.IsNull(sites.Get(stair));
+        Assert.GreaterOrEqual(dropped,built.ListedWood/2);
+        Assert.AreEqual(host.ListedWood/2+WoodlandBuildCatalog.FenceUpgradeWood/2,salvage.Count(Item.Wood));
+    }
+
+    [Test]
+    public void WalkwayStairLeavesTheHouseDeckClosed()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        Enclose(sites,Vector3.zero);
+        SiteData Roof()
+        {
+            foreach (var site in sites.All)
+                if (site.Data.Kind == SiteKind.Deck && site.Data.Cell == Vector2Int.zero && site.Data.Level == 1)
+                    return site.Data;
+            Assert.Fail();
+            return default;
+        }
+        Assert.AreEqual(SiteKind.None,Roof().Opening);
+        int fence = Construct(sites,SiteKind.WoodFenceA,new Vector3(0,0,-6));
+        var host = sites.Get(fence).Data;
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.Walkway,
+            host.Point+Vector3.back,0,out var walkPlan));
+        int walk = Construct(sites,SiteKind.Walkway,walkPlan.Point);
+        var built = sites.Get(walk).Data;
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.StraightStair,
+            built.Point,0,out var stairPlan));
+        Assert.IsTrue(stairPlan.WalkStair);
+        Construct(sites,SiteKind.StraightStair,stairPlan.Point);
+        Assert.AreEqual(SiteKind.None,Roof().Opening);
+        Assert.AreEqual(0,Roof().Lane);
+        sites.RestoreSite(1,new SiteData {
+            Id = Roof().Id, Kind = SiteKind.Deck, Grid = Roof().Grid, Cell = Roof().Cell,
+            Point = Roof().Point, Level = 1, Rotation = Roof().Rotation,
+            Opening = SiteKind.StraightStair, Lane = 2
+        },1,null,null);
+        sites.RepairDeckOpenings();
+        Assert.AreEqual(SiteKind.None,Roof().Opening);
+        Assert.AreEqual(0,Roof().Lane);
+    }
+
+    [Test]
+    public void DraggingWalkwaysFollowsAFenceRun()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        Construct(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2));
+        Construct(sites,SiteKind.WoodFenceA,new Vector3(4,0,-2));
+        Construct(sites,SiteKind.WoodFenceA,new Vector3(8,0,-2));
+        var marks = new List<WoodlandSites.FenceMark>();
+        WoodlandWalkway.Stroke(sites.All,1,new Vector3(0,0,-1),new Vector3(8,0,-1),0,new Vector3(0,0,-1),
+            new List<WoodlandSites.Site>(),marks);
+        Assert.AreEqual(3,marks.Count);
+        for (int i=0; i<marks.Count; i++)
+        {
+            Assert.AreEqual(SiteResult.Planned,marks[i].Result);
+            Assert.AreEqual(0,marks[i].Plan.Rotation);
+            if (i == 0) continue;
+            Assert.AreEqual(4f,marks[i].Plan.Point.x-marks[i-1].Plan.Point.x,.001f);
+            Assert.AreEqual(marks[0].Plan.Point.z,marks[i].Plan.Point.z,.001f);
+        }
     }
 
     [Test]

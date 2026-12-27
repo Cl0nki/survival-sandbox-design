@@ -166,6 +166,11 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 - Ein Zaunstück ist 4 m lang, so lang wie zwei bisherige Palisaden. Unter **B → Aufrüsten** wird ein fertiger eigener Zaun für 3 Holz zur Palisade. Lage und Länge bleiben. Die Palisade zeigt zwei der bisherigen Palisadenstücke hintereinander. Eine zweite Aufrüstung ist nicht möglich. Beim Abreißen kommt die Hälfte des Holzes zurück.
 - Bereits gesetzte 2-m-Palisaden bleiben in gespeicherten Welten stehen.
 
+## Beschluss vom 27.12.2026 – Wehrgang
+
+- Unter **B → Zäune & Tore** steht der **Wehrgang** für 5 Holz. Er rastet an einen fertigen eigenen 4-m-Zaun oder eine daraus aufgerüstete Palisade. Die Lauffläche liegt 2 m hoch und ist 1,5 m breit, so lang wie das Zaunstück. **R** wechselt die Zaunseite. Gedrücktes Ziehen legt eine Reihe entlang vorhandener Zaunstücke.
+- Die vorhandene **Treppe** unter **B → Treppen** rastet an die freie Seite eines fertigen eigenen Wehrgangs. Sie ist kleiner als die Haustreppe, läuft parallel zum Wehrgang und endet nach der obersten Stufe auf einer Landung. Die Landung ist 80 cm breit und 1 m tief, sitzt nach der obersten Stufe und schließt an die Wehrgangbretter an. **R** wechselt die Laufrichtung. Im Haus bleibt dieselbe Treppe am Bodenraster. Bereits gesetzte 2-m-Palisaden tragen keinen Wehrgang. Wird der Zaun oder der Wehrgang abgerissen, fallen die abhängigen Teile mit und geben die Hälfte ihres Holzes ab.
+
 ## Beschluss vom 27.12.2026 – Hochofen
 
 - Unter **B → Feuer & Licht** steht der Hochofen für 8 Stein. Er lässt sich nur draußen auf freiem Boden in der eigenen Baufläche setzen, rastet im Meterraster ein und dreht in 90°-Schritten. Fundament und Geschoss sind gesperrt.
@@ -173,6 +178,24 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 - Der fertige Hochofen hat 4 Eingänge, 1 Brennstoffplatz und 3 Ausgänge. Schmelzen und Brennen fehlen noch.
 
 ## Prüfprotokoll
+
+27.12.2026: **Offene Tür- und Fensteröffnungen.** Die dunkle Rückwand der Holzwand füllt Tür- und Fensterlöcher nicht mehr. Leere Öffnungen, die geöffnete Tür, die Glasscheibe und das Fenstergitter bleiben durchsichtig. 130/130 Unity-EditMode-Tests bestanden. Client neu gebaut.
+
+27.12.2026: **Landung nach links und breiter.** Die Landung der Wehrgangstreppe rückt um ihre bisherige Breite hinter die oberste Stufe und ist danach 80 cm breit und 1 m tief. Sie schließt an die Wehrgangbretter an. 131/131 Unity-EditMode-Tests und 7/7 Python-Tests bestanden. Dedicated Server und Client gebaut. Der Zweispieler-Playtest lief in diesem Schritt nicht.
+
+27.12.2026: **Landung um 90 Grad gedreht.** Nach der obersten Stufe der Wehrgangstreppe folgt die Landung. Sie ist 40 cm breit und 1 m tief und schließt an die Wehrgangbretter an.
+
+27.12.2026: **Wehrgangstreppe ohne Reling.** Die Wehrgangstreppe hat keine Reling. Stufen, Setzstufen und Wangen folgen der Haustreppe, der obere Tritt setzt die Bretter des Wehrgangs fort. 131/131 Unity-EditMode-Tests bestanden.
+
+27.12.2026: **Tritt am Wehrgang.** Der obere Tritt der Wehrgangstreppe schließt an die Bretter des Wehrgangs an und liegt auf derselben Höhe. 131/131 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief. Der Zweispieler-Playtest lief in diesem Schritt nicht.
+
+27.12.2026: **Treppe am Wehrgang.** Die Leiter ist aus der Bauauswahl genommen. Die vorhandene Treppe rastet an die freie Seite eines fertigen Wehrgangs, läuft parallel dazu und endet auf einem Tritt, der den Wehrgang nach hinten verlängert. Die Wehrgangstreppe ist kleiner als die Haustreppe. **R** wechselt die Laufrichtung. Im Haus bleibt dieselbe Treppe am Bodenraster. Die Wehrgangstreppe öffnet keine Geschossdecke. 131/131 Unity-EditMode-Tests und 10/10 Python-Tests bestanden. Dedicated Server und Client gebaut. Zweispielertest auf Seed 2031 bestanden.
+
+27.12.2026: **Wehrgang und Leiter.** Die Pfosten des Wehrgangs stehen unter den Längsbalken und enden darunter, ohne gemeinsame Flächen mit Brettern oder Balken. Schräghölzer und die feste Leiter sind entfernt. Die Leiter steht unter **B → Zäune & Tore** für 3 Holz und rastet an die freie Seite eines fertigen Wehrgangs. 130/130 Unity-EditMode-Tests und 10/10 Python-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief. Der Zweispieler-Playtest lief in diesem Schritt nicht.
+
+27.12.2026: **Werkbank mit Schrank, Regal und Schraubstock.** Unter der Platte sitzt ein Schrank mit zwei Brettertüren, oben ein Regal an der Rückwand, auf der Platte ein eiserner Schraubstock. Holz und Eisen bleiben dieselben wie bei Kiste und Fass. 130/130 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief.
+
+27.12.2026: **Werkbank im Lagerstil.** Die Werkbank nutzt dieselben Holzbretter, dieselbe Holzfaser und dasselbe Eisen wie Kiste und Fass. Rahmen, Platte, Ablage und Rückwand sind gefast wie Boden und Wand. 130/130 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief.
 
 27.12.2026: **Stein statt Bruchstein und Kieselstein.** Der Rohstoff heißt durchgehend Stein. Steinwerkzeug und Spitzhacke brauchen Stein. Kieselstein spawnt nicht mehr; die kleinen Bodensteine bleiben Deko. Gespeicherte Kieselsteine werden zu Stein. Im Zweispielertest rennt der bauende Spieler, sobald der Weg lang genug ist. 128/128 Unity-EditMode-Tests und 7/7 Python-Tests bestanden. Dedicated Server und Client gebaut. Zweispielertest auf Seed 2031 bestanden.
 

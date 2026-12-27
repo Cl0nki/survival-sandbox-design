@@ -238,16 +238,16 @@
     background-color: rgba(26,29,35,0.75);
     border-radius: 7px;
 }
-.prompt, .notice {
+.prompt {
     position: absolute;
     background-color: rgba(13,16,19,0.93);
     border-radius: 6px;
     padding: 6px 11px;
     -unity-text-align: middle-center;
     translate: -50% -100%;
+    color: #ffffff;
+    -unity-font-style: bold;
 }
-.notice { left: 50%; top: 15%; color: #ffce6b; }
-.prompt { color: #ffffff; -unity-font-style: bold; }
 .meters, .loot-marker {
     position: absolute;
     background-color: rgba(16,18,21,0.93);
@@ -303,7 +303,6 @@
 .respawn { margin-top: 14px; font-size: 17px; }
 .building .inventory, .dead .inventory { display: none; }
 .building .meters.compact, .building .craft-progress { bottom: 116px; }
-.building .notice { top: 12px; translate: -50% 0; }
 .build-panel { background-color: rgba(16,18,21,0.96); }
 .build-stack {
     position: absolute;

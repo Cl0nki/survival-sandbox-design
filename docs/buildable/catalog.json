@@ -124,7 +124,7 @@
     {
       "id": "StraightStair",
       "title": "Treppe",
-      "hint": "4×4-Raster, innen und außen",
+      "hint": "Hausraster oder Wehrgang",
       "mesh": "",
       "width": 4.0,
       "depth": 4.0,
@@ -179,10 +179,10 @@
       "id": "WorkbenchA",
       "title": "Werkbank",
       "hint": "Werkbankrezepte öffnen",
-      "mesh": "SM_Workbench_01",
-      "width": 2.06,
-      "depth": 0.9,
-      "height": 1.74,
+      "mesh": "SM_Wood_Workbench",
+      "width": 2.05,
+      "depth": 0.994,
+      "height": 1.48,
       "tab": "Furniture",
       "role": "Furniture",
       "light": 0.0,
@@ -332,6 +332,24 @@
       "light": 0.0,
       "cost": {
         "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Walkway",
+      "title": "Wehrgang",
+      "hint": "Hinter den Zaun, 2 m hoch",
+      "mesh": "",
+      "width": 4.0,
+      "depth": 1.5,
+      "height": 2.0,
+      "tab": "Fences",
+      "role": "Structure",
+      "light": 0.0,
+      "cost": {
+        "wood": 5,
         "other": 0,
         "material": "None"
       },

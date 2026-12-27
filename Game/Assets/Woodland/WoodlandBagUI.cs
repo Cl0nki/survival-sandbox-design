@@ -31,7 +31,7 @@ sealed class WoodlandBagUI
     readonly VisualElement[] kilnCells = new VisualElement[WoodlandFurnace.Size];
     readonly Image[] kilnIcons = new Image[WoodlandFurnace.Size];
     readonly Label[] kilnCounts = new Label[WoodlandFurnace.Size];
-    readonly Label capacity, prompt, notice, chestCapacity, fireStatus, fireToggle, cookFill;
+    readonly Label capacity, prompt, chestCapacity, fireStatus, fireToggle, cookFill;
     readonly System.Action<SiteRequest> build;
     readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
     readonly System.Action<BagRequest> send;
@@ -39,7 +39,7 @@ sealed class WoodlandBagUI
     int hovered = -1, drag = -1, previous = -1;
     int promptId;
     Item promptTool;
-    float lastClick, until;
+    float lastClick;
     public bool Open { get; private set; }
     public BagState State { get; private set; }
 
@@ -147,11 +147,9 @@ sealed class WoodlandBagUI
         craft = new WoodlandCraftUI(layer,inventory,pictures);
         Build = new WoodlandBuildUI(world,this,layer,build);
         prompt = Add<Label>(layer,"prompt");
-        notice = Add<Label>(layer,"notice");
         Hud = new WoodlandHud(layer);
         Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge);
         Show(prompt,false);
-        Show(notice,false);
         Show(cells[Cursor],false);
         Show(contents,false);
     }
@@ -233,27 +231,6 @@ sealed class WoodlandBagUI
             cookFill.text = state.CookLeft > 0 ? $"Garen {Mathf.Clamp01(state.CookLeft/WoodlandHearth.CookSeconds)*100:0} %" : "";
         }
         Show(cells[Cursor],Open && state.Slots[Cursor].Count > 0);
-        string text = state.Result switch {
-            BagResult.Full => "Inventar voll", BagResult.Gone => "Nicht mehr verfügbar",
-            BagResult.ChestFull => "Truhe voll",
-            BagResult.TooFar => "Zu weit entfernt", BagResult.Obstructed => "Nicht erreichbar",
-            BagResult.PutAway => "Stapel zuerst ablegen",
-            BagResult.Ate => "Gegessen", BagResult.Sated => "Du bist schon satt",
-            BagResult.Looted => "Beutel geleert", BagResult.Partial => "Inventar voll · Rest im Beutel",
-            BagResult.Missing => "Material oder Werkzeug fehlt", BagResult.Busy => "Herstellung läuft bereits",
-            BagResult.Healed => "Verband angelegt", BagResult.NeedStill => "Zum Verbinden stehen bleiben",
-            BagResult.Healthy => "Du bist unverletzt",
-            _ => state.Received.Count == 0 ? null : state.Extra.Count > 0
-                ? $"+{state.Received.Count}  {Name(state.Received.Kind)}   +{state.Extra.Count}  {Name(state.Extra.Kind)}"
-                : $"+{state.Received.Count}  {Name(state.Received.Kind)}"
-        };
-        if (text != null) Notify(text);
-    }
-
-    public void Notify(string text)
-    {
-        until = Time.unscaledTime+1.8f;
-        notice.text = text;
     }
 
     Vector2 PanelPoint(Vector2 screen) =>
@@ -295,14 +272,10 @@ sealed class WoodlandBagUI
         {
             if (Open) SetOpen(false);
             Show(prompt,false);
-            Show(notice,false);
-            until = 0;
             if (input && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
                 Request(BagAction.Respawn);
             return;
         }
-        bool recent = Time.unscaledTime < until;
-        Show(notice,recent);
         if (State.Slots.Length == 0) return;
         if (input && (keyboard.tabKey.wasPressedThisFrame || (Open && keyboard.escapeKey.wasPressedThisFrame)))
             SetOpen(!Open);

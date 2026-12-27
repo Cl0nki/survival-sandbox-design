@@ -16,7 +16,7 @@ public enum SiteKind : byte
     BoxA, BoxB, BoxC, BoxD, BoxE, BoxF, BoxG, BarrelA, BarrelB,
     Cabinet, Cupboard, DresserA, DresserB, FloorCabinetA, FloorCabinetB,
     FoodShelfA, FoodShelfB, Bookshelf, ToolCabinetA, ToolCabinetB,
-    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace
+    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace, Walkway, Ladder
 }
 public enum WallState : byte { Solid, Doorway, Door, Window, Glass, Bars }
 public enum SiteAction : byte
@@ -31,7 +31,7 @@ public enum SiteResult : byte
     ChestOpened, BedSet, Obstructed, BedBlocked, NeedRoom, NeedLanding, NeedOutside, HeightLimit,
     WallChanged, Repaired, NeedSolid, NeedDoorway, NeedWindow, NeedInsert, NeedEmpty,
     Marked, Unmarked, Demolished, NeedMark, HearthOpened, BenchOpened, Lit, Doused,
-    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag, NeedOpen, FurnaceOpened
+    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag, NeedOpen, FurnaceOpened, NeedFence, NeedWalkway
 }
 
 // Public world state. Ownership keys never leave the server.
@@ -60,11 +60,16 @@ public struct SiteData
     public bool Furnace => WoodlandBuildCatalog.Furnace(Kind);
     public bool Workbench => WoodlandBuildCatalog.Workbench(Kind);
     public bool Gate => WoodlandBuildCatalog.Gate(Kind);
-    public Vector2 Footprint => Kind == SiteKind.Fire ? WoodlandBuildCatalog.Footprint(Kind,false) :
+    public bool Walkway => Kind == SiteKind.Walkway;
+    public bool Ladder => Kind == SiteKind.Ladder;
+    public bool WalkStair => WoodlandWalkway.WalkStair(this);
+    public Vector2 Footprint => WalkStair ? WoodlandWalkway.StairFootprint :
+        Kind == SiteKind.Fire ? WoodlandBuildCatalog.Footprint(Kind,false) :
         WoodlandBuildCatalog.Footprint(Kind,Doorway);
     public Quaternion Basis => Quaternion.Euler(0,Rotation*45,0);
     public bool Covers(Vector3 point)
     {
+        if (Walkway) return WoodlandWalkway.OnDeck(this,point);
         if (Stair || Kind == SiteKind.None || Mathf.Abs(point.y-Point.y) > 1.25f) return false;
         var local = Quaternion.Inverse(Basis)*(point-Point);
         var half = Footprint;
@@ -73,14 +78,16 @@ public struct SiteData
     // Trees and rocks block only when their trunk or centre stands on this piece.
     public bool ObstacleBlocks(Vector3 point)
     {
-        if (!Floor && !Edge) return DistanceSquared(point,true) < 1f;
         var local = Quaternion.Inverse(Basis)*(point-Point);
+        if (Walkway || Ladder || WalkStair)
+            return Mathf.Abs(local.x) <= Footprint.x && Mathf.Abs(local.z) <= Footprint.y;
+        if (!Floor && !Edge) return DistanceSquared(point,true) < 1f;
         float halfX = WoodlandGrid.Half+(Edge ? .2f : 0);
         float halfZ = Edge ? .45f : WoodlandGrid.Half;
         return Mathf.Abs(local.x) <= halfX && Mathf.Abs(local.z) <= halfZ;
     }
     public int ListedWood => Kind == SiteKind.Deck ? 0 : Kind switch {
-        SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair => 5,
+        SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair or SiteKind.Walkway => 5,
         SiteKind.Flag => 7, SiteKind.Floor or SiteKind.Chest => 5, SiteKind.Bed => 2,
         SiteKind.Furnace => 0, _ => 3
     };
@@ -169,6 +176,37 @@ public sealed class WoodlandSites
 
     public void RestoreBed(int owner, int bed) => beds[owner] = bed;
 
+    // Saved walk stairs used to stamp their lane onto the house deck above the flag.
+    public void RepairDeckOpenings()
+    {
+        var floors = new List<SiteData>();
+        foreach (var site in sites.Values)
+            if (site.Data.Grid != 0 && site.Data.Floor && site.Data.Complete && site.Data.Kind != SiteKind.Deck)
+                floors.Add(site.Data);
+        foreach (var floor in floors) UpdateDecks(floor);
+    }
+
+    // Older walk stairs sat farther out, before the landing shrank to the top step.
+    public void RepairWalkStairs()
+    {
+        var ids = new List<int>();
+        foreach (var site in sites.Values)
+            if (site.Data.WalkStair) ids.Add(site.Data.Id);
+        foreach (int id in ids)
+        {
+            var site = sites[id];
+            foreach (var other in sites.Values)
+            {
+                if (!WoodlandWalkway.NearStairSeat(other.Data,site.Data)) continue;
+                var data = site.Data;
+                data.Point = WoodlandWalkway.StairSeat(other.Data);
+                site.Data = data;
+                sites[id] = site;
+                break;
+            }
+        }
+    }
+
     public static float DistanceSquared(Vector3 a, Vector3 b)
     {
         float x = a.x-b.x, z = a.z-b.z;
@@ -208,7 +246,23 @@ public sealed class WoodlandSites
         if (plan.Stair)
         {
             if (rotation%2 != 0) return SiteResult.Blocked;
-            var snap = WoodlandStairs.Snap(nearby,owner,ref plan);
+            if (plan.Kind == SiteKind.StraightStair &&
+                WoodlandWalkway.TrySnapStair(nearby,owner,ref plan,OnOwnFloor(nearby,owner,plan.Point)))
+            { }
+            else
+            {
+                var snap = WoodlandStairs.Snap(nearby,owner,ref plan);
+                if (snap != SiteResult.Planned) return snap;
+            }
+        }
+        if (plan.Walkway)
+        {
+            var snap = WoodlandWalkway.Snap(nearby,owner,ref plan);
+            if (snap != SiteResult.Planned) return snap;
+        }
+        if (plan.Ladder)
+        {
+            var snap = WoodlandWalkway.SnapLadder(nearby,owner,ref plan);
             if (snap != SiteResult.Planned) return snap;
         }
         if (kind == SiteKind.Floor || plan.Edge)
@@ -222,6 +276,18 @@ public sealed class WoodlandSites
             if (snap != SiteResult.Planned) return snap;
         }
         return Check(nearby,owner,plan);
+    }
+
+    static bool OnOwnFloor(IEnumerable<Site> nearby, int owner, Vector3 aim)
+    {
+        foreach (var site in nearby)
+        {
+            var floor = site.Data;
+            if (site.Owner != owner || !floor.Complete || !floor.Floor ||
+                Mathf.Abs(floor.Point.y-aim.y) > 1.25f || floor.DistanceSquared(aim,true) > .0001f) continue;
+            return true;
+        }
+        return false;
     }
 
     static bool HoldsFlag(IEnumerable<Site> nearby, int owner, int ignore, bool heldPlans)
@@ -240,6 +306,7 @@ public sealed class WoodlandSites
         public SiteData Plan;
         public SiteResult Result;
         public byte Turn;
+        public Vector3 Aim;
     }
 
     // Held pointer: one straight run on the claim grid. Short movement keeps the chosen facing.
@@ -343,6 +410,12 @@ public sealed class WoodlandSites
     {
         if (plan.Kind == SiteKind.Flag && HoldsFlag(nearby,owner,plan.Id,heldPlans))
             return SiteResult.HasFlag;
+        if (plan.Walkway && !WoodlandWalkway.Hosted(nearby,plan))
+            return SiteResult.NeedFence;
+        if (plan.Ladder && !WoodlandWalkway.LadderHosted(nearby,plan))
+            return SiteResult.NeedWalkway;
+        if (plan.WalkStair && !WoodlandWalkway.StairHosted(nearby,plan))
+            return SiteResult.NeedWalkway;
         bool claimed = false;
         Site replace = null;
         foreach (var site in nearby)
@@ -487,6 +560,9 @@ public sealed class WoodlandSites
             else { a.y--; b.y++; }
             return FloorAt(data.Grid,data.Level,a,out _) || FloorAt(data.Grid,data.Level,b,out _);
         }
+        if (data.Walkway) return WoodlandWalkway.Hosted(All,data);
+        if (data.Ladder) return WoodlandWalkway.LadderHosted(All,data);
+        if (data.WalkStair) return WoodlandWalkway.StairHosted(All,data);
         if (data.Stair || data.Furniture) return FloorAt(data.Grid,data.Level,data.Cell,out _);
         return true;
     }
@@ -517,9 +593,13 @@ public sealed class WoodlandSites
             }
             foreach (var site in doomed)
             {
-                SpillChest(site);
-                DropSalvage(site.Data);
-                Forget(site.Data.Id);
+                if ((site.Data.Walkway || site.Data.Ladder || site.Data.WalkStair) && !site.Data.Complete) Refund(site.Data);
+                else
+                {
+                    SpillChest(site);
+                    DropSalvage(site.Data);
+                    Forget(site.Data.Id);
+                }
             }
         }
     }
@@ -735,7 +815,7 @@ public sealed class WoodlandSites
             if (!data.Complete || data.Grid != plan.Grid) continue;
             if (data.Floor && data.Level == plan.Level+1) decks.Add(data.Cell,site);
             if (data.Level != plan.Level) continue;
-            if (data.Stair) stairs.Add(data.Cell,data);
+            if (data.Stair && !data.WalkStair) stairs.Add(data.Cell,data);
             if (data.Floor && data.Room != 0) closed.Add(site);
         }
         foreach (var deck in decks.Values)
@@ -772,7 +852,7 @@ public sealed class WoodlandSites
         foreach (var site in All)
         {
             var stair = site.Data;
-            if (!stair.Stair || stair.Grid != plan.Grid) continue;
+            if (!stair.Stair || stair.WalkStair || stair.Grid != plan.Grid) continue;
             int room = 0;
             foreach (var floor in All)
                 if (floor.Data.Floor && floor.Data.Complete && floor.Data.Grid == stair.Grid &&

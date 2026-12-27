@@ -158,7 +158,7 @@ public sealed class WoodlandWorld
     public bool Fits(SiteData tile)
     {
         // Test the snapped footprint, not the original cursor position and yaw.
-        if (tile.Furniture)
+        if (tile.Furniture || tile.Walkway || tile.Ladder || tile.WalkStair)
         {
             var half = tile.Footprint;
             for (int x=-1; x<=1; x++)

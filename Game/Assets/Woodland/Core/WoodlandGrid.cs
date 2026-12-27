@@ -225,6 +225,10 @@ public static class WoodlandGrid
     {
         if (a.Stair || b.Stair)
             return a.Stair && WoodlandStairs.Conflict(a,b) || b.Stair && WoodlandStairs.Conflict(b,a);
+        if (a.Ladder || b.Ladder)
+            return a.Ladder && WoodlandWalkway.LadderConflict(a,b) || b.Ladder && WoodlandWalkway.LadderConflict(b,a);
+        if (a.Walkway || b.Walkway)
+            return a.Walkway && WoodlandWalkway.Conflict(a,b) || b.Walkway && WoodlandWalkway.Conflict(b,a);
         if (a.Level != b.Level) return false;
         if (a.Furniture) return FurnitureConflict(a,b);
         if (b.Furniture) return FurnitureConflict(b,a);

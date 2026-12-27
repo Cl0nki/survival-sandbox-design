@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public sealed class YardGeometry
 {
     public static readonly string[] Packs = { "Construction", "Kit", "Tools", "Workshop", "Food" };
-    public static readonly string[] CatalogPacks = { "Construction", "Kit", "Tools", "Melee", "Food", "Medical", "Workshop", "Vehicle", "Weapons", "Stone", "WoodBarrel", "WoodCrate", "Furnace" };
+    public static readonly string[] CatalogPacks = { "Construction", "Kit", "Tools", "Melee", "Food", "Medical", "Workshop", "Vehicle", "Weapons", "Stone", "WoodBarrel", "WoodCrate", "WoodWorkbench", "Furnace" };
     readonly Material surface = Resources.Load<Material>("YardSurface");
     readonly Material leaves = Resources.Load<Material>("YardLeaves");
     readonly Dictionary<int, Material> colors = new();
@@ -112,6 +112,16 @@ public sealed class YardGeometry
             survivalMats["WoodCrateWoodC"] = Timber(0x976442);
             survivalMats["WoodCrateIron"] = survivalMats.TryGetValue("Construction", out var crateMetal)
                 ? crateMetal : Paint(0x636973);
+        }
+        if (pack == "WoodWorkbench")
+        {
+            // Same cabin timber and Construction iron as the crate and barrel.
+            survivalMats["WoodWorkbenchFrame"] = Timber(0x98633c);
+            survivalMats["WoodWorkbenchWood"] = Timber(0xa87549);
+            survivalMats["WoodWorkbenchWoodB"] = Timber(0xaf7a4e);
+            survivalMats["WoodWorkbenchWoodC"] = Timber(0x976442);
+            survivalMats["WoodWorkbenchIron"] = survivalMats.TryGetValue("Construction", out var benchMetal)
+                ? benchMetal : Paint(0x636973);
         }
         int count = 0;
         foreach (var part in model.GetComponentsInChildren<MeshFilter>(true))
@@ -343,6 +353,7 @@ public sealed class YardGeometry
         survival.TryGetValue(pack + "/" + name, out var part);
         if (pack == "WoodBarrel") return ShowPart(parent, name, part, WoodBarrelMats(part));
         if (pack == "WoodCrate") return ShowPart(parent, name, part, WoodCrateMats(part));
+        if (pack == "WoodWorkbench") return ShowPart(parent, name, part, WoodWorkbenchMats(part));
         var material = survivalMats.TryGetValue(pack, out var mat) ? mat : null;
         return ShowPart(parent, name, part, Repeat(material, part));
     }
@@ -368,6 +379,21 @@ public sealed class YardGeometry
         var woodB = survivalMats.TryGetValue("WoodCrateWoodB", out var woodBMat) ? woodBMat : Timber(0xaf7a4e);
         var woodC = survivalMats.TryGetValue("WoodCrateWoodC", out var woodCMat) ? woodCMat : Timber(0x976442);
         var iron = survivalMats.TryGetValue("WoodCrateIron", out var ironMat) ? ironMat : Paint(0x636973);
+        var woods = new[] { frame, wood, woodB, woodC };
+        var mats = new Material[count];
+        for (int i = 0; i < count; i++) mats[i] = i < woods.Length ? woods[i] : iron;
+        return mats;
+    }
+
+    Material[] WoodWorkbenchMats(MeshFilter part)
+    {
+        if (!part || !part.sharedMesh) return null;
+        int count = Mathf.Max(1, part.sharedMesh.subMeshCount);
+        var frame = survivalMats.TryGetValue("WoodWorkbenchFrame", out var frameMat) ? frameMat : Timber(0x98633c);
+        var wood = survivalMats.TryGetValue("WoodWorkbenchWood", out var woodMat) ? woodMat : Timber(0xa87549);
+        var woodB = survivalMats.TryGetValue("WoodWorkbenchWoodB", out var woodBMat) ? woodBMat : Timber(0xaf7a4e);
+        var woodC = survivalMats.TryGetValue("WoodWorkbenchWoodC", out var woodCMat) ? woodCMat : Timber(0x976442);
+        var iron = survivalMats.TryGetValue("WoodWorkbenchIron", out var ironMat) ? ironMat : Paint(0x636973);
         var woods = new[] { frame, wood, woodB, woodC };
         var mats = new Material[count];
         for (int i = 0; i < count; i++) mats[i] = i < woods.Length ? woods[i] : iron;

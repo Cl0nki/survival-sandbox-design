@@ -35,6 +35,8 @@ sealed class WoodlandCampArt
     GameObject palisadeFence, palisadeFencePreview;
     readonly Dictionary<SiteKind,GameObject> stoneStairs = new(), stoneStairPreviews = new();
     GameObject stoneRailPreview;
+    GameObject walkStair, walkStairRev, stoneWalkStair, stoneWalkStairRev;
+    GameObject walkStairPreview, walkStairRevPreview, stoneWalkStairPreview, stoneWalkStairRevPreview;
     Material stoneDeckMat, stonePackMat;
     readonly Dictionary<WallState,GameObject> wallShadows = new();
     readonly GameObject closedDoorShadow;
@@ -260,6 +262,12 @@ sealed class WoodlandCampArt
         foreach (int sign in new[] { -1,1 })
             g.Box(sign*.28f,.117f,-.79f,.064f,.14f,.205f,0x714224);
         templates.Add(SiteKind.Bed,g.Flush(root,"Schlafsack").gameObject);
+        templates.Add(SiteKind.Walkway,MakeWalkway(g,timber));
+        templates.Add(SiteKind.Ladder,MakeLadder(g,timber));
+        walkStair = MakeWalkStair(g,timber,false,false);
+        walkStairRev = MakeWalkStair(g,timber,false,true);
+        stoneWalkStair = MakeWalkStair(g,timber,true,false);
+        stoneWalkStairRev = MakeWalkStair(g,timber,true,true);
         DressWithPack(g);
         foreach (var (kind,template) in templates)
         {
@@ -287,6 +295,112 @@ sealed class WoodlandCampArt
         stoneRailPreview.transform.Find("Geländer").gameObject.SetActive(true);
         Colorize(stoneRailPreview,valid);
         stoneRailPreview.SetActive(false);
+        walkStairPreview = PreviewGhost(walkStair);
+        walkStairRevPreview = PreviewGhost(walkStairRev);
+        stoneWalkStairPreview = PreviewGhost(stoneWalkStair);
+        stoneWalkStairRevPreview = PreviewGhost(stoneWalkStairRev);
+    }
+
+    GameObject PreviewGhost(GameObject template)
+    {
+        var ghost = Object.Instantiate(template,root);
+        Colorize(ghost,valid);
+        ghost.SetActive(false);
+        return ghost;
+    }
+
+    GameObject MakeWalkway(YardGeometry g, int[] timber)
+    {
+        float deck = WoodlandWalkway.Deck, half = WoodlandWalkway.HalfWidth, length = WoodlandWalkway.Length;
+        // Keep posts, beams and boards on separate faces so the uprights do not flicker.
+        float boardsWide = WoodlandWalkway.Width-WoodlandWalkway.BoardInset*2;
+        g.Box(0,deck-.16f,0,length-.1f,.06f,boardsWide,0x422f24);
+        int boards = 12;
+        float board = boardsWide/boards;
+        for (int i=0; i<boards; i++)
+            g.Box(0,deck-.035f,-WoodlandWalkway.BoardHalf+(i+.5f)*board,length-.08f,.07f,Mathf.Max(.07f,board-.018f),timber[i%timber.Length]);
+        foreach (int z in new[] { -1,1 })
+            g.Box(0,deck-.26f,z*(half-.1f),length-.16f,.1f,.09f,0x563922);
+        float postH = deck-.34f;
+        foreach (int x in new[] { -1,1 })
+        foreach (int z in new[] { -1,1 })
+            g.Box(x*1.72f,postH*.5f,z*(half-.12f),.12f,postH,.12f,0x48311f);
+        var walk = g.Flush(root,"Wehrgang").gameObject;
+        walk.SetActive(false);
+        return walk;
+    }
+
+    GameObject MakeLadder(YardGeometry g, int[] timber)
+    {
+        float deck = WoodlandWalkway.Deck;
+        foreach (int side in new[] { -1,1 })
+            g.Box(side*.22f,deck*.5f,0,.06f,deck,.06f,0x563922);
+        for (int i=0; i<7; i++)
+            g.Box(0,.26f+i*.26f,.012f,.4f,.038f,.048f,timber[i%timber.Length]);
+        var ladder = g.Flush(root,"Leiter").gameObject;
+        ladder.SetActive(false);
+        return ladder;
+    }
+
+    GameObject MakeWalkStair(YardGeometry g, int[] timber, bool stone, bool reverse)
+    {
+        int[] treads = stone ? new[] { 0x6a7178,0x737a81,0x61686f,0x7a8188,0x656c73 } : timber;
+        int riser = stone ? 0x3f464d : 0x633820;
+        int beam = stone ? 0x4a5158 : 0x563922;
+        int landing = stone ? 0x6e757c : 0x98633c;
+        var data = new SiteData { Kind = SiteKind.StraightStair, Lane = (sbyte)(reverse ? 3 : 2) };
+        var run = WoodlandWalkway.StairFlights(data)[0];
+        var delta = run.End-run.Start;
+        var step = delta/run.Steps;
+        float tread = Vector3.ProjectOnPlane(step,Vector3.up).magnitude;
+        float width = WoodlandWalkway.StairWidth;
+        float dir = reverse ? -1 : 1;
+        var pad = WoodlandWalkway.StairLanding(data);
+        float padMinX = Mathf.Min(pad.min.x,pad.max.x), padMaxX = Mathf.Max(pad.min.x,pad.max.x);
+        float padOuter = pad.center.z+pad.extents.z, stairOuter = width*.5f;
+        for (int i=0; i<run.Steps; i++)
+        {
+            var p = run.Start+step*(i+.5f);
+            bool underLanding = p.x+tread*.5f > padMinX && p.x-tread*.5f < padMaxX &&
+                p.y+step.y > WoodlandWalkway.Deck-.06f;
+            if (underLanding && padOuter < stairOuter-.02f)
+            {
+                float z0 = Mathf.Max(-stairOuter,padOuter);
+                float remain = stairOuter-z0;
+                if (remain > .04f)
+                    g.Box(p.x,p.y+step.y*.5f-.04f,(z0+stairOuter)*.5f,tread+.016f,.08f,remain,
+                        treads[i%treads.Length]);
+            }
+            else if (!underLanding)
+                g.Box(p.x,p.y+step.y*.5f-.04f,0,tread+.016f,.08f,width,treads[i%treads.Length]);
+            if (p.y+step.y < WoodlandWalkway.Deck-.02f)
+                g.Box(p.x-dir*tread*.42f,p.y,0,.033f,step.y,width-.06f,riser);
+        }
+        foreach (int side in new[] { -1,1 })
+        {
+            var offset = new Vector3(0,-.12f,side*(width*.5f-.055f));
+            g.Place(g.Cube,(run.Start+run.End)*.5f+offset,new(.11f,.16f,delta.magnitude),
+                g.Paint(beam),Quaternion.LookRotation(delta));
+        }
+        int under = stone ? 0x3f464d : 0x422f24;
+        float pitch = (WoodlandWalkway.Width-WoodlandWalkway.BoardInset*2)/12f;
+        g.Box(pad.center.x,WoodlandWalkway.Deck-.16f,pad.center.z,pad.size.x-.02f,.06f,pad.size.z-.02f,under);
+        float inner = pad.center.z-pad.extents.z, outer = pad.center.z+pad.extents.z;
+        int boardIndex = 0;
+        for (float z0=inner; z0<outer-.02f; z0+=pitch, boardIndex++)
+        {
+            float z1 = Mathf.Min(outer,z0+pitch);
+            g.Box(pad.center.x,WoodlandWalkway.Deck-.035f,(z0+z1)*.5f,pad.size.x-.02f,.07f,
+                Mathf.Max(.07f,z1-z0-.018f),stone ? landing : treads[boardIndex%treads.Length]);
+        }
+        float postH = WoodlandWalkway.Deck-.1f;
+        float postX0 = pad.center.x-pad.extents.x+.08f, postX1 = pad.center.x+pad.extents.x-.08f;
+        foreach (float postX in new[] { postX0, postX1 })
+        foreach (float postZ in new[] { inner+.08f, outer-.08f })
+            g.Box(postX,postH*.5f,postZ,.11f,postH,.11f,beam);
+        var stair = g.Flush(root,stone ? "Wehrgangsteintreppe" : "Wehrgangstreppe").gameObject;
+        stair.SetActive(false);
+        return stair;
     }
 
     GameObject MakeStair(YardGeometry g, SiteKind kind, int[] timber, bool stone)
@@ -351,6 +465,7 @@ sealed class WoodlandCampArt
         g.LoadSurvivalPack("Stone");
         g.LoadSurvivalPack("WoodBarrel");
         g.LoadSurvivalPack("WoodCrate");
+        g.LoadSurvivalPack("WoodWorkbench");
         g.LoadSurvivalPack("Furnace");
         void Hide(GameObject host)
         {
@@ -363,6 +478,7 @@ sealed class WoodlandCampArt
             if (!part) part = g.ShowSurvival(parent,"Kit",name);
             if (!part) part = g.ShowSurvival(parent,"WoodBarrel",name);
             if (!part) part = g.ShowSurvival(parent,"WoodCrate",name);
+            if (!part) part = g.ShowSurvival(parent,"WoodWorkbench",name);
             if (!part) part = g.ShowSurvival(parent,"Furnace",name);
             if (!part) return null;
             part.transform.localPosition = position;
@@ -443,7 +559,22 @@ sealed class WoodlandCampArt
         bool window = !entry && state != WallState.Solid;
         bool wood = ((boards[0] >> 16) & 255) - (boards[0] & 255) >= 18;
         float boardH = wood ? .208f : .224f;
-        if (wood) g.Box(0,1.38f,0,span-.04f,2.72f,.09f,0x3a271c);
+        if (wood)
+        {
+            // Dark boards behind the plank gaps. Door and window holes stay open
+            // so the doorway, glass and bars read through the wall.
+            const float backH = 2.72f, backY = 1.38f, backZ = .09f, hole = 1.4f;
+            float backW = span-.04f;
+            if (!entry && !window) g.Box(0,backY,0,backW,backH,backZ,0x3a271c);
+            else
+            {
+                float jamb = (backW-hole)/2, jambX = (hole+jamb)/2;
+                g.Box(-jambX,backY,0,jamb,backH,backZ,0x3a271c);
+                g.Box(jambX,backY,0,jamb,backH,backZ,0x3a271c);
+                g.Box(0,(2.2f+2.74f)/2,0,hole,2.74f-2.2f,backZ,0x3a271c);
+                if (window) g.Box(0,(0.02f+1.04f)/2,0,hole,1.04f-.02f,backZ,0x3a271c);
+            }
+        }
         for (int i=0; i<12; i++)
         {
             float y = (i+.5f)*.23f;
@@ -968,13 +1099,19 @@ sealed class WoodlandCampArt
     static (SiteKind opening, sbyte lane) DeckShape(SiteData deck)
     {
         var opening = deck.Opening == SiteKind.OuterStair ? SiteKind.StraightStair : deck.Opening;
-        return (opening, opening == SiteKind.StraightStair ? deck.Lane : (sbyte)0);
+        sbyte lane = opening == SiteKind.StraightStair ? deck.Lane : (sbyte)0;
+        if (opening == SiteKind.StraightStair && lane is < -1 or > 1)
+            return (SiteKind.None,(sbyte)0);
+        return (opening,lane);
     }
 
-    public void Preview(SiteKind kind, Vector3 point, byte rotation, bool allowed, bool rail = false)
+    public void Preview(SiteKind kind, Vector3 point, byte rotation, bool allowed, bool rail = false, SiteData plan = default)
     {
         HideLine();
-        var next = rail && kind == SiteKind.StraightStair ? railPreview : null;
+        GameObject next = null;
+        if (plan.WalkStair)
+            next = WoodlandWalkway.Reverse(plan) ? walkStairRevPreview : walkStairPreview;
+        else if (rail && kind == SiteKind.StraightStair) next = railPreview;
         if (!next) previews.TryGetValue(kind,out next);
         if (next != preview)
         {
@@ -1109,7 +1246,8 @@ sealed class WoodlandCampArt
     GameObject DeckTemplate(SiteData deck, SiteKind opening)
     {
         var shape = DeckShape(new SiteData { Opening = opening, Lane = deck.Lane });
-        return FloorBelowStone(deck) && stoneDecks.TryGetValue(shape,out var stone) ? stone : decks[shape];
+        if (FloorBelowStone(deck) && stoneDecks.TryGetValue(shape,out var stone)) return stone;
+        return decks.TryGetValue(shape,out var slab) ? slab : decks[(SiteKind.None,(sbyte)0)];
     }
 
     void RefreshDeckAbove(SiteData floor)
@@ -1153,12 +1291,15 @@ sealed class WoodlandCampArt
         var template = upper ? DeckTemplate(data,shape.opening) : data.Edge ? wallSet[data.Wall] :
             data.Stone && data.Kind == SiteKind.Floor ? stoneFloor :
             data.Stone && data.Kind == SiteKind.Flag ? stoneFlag :
+            data.WalkStair ? (data.Stone
+                ? (WoodlandWalkway.Reverse(data) ? stoneWalkStairRev : stoneWalkStair)
+                : (WoodlandWalkway.Reverse(data) ? walkStairRev : walkStair)) :
             data.Stone && data.Stair && stoneStairs.TryGetValue(data.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : data.Kind,out var stoneStair) ? stoneStair :
             data.Palisade && WoodlandBuildCatalog.Fence(data.Kind) && palisadeFence ? palisadeFence :
             templates[data.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : data.Kind];
         var go = Object.Instantiate(template,root);
         go.transform.SetPositionAndRotation(data.Point,upper ? Quaternion.Euler(0,data.OpeningRotation*45,0) : data.Basis);
-        if (!upper) ShowRail(go,data.Kind is SiteKind.StraightStair or SiteKind.OuterStair && data.Room == 0);
+        if (!upper) ShowRail(go,!data.WalkStair && data.Kind is SiteKind.StraightStair or SiteKind.OuterStair && data.Room == 0);
         var model = new Model { Root = go, Data = data, Cover = data.Opening };
         models.Add(data.Id,model);
         if (data.Complete && (upper || data.Edge))
@@ -1261,6 +1402,14 @@ sealed class WoodlandCampArt
         }
         if (next.Stair)
         {
+            if (next.WalkStair)
+            {
+                wallPreview = WoodlandWalkway.Reverse(next) ? stoneWalkStairRevPreview : stoneWalkStairPreview;
+                if (!wallPreview) return;
+                wallPreview.transform.SetPositionAndRotation(next.Point,next.Basis);
+                wallPreview.SetActive(true);
+                return;
+            }
             var kind = next.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : next.Kind;
             bool rail = next.Kind is SiteKind.StraightStair or SiteKind.OuterStair && next.Room == 0;
             wallPreview = rail && stoneRailPreview ? stoneRailPreview :

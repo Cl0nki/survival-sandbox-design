@@ -86,11 +86,11 @@ public static class WoodlandBuildCatalog
         new(SiteKind.WallWindow,"Wand mit Fensteraussparung","Kante oder fertige Wand anvisieren","",new(2,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
 
         new(SiteKind.TurnStair,"Ecktreppe","1 Raumfeld","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
-        new(SiteKind.StraightStair,"Treppe","4×4-Raster, innen und außen","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
+        new(SiteKind.StraightStair,"Treppe","Hausraster oder Wehrgang","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
 
         new(SiteKind.Bed,"Schlafsack","Startpunkt","SM_Sleeping_Bag",new(.51f,1.22f),.24f,BuildTab.Furniture,BuildRole.Bed,cells:new(2,3)),
         new(SiteKind.BedB,"Einzelbett","Startpunkt","SM_Bed_01",new(.52f,1.00f),1.07f,BuildTab.Furniture,BuildRole.Bed,cells:new(2,3)),
-        new(SiteKind.WorkbenchA,"Werkbank","Werkbankrezepte öffnen","SM_Workbench_01",new(1.03f,.45f),1.74f,BuildTab.Furniture,BuildRole.Furniture,cells:new(3,2)),
+        new(SiteKind.WorkbenchA,"Werkbank","Werkbankrezepte öffnen","SM_Wood_Workbench",new(1.025f,.497f),1.48f,BuildTab.Furniture,BuildRole.Furniture,cells:new(3,2)),
 
         new(SiteKind.WoodBarrel,"Fass","20 Plätze","SM_Wood_Barrel",new(.24f,.24f),.79f,BuildTab.Storage,BuildRole.Storage,cells:new(2,2)),
         new(SiteKind.WoodCrate,"Lange Lagerkiste","20 Plätze","SM_Wood_Crate",new(1.025f,.531f),.92f,BuildTab.Storage,BuildRole.Storage,cells:new(4,2)),
@@ -102,6 +102,7 @@ public static class WoodlandBuildCatalog
         new(SiteKind.LampA,"Baustrahler","Frei platzieren und ausrichten","SM_Lamp_01",new(.16f,.13f),.46f,BuildTab.Lighting,BuildRole.Light,WoodlandSight.LampLight),
 
         new(SiteKind.WoodFenceA,"Zaun","Stacheldraht","SM_Wooden_Fence_01",new(1.5f,.18f),2.43f,BuildTab.Fences,BuildRole.Defense,cells:new(4,1)),
+        new(SiteKind.Walkway,"Wehrgang","Hinter den Zaun, 2 m hoch","",new(2,.75f),2f,BuildTab.Fences,BuildRole.Structure),
 
         new(SiteKind.Barricade05,"Kleine Spießsperre","Mit Steinen befestigt","SM_Barricades_05",new(.78f,.59f),.96f,BuildTab.Defense,BuildRole.Defense),
         new(SiteKind.Barricade06,"Kreuzsperre","Gekreuzte Holzspieße","SM_Barricades_06",new(1.60f,1.11f),2.34f,BuildTab.Defense,BuildRole.Defense),
@@ -209,6 +210,8 @@ public static class WoodlandBuildCatalog
     // The listed fence, plus saved palisades that left the build list. A drag lays a straight run.
     public static bool FenceLine(SiteKind kind) =>
         TryGet(kind, out var piece) && piece.Tab == BuildTab.Fences && piece.Role == BuildRole.Defense;
+    public static bool Walkway(SiteKind kind) => kind == SiteKind.Walkway;
+    public static bool Ladder(SiteKind kind) => kind == SiteKind.Ladder;
     public static bool Wall(SiteKind kind) => kind is SiteKind.Wall or SiteKind.WallDoor or SiteKind.WallWindow;
     public static WallState Frame(SiteKind kind) =>
         kind == SiteKind.WallDoor ? WallState.Doorway : kind == SiteKind.WallWindow ? WallState.Window : WallState.Solid;

@@ -1068,7 +1068,9 @@ public sealed class WoodlandServer
         var move = Vector2.ClampMagnitude(input.Move,1) * speed;
         var step = new Vector3(move.x,0,move.y) * dt;
         step = layout.LimitStep(body.transform.position,step,body.radius);
-        body.Move(step - Vector3.up * (5*dt));
+        if (WoodlandWalkway.TryClimb(sites.All,body.transform.position,step,dt,out var climb))
+            body.Move(climb);
+        else body.Move(step - Vector3.up * (5*dt));
         Spikes(p);
     }
 
@@ -1239,6 +1241,8 @@ public sealed class WoodlandServer
             }
             sites.RestoreSite(saved.Owner,saved.Data,saved.Revision,chest,hearth,furnace);
         }
+        sites.RepairDeckOpenings();
+        sites.RepairWalkStairs();
         foreach (var bed in save.Beds) sites.RestoreBed(bed.Owner,bed.Bed);
         foreach (var site in sites.All)
         {

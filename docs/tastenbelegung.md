@@ -53,10 +53,10 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 | Taste | Aktion |
 | --- | --- |
 | **B** | Bauauswahl öffnen / schließen, eigene Bauflächen anzeigen. Ohne eigenes Fahnenfundament steht dort nur die Flagge. Mit Flagge, auch als unfertigem Plan, fehlt sie in der Auswahl. Jeder Spieler hat gleichzeitig nur ein Fahnenfundament. Fertige Bauflächen halten 10 m Abstand. **Aufrüsten** rüstet eine fertige Holzwand für 4 Stein zur Steinwand, ein fertiges Fundament für 6 Stein zum Steinfundament, eine fertige Holztreppe für 5 Stein zur Steintreppe und einen fertigen Zaun für 3 Holz zur Palisade auf |
-| **Linksklick** | Bauteil auswählen und Plan setzen. Fundament im Fahnenraster, Wand an einer Bodenkante. Zaun: halten und ziehen legt eine Reihe |
+| **Linksklick** | Bauteil auswählen und Plan setzen. Fundament im Fahnenraster, Wand an einer Bodenkante. Zaun und Wehrgang: halten und ziehen legt eine Reihe |
 | **B → Wände**, dann **Linksklick** | Aktion wählen und an fertiger eigener Wand bestätigen: Öffnung ausschneiden, Tür, Scheibe oder Gitter einsetzen, Einsatz ausbauen oder leere Öffnung für 1 Holz verschließen |
 | **Rechtsklick** | Vorschau abbrechen, ohne Vorschau Baumodus schließen |
-| **R** / **Shift+R** | Fahnenfundament, Feuer, Truhe oder Schlafsack um 45° drehen / rückwärts drehen, Treppen um 90° im Hausraster |
+| **R** / **Shift+R** | Fahnenfundament, Feuer, Truhe oder Schlafsack um 45° drehen / rückwärts drehen, Treppen um 90° im Hausraster. Am Wehrgang wechselt **R** die Laufrichtung der Treppe |
 | **WASD** / **Pfeile** | Treppen normal hinauf- und hinuntergehen. Die Ansicht wechselt das Geschoss automatisch |
 | **F** | Am eigenen Plan alle passenden Materialien bis zum Restbedarf einzahlen; fertige eigene Tür öffnen oder schließen |
 | **X** | Eigenen unfertigen Plan abbrechen; Material bleibt am Bauplatz |

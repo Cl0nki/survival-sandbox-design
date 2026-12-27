@@ -332,6 +332,8 @@ sealed class WoodlandBuildUI
         SiteResult.HearthOpened => "Feuer geöffnet",
         SiteResult.FurnaceOpened => "Hochofen geöffnet",
         SiteResult.NeedOpen => "Hochofen nur draußen aufstellen",
+        SiteResult.NeedFence => "Fertigen Zaun anvisieren",
+        SiteResult.NeedWalkway => "Fertigen Wehrgang anvisieren",
         SiteResult.BenchOpened => "Werkbank geöffnet",
         SiteResult.Lit => "Feuer angezündet",
         SiteResult.Doused => "Feuer gelöscht",
@@ -367,9 +369,8 @@ sealed class WoodlandBuildUI
             !demolish && edit != SiteAction.Upgrade)
             Select(SiteKind.None);
         else if (msg.Result == SiteResult.Planned && selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) &&
-            WoodlandBuildCatalog.Get(selected).Cells.x == 0)
+            WoodlandBuildCatalog.Get(selected).Cells.x == 0 && selected is not (SiteKind.Walkway or SiteKind.Ladder or SiteKind.StraightStair))
             Select(SiteKind.None);
-        if (msg.Result != SiteResult.ChestOpened) bag.Notify(Message(msg.Result));
     }
 
     Vector2 PanelPoint(Vector2 screen) => RuntimePanelUtils.ScreenToPanel(layer.panel,
@@ -390,9 +391,11 @@ sealed class WoodlandBuildUI
         WoodlandGathering gathering)
     {
         bool fence = WoodlandBuildCatalog.FenceLine(selected);
+        bool walkway = WoodlandBuildCatalog.Walkway(selected);
+        bool line = fence || walkway;
         var button = Mouse.current.leftButton;
         bool release = button.wasReleasedThisFrame;
-        if (!fence || !button.isPressed && !release) drawing = false;
+        if (!line || !button.isPressed && !release) drawing = false;
         var ray = camera.ScreenPointToRay(mouse);
         var aim = player;
         for (int i=0; i<4; i++)
@@ -401,21 +404,36 @@ sealed class WoodlandBuildUI
             aim = ray.GetPoint(distance);
             aim.y = world.Surface(aim.x,aim.z,player.y);
         }
-        if (fence && click) { drawing = true; drawFrom = aim; flip = 0; }
-        float span = fence ? WoodlandBuildCatalog.Get(selected).Footprint.x*2f : 0;
+        if (line && click) { drawing = true; drawFrom = aim; flip = 0; }
+        float span = line ? WoodlandBuildCatalog.Get(selected).Footprint.x*2f : 0;
         var drag = aim-drawFrom;
         drag.y = 0;
         bool stretch = drawing && drag.sqrMagnitude >= span*span*.25f;
-        if (stretch && key.rKey.wasPressedThisFrame) flip = (byte)((flip+4)%8);
+        if (stretch && key.rKey.wasPressedThisFrame)
+        {
+            if (walkway) rotation = (byte)((rotation+4)%8);
+            else flip = (byte)((flip+4)%8);
+        }
         else if (selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) && key.rKey.wasPressedThisFrame)
         {
-            int step = new SiteData { Kind = selected }.Stair || WoodlandBuildCatalog.Get(selected).Cells.x > 0 ? 2 : 1;
+            bool walkStair = false;
+            if (selected == SiteKind.StraightStair)
+            {
+                var peek = aim;
+                peek.y = world.Surface(aim.x,aim.z,player.y);
+                walkStair = WoodlandSites.Layout(Sites.Values,1,selected,peek,rotation,out var peekPlan,world.Ground) == SiteResult.Planned &&
+                    peekPlan.WalkStair;
+            }
+            int step = walkway || walkStair ? 4 : new SiteData { Kind = selected }.Stair || WoodlandBuildCatalog.Get(selected).Cells.x > 0 ? 2 : 1;
             rotation = (byte)((rotation+8+(key.shiftKey.isPressed ? -step : step))%8);
         }
-        if (fence)
+        if (line)
         {
             var from = drawing ? drawFrom : aim;
-            WoodlandSites.FenceStroke(Sites.Values,1,selected,from,aim,rotation,flip,player,strokeSites,stroke,world.Ground);
+            if (walkway)
+                WoodlandWalkway.Stroke(Sites.Values,1,from,aim,rotation,player,strokeSites,stroke,world.Ground);
+            else
+                WoodlandSites.FenceStroke(Sites.Values,1,selected,from,aim,rotation,flip,player,strokeSites,stroke,world.Ground);
             ClipStroke(player,gathering);
             art.PreviewLine(selected,stroke);
             int ready = 0;
@@ -432,14 +450,15 @@ sealed class WoodlandBuildUI
             ShowTarget(camera,shown+Vector3.up*.8f,text);
             if (release && drawing)
             {
-                if (stretch && stroke.Count > 0) rotation = stroke[0].Turn;
+                if (stretch && stroke.Count > 0) rotation = walkway ? rotation : stroke[0].Turn;
                 drawing = false;
                 foreach (var mark in stroke)
                 {
                     if (mark.Result != SiteResult.Planned) break;
+                    var place = walkway ? mark.Aim : mark.Plan.Point;
                     Request(new SiteRequest {
                         Action = SiteAction.Place, Kind = selected,
-                        Point = new Vector2(mark.Plan.Point.x,mark.Plan.Point.z), Rotation = mark.Turn
+                        Point = new Vector2(place.x,place.z), Rotation = walkway ? rotation : mark.Turn
                     });
                 }
             }
@@ -474,7 +493,7 @@ sealed class WoodlandBuildUI
                 next.Open = 0;
                 art.PreviewWall(next);
             }
-            else art.Preview(selected,point,plan.Rotation,valid,plan.Kind == SiteKind.StraightStair && plan.Room == 0);
+            else art.Preview(selected,point,plan.Rotation,valid,!plan.WalkStair && plan.Kind == SiteKind.StraightStair && plan.Room == 0,plan);
         }
         else art.Preview(SiteKind.None,default,0,false);
         ShowTarget(camera,point+Vector3.up*.8f,valid ?

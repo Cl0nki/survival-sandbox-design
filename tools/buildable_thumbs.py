@@ -14,6 +14,7 @@ src = root / "assets" / "extracted" / "Collection3" / "POLY_SurvivalConstruction
 kit = root / "assets" / "extracted" / "Collection3" / "POLY_SurvivalKit_Unity"
 wood = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival" / "WoodBarrel.fbx"
 crate = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival" / "WoodCrate.fbx"
+workbench = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival" / "WoodWorkbench.fbx"
 furnace = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival" / "Furnace.fbx"
 stone_texture = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival" / "Stone.png"
 furnace_texture = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival" / "Furnace.png"
@@ -46,6 +47,8 @@ def mesh_source(name):
         return wood, wood_texture
     if name == "SM_Wood_Crate" and crate.exists():
         return crate, wood_texture
+    if name == "SM_Wood_Workbench" and workbench.exists():
+        return workbench, wood_texture
     if name == "SM_Furnace" and furnace.exists():
         return furnace, furnace_texture
     return None, None
@@ -112,7 +115,7 @@ def metal_material(name):
 
 
 def paint(obj, path):
-    if obj.name == "SM_Wood_Crate":
+    if obj.name in ("SM_Wood_Crate", "SM_Wood_Workbench"):
         woods = (
             wood_material("CrateFrame", (0.60, 0.39, 0.24, 1)),
             wood_material("CrateBoardA", (0.66, 0.46, 0.29, 1)),

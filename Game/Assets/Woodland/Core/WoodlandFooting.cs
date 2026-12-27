@@ -13,12 +13,13 @@ public static class WoodlandFooting
     {
         if (sites == null) return Footing.Grass;
         SiteData floor = default, stair = default;
-        bool haveFloor = false, haveStair = false;
+        bool haveFloor = false, haveStair = false, haveWalk = false;
         foreach (var site in sites)
         {
             var data = site.Data;
             if (!data.Complete) continue;
-            if (data.Stair && OnStair(data,feet))
+            if (data.Walkway && WoodlandWalkway.OnDeck(data,feet)) haveWalk = true;
+            else if (data.Stair && OnStair(data,feet))
             {
                 stair = data;
                 haveStair = true;
@@ -29,6 +30,7 @@ public static class WoodlandFooting
                 haveFloor = true;
             }
         }
+        if (haveWalk) return Footing.Wood;
         if (haveStair) return stair.Stone ? Footing.Stone : Footing.Wood;
         if (haveFloor) return Surface(floor,sites);
         return Footing.Grass;
@@ -60,12 +62,13 @@ public static class WoodlandFooting
     static bool OnStair(SiteData stair, Vector3 feet)
     {
         float rise = feet.y-stair.Point.y;
-        if (rise < -.25f || rise > WoodlandStairs.Rise+.3f) return false;
-        var origin = WoodlandStairs.Anchor(stair);
+        float top = stair.WalkStair ? WoodlandWalkway.Deck : WoodlandStairs.Rise;
+        if (rise < -.25f || rise > top+.3f) return false;
+        var origin = stair.WalkStair ? stair.Point : WoodlandStairs.Anchor(stair);
         var local = Quaternion.Inverse(stair.Basis)*(feet-origin);
         var flat = new Vector2(local.x,local.z);
-        float reach = WoodlandStairs.Width/2+StairPad;
-        foreach (var flight in WoodlandStairs.Flights(stair.Kind))
+        float reach = (stair.WalkStair ? WoodlandWalkway.StairWidth : WoodlandStairs.Width)/2+StairPad;
+        foreach (var flight in stair.WalkStair ? WoodlandWalkway.StairFlights(stair) : WoodlandStairs.Flights(stair.Kind))
         {
             var start = new Vector2(flight.Start.x,flight.Start.z);
             var end = new Vector2(flight.End.x,flight.End.z);
@@ -74,7 +77,7 @@ public static class WoodlandFooting
             float expected = Mathf.Lerp(flight.Start.y,flight.End.y,along);
             if (Mathf.Abs(rise-expected) <= 1f) return true;
         }
-        var landing = WoodlandStairs.Landing(stair.Kind);
+        var landing = stair.WalkStair ? WoodlandWalkway.StairLanding(stair) : WoodlandStairs.Landing(stair.Kind);
         if (Mathf.Abs(local.x-landing.center.x) <= landing.extents.x+StairPad &&
             Mathf.Abs(local.z-landing.center.z) <= landing.extents.z+StairPad &&
             Mathf.Abs(rise-landing.center.y) <= 1f)
