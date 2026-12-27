@@ -14,8 +14,9 @@ public sealed class WoodlandCheck
     int probes;
     int phase, dropped;
     Vector3 position, peer;
+    float look;
     bool peerReady, peerEquipped;
-    static readonly Item[] kinds = { Item.Pebble, Item.Branch, Item.Fibre, Item.Berries };
+    static readonly Item[] kinds = { Item.Stone, Item.Branch, Item.Fibre, Item.Berries };
     bool survival, finishing, ate, sprinted, respawning, requestedLoot, captured;
     float bothMoved, lootSeen, seenFar;
     int lootId;
@@ -40,7 +41,11 @@ public sealed class WoodlandCheck
     public void Observe(Pose pose)
     {
         int i = pose.Slot;
-        if (i == slot) position = pose.Position;
+        if (i == slot)
+        {
+            position = pose.Position;
+            look = pose.Aim;
+        }
         if (i != slot)
         {
             peerReady = true;
@@ -76,18 +81,28 @@ public sealed class WoodlandCheck
         if (phase == 5 && state.Selected == tool && state.Slots[tool].Kind == Item.Branch &&
             state.Slots[3].Count == 2 && state.Slots[1].Count == 2 && peerEquipped)
         {
+            // Drop uses the current look. Wait until the inward turn finishes so the
+            // berry stays inside the other slot's 2.5 m pickup reach.
+            if (slot == 0 && Mathf.Abs(Mathf.DeltaAngle(look,90)) > 4) return false;
             if (slot == 0) bag.Request(BagAction.Drop,3);
             phase++;
         }
         if (phase == 6)
         {
-            foreach (var node in field.Nodes.Values)
+            if (dropped == 0)
             {
-                if (node.Dropped == 0 || node.Yield.Kind != Item.Berries) continue;
-                dropped = node.Id;
-                if (slot == 1) bag.Request(BagAction.Take,dropped);
-                phase++;
-                break;
+                foreach (var node in field.Nodes.Values)
+                {
+                    if (node.Dropped == 0 || node.Yield.Kind != Item.Berries) continue;
+                    dropped = node.Id;
+                    break;
+                }
+            }
+            if (dropped != 0)
+            {
+                if (slot == 1 && field.Nodes.ContainsKey(dropped))
+                    bag.Request(BagAction.Take,dropped);
+                if (slot == 0 || !field.Nodes.ContainsKey(dropped)) phase++;
             }
         }
         if (phase == 7 && !field.Nodes.ContainsKey(dropped) &&
@@ -106,8 +121,17 @@ public sealed class WoodlandCheck
     }
 
     int requested = -1;
+    bool earlyShot;
+    float readyAt;
     internal Intent Drive(MonoBehaviour owner, WoodlandBagUI bag, WoodlandGathering field, WoodlandFauna fauna)
     {
+        if (peerReady && readyAt == 0) readyAt = Time.unscaledTime;
+        if (!earlyShot && readyAt > 0 && Time.unscaledTime > readyAt+2.2f)
+        {
+            earlyShot = true;
+            owner.StartCoroutine(Capture(shot+".early.png"));
+        }
+        if (!earlyShot) return default;
         if (survival) return CheckDeath(owner,bag,field,fauna);
         if (bag.Hud.State.Health > 0 && (bag.Hud.State.Stamina < 100 || bag.Hud.Exerted)) sprinted = true;
         bool done = Supplies(bag,field);
@@ -115,7 +139,7 @@ public sealed class WoodlandCheck
         {
             foreach (var node in field.Nodes.Values)
             {
-                if (node.Dropped != 0 || node.Yield.Kind != kinds[phase] ||
+                if (node.Dropped != 0 || node.Tool != Item.None || node.Yield.Kind != kinds[phase] ||
                     (node.Position-spawns[slot]).sqrMagnitude > ResourceNode.Reach*ResourceNode.Reach) continue;
                 requested = phase;
                 bag.Request(BagAction.Take,node.Id);
@@ -176,7 +200,10 @@ public sealed class WoodlandCheck
             var delta = node.Position-position;
             float look = Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
             if (delta.sqrMagnitude > 1.8f*1.8f)
-                return new Intent { Move = new Vector2(delta.x,delta.z).normalized, Aim = look };
+                return new Intent {
+                    Move = new Vector2(delta.x,delta.z).normalized, Aim = look,
+                    Sprint = (byte)(slot == 1 && delta.sqrMagnitude > 2.2f*2.2f ? 1 : 0)
+                };
             walk.Aim = look;
             if (Time.unscaledTime-lootSeen > 2)
             {
@@ -212,7 +239,7 @@ public sealed class WoodlandCheck
             if (hud.MarkerCount != 0) throw new System.InvalidOperationException("Foreign death marker");
             if (lootId == 0) return new Intent { Aim = Mathf.Repeat(Time.unscaledTime*160,360) };
             if (!requestedLoot || field.Nodes.ContainsKey(lootId) || state.Result != BagResult.Looted) return default;
-            if (Count(state,Item.Berries) != 7 || Count(state,Item.Pebble) != 2 ||
+            if (Count(state,Item.Berries) != 7 || Count(state,Item.Stone) != 2 ||
                 Count(state,Item.Fibre) != 4 || Count(state,Item.Branch) != 2)
                 throw new System.InvalidOperationException("Death bag contents mismatch");
         }
@@ -230,14 +257,14 @@ public sealed class WoodlandCheck
         Application.Quit();
     }
 
-    ResourceNode Nearest(WoodlandGathering field, Item material)
+    ResourceNode Nearest(WoodlandGathering field, Item material, bool loose = false)
     {
         ResourceNode best = default;
         float distance = float.MaxValue;
         foreach (var node in field.Nodes.Values)
         {
             if (node.Yield.Kind != material) continue;
-            if (material is Item.Wood or Item.Stone)
+            if (!loose && material is Item.Wood or Item.Stone)
             {
                 if (node.Tool == Item.None) continue;
                 if (material == Item.Wood && (WoodlandRoots.IsRoot(node.Id) || WoodlandSaplings.IsSapling(node.Id))) continue;
@@ -277,9 +304,11 @@ public sealed class WoodlandCheck
             if (Time.unscaledTime > end)
                 throw new System.InvalidOperationException($"Blocked approaching {target.Id} at {position} to {target.Position}");
             walk.Move = new Vector2(delta.x,delta.z).normalized;
+            walk.Sprint = (byte)(slot == 1 && delta.sqrMagnitude > 2.4f*2.4f ? 1 : 0);
             yield return null;
         }
         walk.Move = Vector2.zero;
+        walk.Sprint = 0;
         yield return null;
     }
 
@@ -307,10 +336,12 @@ public sealed class WoodlandCheck
             {
                 Vector3 start = position;
                 walk.Move = Vector2.up;
+                walk.Sprint = 1;
                 yield return new WaitForSeconds(.55f);
                 bag.SetOpen(false);
                 yield return new WaitForSeconds(.55f);
                 walk.Move = Vector2.zero;
+                walk.Sprint = 0;
                 if ((position-start).sqrMagnitude < 4 || bag.State.Crafting != item)
                     throw new System.InvalidOperationException("Moving craft interrupted");
                 yield return Capture(shot+".working.png");
@@ -341,6 +372,7 @@ public sealed class WoodlandCheck
             yield return Approach(root);
             int before = Count(bag.State,Item.Wood);
             walk.Aim = Mathf.Atan2(root.Position.x-position.x,root.Position.z-position.z)*Mathf.Rad2Deg;
+            walk.Sprint = 0;
             bag.Request(BagAction.Swing);
             float until = Time.unscaledTime+4;
             while (Count(bag.State,Item.Wood) == before || field.Nodes.ContainsKey(root.Id))
@@ -371,6 +403,7 @@ public sealed class WoodlandCheck
             for (int i=1; i<=WoodlandSaplings.Hits; i++)
             {
                 walk.Aim = Mathf.Atan2(tree.Position.x-position.x,tree.Position.z-position.z)*Mathf.Rad2Deg;
+                walk.Sprint = 0;
                 bag.Request(BagAction.Swing);
                 float until = Time.unscaledTime+4;
                 while (Count(bag.State,Item.Fibre) == fibre+i-1)
@@ -401,6 +434,7 @@ public sealed class WoodlandCheck
             {
                 int before = Count(bag.State,material);
                 walk.Aim = Mathf.Atan2(node.Position.x-position.x,node.Position.z-position.z)*Mathf.Rad2Deg;
+                walk.Sprint = 0;
                 float until = Time.unscaledTime+6;
                 float nextSwing = 0;
                 while (Count(bag.State,material) == before)
@@ -420,13 +454,14 @@ public sealed class WoodlandCheck
             }
         }
 
-        while (Count(bag.State,Item.Pebble) < 4)
+        while (Count(bag.State,Item.Stone) < 4)
         {
             yield return Scan();
-            var pebble = Nearest(field,Item.Pebble);
-            yield return Approach(pebble);
-            bag.Request(BagAction.Take,pebble.Id);
-            while (field.Nodes.ContainsKey(pebble.Id)) yield return null;
+            var stone = Nearest(field,Item.Stone,true);
+            yield return Approach(stone);
+            walk.Sprint = 0;
+            bag.Request(BagAction.Take,stone.Id);
+            while (field.Nodes.ContainsKey(stone.Id)) yield return null;
         }
         bag.SetOpen(true);
         yield return new WaitForSeconds(.3f);
@@ -472,7 +507,7 @@ public sealed class WoodlandCheck
             if (Time.unscaledTime>end) throw new System.InvalidOperationException($"Blocked at {position} to {destination}");
             walk.Move = Vector2.ClampMagnitude(offset,1);
             walk.Aim = Mathf.Atan2(offset.x,offset.y)*Mathf.Rad2Deg;
-            walk.Sprint = 0;
+            walk.Sprint = (byte)(slot == 1 && offset.magnitude > 1.4f ? 1 : 0);
             if ((position-from).sqrMagnitude < .04f) stuck += Time.unscaledDeltaTime;
             else { stuck = 0; from = position; }
             if (stuck > .4f)
@@ -574,6 +609,10 @@ public sealed class WoodlandCheck
         {
             yield return WalkTo(center);
             build.SetOpen(true);
+            if (build.HoldsFlag || build.OfferCount != 1 || !build.Choose(0) ||
+                build.Picked != SiteKind.Flag || build.Choose(1))
+                throw new System.InvalidOperationException("Build menu offered more than the flag");
+            build.SetOpen(true);
             yield return WalkTo(center+Vector2.right*2);
             yield return Expect(Place(SiteKind.BonfireA,fire),SiteResult.Outside);
             yield return WalkTo(center);
@@ -587,6 +626,18 @@ public sealed class WoodlandCheck
             while (!build.Sites.ContainsKey(1)) yield return null;
             if (build.Sites[1].Data.Complete || Count(bag.State,Item.Wood) != 71)
                 throw new System.InvalidOperationException("Planning spent resources");
+            if (!build.HoldsFlag || build.OfferCount != 10)
+                throw new System.InvalidOperationException("Flag stayed on the build menu");
+            if (!build.Choose(0) || build.OpenTab != BuildTab.Parts)
+                throw new System.InvalidOperationException("Missing Rohbau after the flag");
+            for (int i=0; i<build.OfferCount; i++)
+            {
+                if (!build.Choose(i) || build.Picked == SiteKind.Flag)
+                    throw new System.InvalidOperationException("Flag stayed on the build menu");
+                if (!build.Choose((int)BuildTab.Parts))
+                    throw new System.InvalidOperationException("Missing Rohbau after the flag");
+            }
+            build.SetOpen(true);
             while (!build.Sites.ContainsKey(2)) yield return null;
             if (Count(bag.State,Item.Fibre) < 3)
             {
@@ -715,9 +766,7 @@ public sealed class WoodlandCheck
             foreach (BuildTab tab in System.Enum.GetValues(typeof(BuildTab)))
             {
                 if (!build.Choose((int)tab)) throw new System.InvalidOperationException($"Missing category: {tab}");
-                int count = tab == BuildTab.Walls ? 4 : 0;
-                foreach (var piece in WoodlandBuildCatalog.Pieces)
-                    if (piece.Tab == tab) count++;
+                int count = build.OfferCount;
                 for (int i=count; i<9; i++)
                     if (build.Choose(i)) throw new System.InvalidOperationException($"Unexpected build slot: {tab} / {i+1}");
                 yield return null;
@@ -728,7 +777,9 @@ public sealed class WoodlandCheck
                     if (!build.Choose((int)tab) || build.OpenTab != tab || build.HasSelection)
                         throw new System.InvalidOperationException($"Failed to reopen category: {tab}");
                     if (!build.Choose(i) || !build.Open || build.OpenTab.HasValue || !build.HasSelection)
-                        throw new System.InvalidOperationException($"Expected active tool with collapsed menu: {tab} / {i+1}");
+                        throw new System.InvalidOperationException($"Expected active tool with collapsed menu: {tab} / {i+1} offers={build.OfferCount}");
+                    if (build.Picked == SiteKind.Flag)
+                        throw new System.InvalidOperationException("Flag stayed on the build menu");
                 }
             }
             build.Choose((int)BuildTab.Walls);
@@ -749,7 +800,7 @@ public sealed class WoodlandCheck
             Debug.Log("HOUSE slot=1 wood=22 roof=free door=passed");
             // Keep the chest as an unpaid plan on the west tile so the stair field stays clear.
             yield return WalkTo(flag+Vector2.left*3.1f);
-            yield return Expect(Place(SiteKind.BoxA,flag+new Vector2(-2.9f,.7f)),SiteResult.Planned);
+            yield return Expect(Place(SiteKind.WoodBarrel,flag+new Vector2(-2.9f,.7f)),SiteResult.Planned);
             while (!build.Sites.ContainsKey(15)) yield return null;
             yield return WalkTo(flag+new Vector2(.85f,.15f));
             var stair = Place(SiteKind.TurnStair,flag);
@@ -835,8 +886,10 @@ public sealed class WoodlandCheck
                 throw new System.InvalidOperationException($"Expected Closed, received {closed}");
             bag.Request(BagAction.Select,0,0);
             walk.Move = Vector2.right;
+            walk.Sprint = 1;
             while (!bag.Hud.Dead) yield return null;
             walk.Move = Vector2.zero;
+            walk.Sprint = 0;
             yield return Capture(shot+".bed-death.png");
             bag.Request(BagAction.Respawn);
             float untilSpawn = Time.unscaledTime+8;
@@ -879,9 +932,11 @@ public sealed class WoodlandCheck
                 Vector3 delta = remains.Position-position;
                 walk.Move = new Vector2(delta.x,delta.z).normalized;
                 walk.Aim = Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+                walk.Sprint = (byte)(delta.sqrMagnitude > 2.4f*2.4f ? 1 : 0);
                 yield return null;
             }
             walk.Move = Vector2.zero;
+            walk.Sprint = 0;
             bag.Request(BagAction.Take,remains.Id);
             float untilLoot = Time.unscaledTime+4;
             while (field.Nodes.ContainsKey(remains.Id))

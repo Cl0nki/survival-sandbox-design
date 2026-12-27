@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public sealed class YardGeometry
 {
     public static readonly string[] Packs = { "Construction", "Kit", "Tools", "Workshop", "Food" };
-    public static readonly string[] CatalogPacks = { "Construction", "Kit", "Tools", "Melee", "Food", "Medical", "Workshop", "Vehicle", "Weapons", "Stone" };
+    public static readonly string[] CatalogPacks = { "Construction", "Kit", "Tools", "Melee", "Food", "Medical", "Workshop", "Vehicle", "Weapons", "Stone", "WoodBarrel", "WoodCrate", "Furnace" };
     readonly Material surface = Resources.Load<Material>("YardSurface");
     readonly Material leaves = Resources.Load<Material>("YardLeaves");
     readonly Dictionary<int, Material> colors = new();
@@ -75,11 +75,50 @@ public sealed class YardGeometry
         var texture = Resources.Load<Texture2D>("Animpic/Survival/" + pack);
         if (!model || !texture) return;
         survivalMats[pack] = new Material(surface) { mainTexture = texture };
-        if (pack == "Stone") ApplyBump(survivalMats[pack], StoneNormal(), 1.55f);
+        survivalMats[pack].SetTexture("_BaseMap", texture);
+        if (pack is "Stone" or "Furnace") ApplyBump(survivalMats[pack], StoneNormal(), 1.55f);
+        if (pack == "Stone")
+        {
+            var floorTex = Resources.Load<Texture2D>("Animpic/Survival/StoneFloor");
+            if (floorTex)
+            {
+                survivalMats["StoneFloor"] = new Material(surface) { mainTexture = floorTex };
+                survivalMats["StoneFloor"].SetTexture("_BaseMap", floorTex);
+                ApplyBump(survivalMats["StoneFloor"], Resources.Load<Texture2D>("Animpic/Survival/StoneFloorN"), 1.45f);
+            }
+            else
+            {
+                var floor = new Material(survivalMats[pack]) { color = new Color(0.95f, 0.95f, 0.95f, 1f) };
+                floor.SetColor("_BaseColor", floor.color);
+                survivalMats["StoneFloor"] = floor;
+            }
+        }
+        if (pack == "WoodBarrel")
+        {
+            // Wood faces use the cabin maps; hoops keep the Construction metal patch.
+            survivalMats["WoodBarrelWood"] = Timber(0xa87549);
+            // Same grey as the metal drum, never the cabin wood tint.
+            survivalMats["WoodBarrelHoop"] = survivalMats.TryGetValue("Construction", out var metal)
+                ? metal : Paint(0x636973);
+            // Paler bung so the cork reads apart from the staves and lid.
+            survivalMats["WoodBarrelCork"] = Timber(0xc6a46c);
+        }
+        if (pack == "WoodCrate")
+        {
+            // Medium cabin timber only. The dark frame and dark boards read as black in play.
+            survivalMats["WoodCrateFrame"] = Timber(0x98633c);
+            survivalMats["WoodCrateWood"] = Timber(0xa87549);
+            survivalMats["WoodCrateWoodB"] = Timber(0xaf7a4e);
+            survivalMats["WoodCrateWoodC"] = Timber(0x976442);
+            survivalMats["WoodCrateIron"] = survivalMats.TryGetValue("Construction", out var crateMetal)
+                ? crateMetal : Paint(0x636973);
+        }
         int count = 0;
         foreach (var part in model.GetComponentsInChildren<MeshFilter>(true))
         {
             survival[pack + "/" + part.name] = part;
+            if (part.sharedMesh && part.sharedMesh.name != part.name)
+                survival[pack + "/" + part.sharedMesh.name] = part;
             count++;
         }
         Debug.Log($"Yard: {count} {pack} meshes available.");
@@ -134,6 +173,10 @@ public sealed class YardGeometry
 
     Texture2D StoneNormal() => stoneNormal ??= Resources.Load<Texture2D>("Animpic/Survival/StoneN");
 
+    public Material StoneFloorPaint() =>
+        survivalMats.TryGetValue("StoneFloor", out var floor) ? floor :
+        survivalMats.TryGetValue("Stone", out var wall) ? wall : null;
+
     public static void ApplyBump(Material mat, Texture2D normal, float scale)
     {
         if (!mat || !normal) return;
@@ -160,20 +203,49 @@ public sealed class YardGeometry
         batch.Add(new CombineInstance { mesh = mesh, subMeshIndex = submesh, transform = matrix });
     }
 
+    bool NaturePart(string name, out (Mesh mesh, Material[] materials, Quaternion rotation, Vector3 scale) part)
+    {
+        if (natureParts.TryGetValue(name, out part)) return true;
+        if (!nature.TryGetValue(name, out var filter) || !filter.sharedMesh)
+        {
+            part = default;
+            return false;
+        }
+        var t = filter.transform;
+        part = (filter.sharedMesh, NatureMaterials(filter,name), t.localRotation, t.localScale);
+        natureParts.Add(name, part);
+        return true;
+    }
+
     public bool Nature(string name, float x, float y, float z, float yaw = 0, float scale = 1)
     {
-        if (!natureParts.TryGetValue(name, out var part))
-        {
-            if (!nature.TryGetValue(name, out var filter) || !filter.sharedMesh) return false;
-            var t = filter.transform;
-            part = (filter.sharedMesh, NatureMaterials(filter,name), t.localRotation, t.localScale);
-            natureParts.Add(name, part);
-        }
+        if (!NaturePart(name, out var part)) return false;
         var rotation = Quaternion.Euler(0, yaw, 0) * part.rotation;
         var size = part.scale * scale;
         for (int i = 0; i < part.materials.Length; i++)
             Place(part.mesh, new(x, y, z), size, part.materials[i], rotation, i);
         return true;
+    }
+
+    // Height of the placed mesh after the same import rotation and scale Nature uses.
+    public float NatureHeight(string name, float scale = 1)
+    {
+        if (!NaturePart(name, out var part)) return 0;
+        var bounds = part.mesh.bounds;
+        var extents = bounds.extents;
+        var size = part.scale * scale;
+        float min = float.PositiveInfinity, max = float.NegativeInfinity;
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = bounds.center + Vector3.Scale(extents, new Vector3(
+                (i & 1) == 0 ? -1 : 1,
+                (i & 2) == 0 ? -1 : 1,
+                (i & 4) == 0 ? -1 : 1));
+            float y = (part.rotation * Vector3.Scale(corner, size)).y;
+            if (y < min) min = y;
+            if (y > max) max = y;
+        }
+        return max - min;
     }
 
     public bool Survival(string pack, string name, float x, float y, float z, float yaw = 0, float scale = 1)
@@ -209,6 +281,7 @@ public sealed class YardGeometry
             "GrassShort" => "grass_short",
             "RockLarge" or "RockMedium" => meshName,
             "RockSmallA" or "RockSmallB" => "RockAtlas",
+            "Limb" => "LimbWood",
             _ when label.Contains("Tree") => "Tree_02",
             _ => "Palette"
         };
@@ -224,11 +297,27 @@ public sealed class YardGeometry
             natureMats[key] = stem;
             return stem;
         }
-        bool opaque = key is "Tree_02" or "Palette" || key.StartsWith("Rock");
+        if (key == "LimbWood")
+        {
+            // Same palette as stumps, pulled toward weathered spruce bark so the pickup reads on grass.
+            var limb = new Material(surface)
+            {
+                mainTexture = Resources.Load<Texture2D>("Animpic/Nature/Palette"),
+                color = RGB(0xc4b09a)
+            };
+            limb.SetTexture("_BaseMap", limb.mainTexture);
+            limb.SetColor("_BaseColor", limb.color);
+            limb.SetFloat("_Smoothness", 0);
+            natureMats[key] = limb;
+            return limb;
+        }
+        bool opaque = key is "Tree_02" or "Palette" or "LimbWood" || key.StartsWith("Rock");
         var material = new Material(opaque ? surface : leaves)
         {
             mainTexture = Resources.Load<Texture2D>("Animpic/Nature/" + key)
         };
+        material.SetTexture("_BaseMap", material.mainTexture);
+        if (key == "RockAtlas") material.SetFloat("_Cull", 0);
         natureMats[key] = material;
         return material;
     }
@@ -252,8 +341,37 @@ public sealed class YardGeometry
     public GameObject ShowSurvival(Transform parent, string pack, string name)
     {
         survival.TryGetValue(pack + "/" + name, out var part);
+        if (pack == "WoodBarrel") return ShowPart(parent, name, part, WoodBarrelMats(part));
+        if (pack == "WoodCrate") return ShowPart(parent, name, part, WoodCrateMats(part));
         var material = survivalMats.TryGetValue(pack, out var mat) ? mat : null;
         return ShowPart(parent, name, part, Repeat(material, part));
+    }
+
+    Material[] WoodBarrelMats(MeshFilter part)
+    {
+        if (!part || !part.sharedMesh) return null;
+        int count = Mathf.Max(1, part.sharedMesh.subMeshCount);
+        var wood = survivalMats.TryGetValue("WoodBarrelWood", out var woodMat) ? woodMat : Timber(0xa87549);
+        var hoop = survivalMats.TryGetValue("WoodBarrelHoop", out var hoopMat) ? hoopMat : Paint(0x636973);
+        var cork = survivalMats.TryGetValue("WoodBarrelCork", out var corkMat) ? corkMat : Timber(0xc6a46c);
+        var mats = new Material[count];
+        for (int i = 0; i < count; i++) mats[i] = i == 0 ? wood : i == 1 ? hoop : cork;
+        return mats;
+    }
+
+    Material[] WoodCrateMats(MeshFilter part)
+    {
+        if (!part || !part.sharedMesh) return null;
+        int count = Mathf.Max(1, part.sharedMesh.subMeshCount);
+        var frame = survivalMats.TryGetValue("WoodCrateFrame", out var frameMat) ? frameMat : Timber(0x98633c);
+        var wood = survivalMats.TryGetValue("WoodCrateWood", out var woodMat) ? woodMat : Timber(0xa87549);
+        var woodB = survivalMats.TryGetValue("WoodCrateWoodB", out var woodBMat) ? woodBMat : Timber(0xaf7a4e);
+        var woodC = survivalMats.TryGetValue("WoodCrateWoodC", out var woodCMat) ? woodCMat : Timber(0x976442);
+        var iron = survivalMats.TryGetValue("WoodCrateIron", out var ironMat) ? ironMat : Paint(0x636973);
+        var woods = new[] { frame, wood, woodB, woodC };
+        var mats = new Material[count];
+        for (int i = 0; i < count; i++) mats[i] = i < woods.Length ? woods[i] : iron;
+        return mats;
     }
 
     public GameObject ShowProp(Transform parent, string name)
@@ -292,7 +410,17 @@ public sealed class YardGeometry
         body.transform.SetParent(root.transform, false);
         body.transform.localRotation = part.transform.localRotation;
         body.transform.localScale = part.transform.localScale;
-        body.AddComponent<MeshFilter>().sharedMesh = part.sharedMesh;
+        var mesh = part.sharedMesh;
+        bool bump = false;
+        foreach (var material in materials)
+            if (material && material.GetTexture("_BumpMap")) { bump = true; break; }
+        if (bump && part.sharedMesh.isReadable)
+        {
+            mesh = Object.Instantiate(part.sharedMesh);
+            mesh.name = part.sharedMesh.name;
+            mesh.RecalculateTangents();
+        }
+        body.AddComponent<MeshFilter>().sharedMesh = mesh;
         body.AddComponent<MeshRenderer>().sharedMaterials = materials;
         return root;
     }

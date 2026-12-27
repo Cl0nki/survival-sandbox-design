@@ -39,6 +39,7 @@ public sealed class AssetMap : MonoBehaviour
         new("Nature · trees", "Nature", "Juniper", "Woodland"),
         new("Nature · ground", "Nature", "Windfall", "Woodland"),
         new("Nature · ground", "Nature", "Branch", "Woodland"),
+        new("Nature · ground", "Nature", "Limb", "Woodland"),
         new("Nature · ground", "Nature", "GrassA", "Yard"),
         new("Nature · ground", "Nature", "GrassB", "Yard, Woodland"),
         new("Nature · ground", "Nature", "GrassShort", "Woodland"),

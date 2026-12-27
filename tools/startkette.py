@@ -18,15 +18,15 @@ HUETTE = {"Wände": 4 * 3, "Türöffnung": 0, "Tür": 0, "Flachdach": 0}
 
 # Konfigurierbare Startwerte. Ein Schritt erzeugt eine Einheit.
 ROUTE = (
-    Schritt("Steinwerkzeug", {"Kiesel": 2}),
+    Schritt("Steinwerkzeug", {"Stein": 2}),
     Schritt("Stiel", {"Ast": 1}, ("Steinwerkzeug",)),
-    Schritt("Spitzhacke", {"Stiel": 1, "Kiesel": 2, "Faser": 2}),
+    Schritt("Spitzhacke", {"Stiel": 1, "Stein": 2, "Faser": 2}),
     Schritt("Stiel", {"Ast": 1}, ("Steinwerkzeug",)),
-    Schritt("Axt", {"Stiel": 1, "Bruchstein": 3, "Faser": 1}),
+    Schritt("Axt", {"Stiel": 1, "Stein": 3, "Faser": 1}),
     Schritt("Flaggenplan", {}),
     Schritt("Anspruch", {"Holz": FAHNENFUNDAMENT, "Faser": 3, "Flaggenplan": 1}),
     Schritt("Feuerplan", {}, ("Anspruch",)),
-    Schritt("Feuer", {"Bruchstein": 4, "Holz": 3, "Feuerplan": 1}, ("Anspruch",)),
+    Schritt("Feuer", {"Stein": 4, "Holz": 3, "Feuerplan": 1}, ("Anspruch",)),
     Schritt("Raumplan", {}, ("Anspruch",)),
     Schritt("Hütte", {"Holz": sum(HUETTE.values()), "Raumplan": 1}, ("Anspruch",)),
 )
@@ -39,10 +39,9 @@ EINRICHTUNG = (
 
 # Leeres Tupel: von Hand sammelbar. Es wird nur der tatsächliche Bedarf geholt.
 ABBAU = {
-    "Kiesel": (),
+    "Stein": (),
     "Ast": (),
     "Faser": (),
-    "Bruchstein": ("Spitzhacke",),
     "Holz": ("Axt",),
 }
 

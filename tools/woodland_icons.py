@@ -16,10 +16,11 @@ def line(color, width, *points):
     brush.line([(4*x, 4*y) for x, y in points], "#" + color, round(4*width), joint="curve")
 
 
-def rock(x, y, s, dark=False):
+def rock(x, y, s, dark=False, pebble=False):
     def face(c, *pts):
         poly(c, *((x+i*s, y+j*s) for i, j in pts))
-    a, b, c, d, e, f = (["484343","756962","958878","b9a68b","d8c5a6","655a52"] if dark else
+    a, b, c, d, e, f = (["3a3a3a","4e4e4e","5d5d5d","6a6a6a","7a7a7a","454545"] if pebble else
+                        ["484343","756962","958878","b9a68b","d8c5a6","655a52"] if dark else
                         ["4a4d56","73777a","939596","b4b2aa","dbd6c8","646973"])
     face(a,(0,33),(12,11),(39,0),(64,6),(77,26),(67,46),(25,52),(4,43))
     face(b,(0,33),(12,11),(36,21),(25,48))
@@ -57,8 +58,8 @@ for name in ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","St
     art = Image.new("RGBA",(400,400))
     brush = ImageDraw.Draw(art)
     if name == "Pebble":
-        rock(8,22,1.03)
-        rock(55,57,.43)
+        rock(8,22,1.03,pebble=True)
+        rock(55,57,.43,pebble=True)
     elif name == "Stone":
         rock(19,15,.87,True)
         rock(6,44,.7,True)

@@ -84,6 +84,7 @@ public static class WoodlandGrid
             {
                 if (!tile.Complete || site.Owner != owner) return SiteResult.Blocked;
                 if (tile.Level >= WoodlandStairs.Stories) return SiteResult.HeightLimit;
+                if (WoodlandBuildCatalog.Furnace(plan.Kind)) return SiteResult.NeedOpen;
                 basis = tile;
                 supported = true;
                 break;
@@ -121,6 +122,27 @@ public static class WoodlandGrid
         plan.Point = basis.Point+basis.Basis*new Vector3(
             SnapAxis(local.x,cells.x,fence && cells.x < cells.y),local.y,
             SnapAxis(local.z,cells.y,fence && cells.y < cells.x));
+        // The 2 m crate has two useful seats: tile centre, or flush to one inner wall.
+        // The metre slot at ±1 m sits in between and leaves a loose gap, so it is skipped.
+        // Storage already keeps 12 cm inside the tile edge, which puts the back just
+        // inside the inner wall boards.
+        if (supported && plan.Kind == SiteKind.WoodCrate)
+        {
+            var piece = WoodlandBuildCatalog.Get(plan.Kind);
+            bool turned = turns%2 != 0;
+            float halfX = turned ? piece.Footprint.y : piece.Footprint.x;
+            float halfZ = turned ? piece.Footprint.x : piece.Footprint.y;
+            float Reach(float half) => Mathf.Max(0,Half-.12f-half);
+            float Seat(float aim, float reach) => aim > .55f ? reach : aim < -.55f ? -reach : 0;
+            float x = Seat(local.x,Reach(halfX));
+            float z = Seat(local.z,Reach(halfZ));
+            if (x != 0 && z != 0)
+            {
+                if (Mathf.Abs(local.x) >= Mathf.Abs(local.z)) z = 0;
+                else x = 0;
+            }
+            plan.Point = basis.Point+basis.Basis*new Vector3(x,local.y,z);
+        }
         if (!supported && ground != null) plan.Point.y = ground(plan.Point.x,plan.Point.z);
         return SiteResult.Planned;
     }
@@ -149,7 +171,7 @@ public static class WoodlandGrid
             // The thin side may sit on the edge; neighbouring tiles share that line.
             var local = Quaternion.Inverse(other.Basis)*(item.Point-other.Point);
             var size = ProjectedSize(other,item);
-            bool storage = item.Kind is SiteKind.BoxA or SiteKind.BarrelA;
+            bool storage = item.Kind is SiteKind.BoxA or SiteKind.BarrelA or SiteKind.WoodBarrel or SiteKind.WoodCrate;
             if (fence)
             {
                 if (Mathf.Abs(local.x) > Half+.001f || Mathf.Abs(local.z) > Half+.001f) return true;
@@ -176,7 +198,10 @@ public static class WoodlandGrid
         if (FenceCorner(item,other)) return false;
         float clearance = fence && (other.Floor || WoodlandBuildCatalog.Get(other.Kind).Tab == BuildTab.Fences)
             ? -.001f : .06f;
-        if (!fence && other.Edge && item.Kind is SiteKind.BoxA or SiteKind.BarrelA) clearance = .015f;
+        if (!fence && other.Edge && item.Kind is SiteKind.BoxA or SiteKind.BarrelA or SiteKind.WoodBarrel) clearance = .015f;
+        // Catalog walls are thicker than the boards. The long crate may sit in that
+        // extra band so its back meets the inner wall face.
+        if (!fence && other.Edge && item.Kind == SiteKind.WoodCrate) clearance = -.03f;
         return !SeparatedOnAxes(item,other,clearance) && !SeparatedOnAxes(other,item,clearance);
     }
 

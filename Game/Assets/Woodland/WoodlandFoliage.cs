@@ -28,7 +28,7 @@ sealed class WoodlandFoliage
             {
                 if (instances.Count == 0 || (key.grass && !near)) continue;
                 var settings = new RenderParams(key.material) {
-                    shadowCastingMode = key.grass ? ShadowCastingMode.Off : ShadowCastingMode.On,
+                    shadowCastingMode = CastsShadow(key.grass,key.material) ? ShadowCastingMode.On : ShadowCastingMode.Off,
                     receiveShadows = true
                 };
                 // Per-cell batches keep culling local. Limit each call even for denser future cells.
@@ -49,6 +49,16 @@ sealed class WoodlandFoliage
     Cell building;
 
     public WoodlandFoliage(System.Action<Vector2Int> populate) => this.populate = populate;
+
+    // Alpha-cut ferns, bushes and ground plants shimmer in the shadow map.
+    // Tree canopies stay, trunks and rocks stay opaque casters.
+    static bool CastsShadow(bool grass, Material material)
+    {
+        if (grass || !material) return false;
+        if (!material.IsKeywordEnabled("_ALPHATEST_ON")) return true;
+        var map = material.mainTexture;
+        return map && map.name is "Fir" or "Pine" or "Birch_green" or "Oak_green";
+    }
 
     public void Add(Mesh mesh, Material material, int submesh, Matrix4x4 matrix)
         => building.Add(mesh,material,submesh,false,matrix);

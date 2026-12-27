@@ -120,8 +120,8 @@ public sealed class WoodlandServer
             if (!players.TryGetValue(from,out var player) || !player.Ready || !player.Life.Alive) return;
             var result = Build(player,msg);
             if (result is SiteResult.Paid or SiteResult.Completed or SiteResult.ChestOpened or SiteResult.HearthOpened
-                or SiteResult.BenchOpened or SiteResult.BedSet or SiteResult.Repaired or SiteResult.Demolished
-                or SiteResult.Lit or SiteResult.Doused or SiteResult.Upgraded)
+                or SiteResult.FurnaceOpened or SiteResult.BenchOpened or SiteResult.BedSet or SiteResult.Repaired
+                or SiteResult.Demolished or SiteResult.Lit or SiteResult.Doused or SiteResult.Upgraded)
                 SendBag(from,player,BagResult.Ok,default);
             Send(net,from,new SiteReply { Result = result });
         });
@@ -218,7 +218,7 @@ public sealed class WoodlandServer
         if (player.Chest == 0) return null;
         var site = sites.Get(player.Chest);
         if (player.Life.Alive && site != null && site.Data.Complete &&
-            (site.Chest != null || site.Hearth != null || site.Data.Workbench) &&
+            (site.Chest != null || site.Hearth != null || site.Furnace != null || site.Data.Workbench) &&
             WoodlandStructures.Reachable(player.Body.transform.position,site.Data)) return site;
         CloseChest(player);
         return null;
@@ -242,6 +242,7 @@ public sealed class WoodlandServer
         {
             if (site.Chest != null) result = player.Bag.Exchange(site.Chest,msg.Action,msg.Index,msg.Expected);
             else if (site.Hearth != null) result = player.Bag.Exchange(site.Hearth,msg.Action,msg.Index,msg.Expected);
+            else if (site.Furnace != null) result = player.Bag.Exchange(site.Furnace,msg.Action,msg.Index,msg.Expected);
         }
         SendBag(from,player,result,default);
         if (result != BagResult.Ok) return;
@@ -296,9 +297,9 @@ public sealed class WoodlandServer
         if (fillsOpening && site.Owner == player.Owner && (site.Data.Edge || site.Data.Gate) && !structures.DoorClear(site.Data))
             return SiteResult.Blocked;
         var result = sites.Interact(player.Owner,pos,request.Id,request.Action,player.Bag);
-        if (result is SiteResult.ChestOpened or SiteResult.HearthOpened or SiteResult.BenchOpened)
+        if (result is SiteResult.ChestOpened or SiteResult.HearthOpened or SiteResult.FurnaceOpened or SiteResult.BenchOpened)
             player.Chest = site.Data.Id;
-        if (result is SiteResult.Completed or SiteResult.WallChanged or SiteResult.Repaired)
+        if (result is SiteResult.Completed or SiteResult.WallChanged or SiteResult.Repaired or SiteResult.Upgraded)
         {
             structures.Build(site.Data);
             Physics.SyncTransforms();
@@ -322,9 +323,9 @@ public sealed class WoodlandServer
         var known = player.KnownSites;
         bool Visible(WoodlandSites.Site site)
         {
+            // The owner always knows their flag, so the build bar can hide or offer it correctly.
+            if (site.Owner == player.Owner && site.Data.Kind == SiteKind.Flag) return true;
             float radius = player.Observer.ItemRadius;
-            if (site.Owner == player.Owner && site.Data.Kind == SiteKind.Flag)
-                radius += WoodlandSites.Radius*Mathf.Sqrt(2);
             return WoodlandSites.DistanceSquared(pos,site.Data.Point) <= radius*radius;
         }
         hidden.Clear();
@@ -353,6 +354,7 @@ public sealed class WoodlandServer
         var site = CurrentStation(player);
         var chest = site?.Chest;
         var hearth = site?.Hearth;
+        var furnace = site?.Furnace;
         var state = new BagState { Selected = player.Bag.Selected, Result = result, Received = received,
             Extra = extra, Chest = player.Chest, Bed = sites.ActiveBed(player.Owner),
             Station = site != null ? site.Data.Kind : SiteKind.None };
@@ -372,6 +374,8 @@ public sealed class WoodlandServer
             for (int i=0; i<WoodlandChest.Size; i++) state.Slots.Add(chest[i]);
         else if (hearth != null)
             for (int i=0; i<WoodlandHearth.Size; i++) state.Slots.Add(hearth[i]);
+        else if (furnace != null)
+            for (int i=0; i<WoodlandFurnace.Size; i++) state.Slots.Add(furnace[i]);
         Send(net,id,state);
     }
 
@@ -1110,6 +1114,8 @@ public sealed class WoodlandServer
                 saved.Cook = site.Hearth.Cook;
                 saved.Lit = (byte)(site.Hearth.Lit ? 1 : 0);
             }
+            if (site.Furnace != null)
+                saved.Hearth = SavedStack.Pack(DumpFurnace(site.Furnace));
             siteList.Add(saved);
         }
         var beds = new List<SavedBed>();
@@ -1167,6 +1173,13 @@ public sealed class WoodlandServer
         return slots;
     }
 
+    static ItemStack[] DumpFurnace(WoodlandFurnace furnace)
+    {
+        var slots = new ItemStack[WoodlandFurnace.Size];
+        for (int i=0; i<slots.Length; i++) slots[i] = furnace[i];
+        return slots;
+    }
+
     static long[] CopyCells(IEnumerable<long> cells)
     {
         var list = new List<long>();
@@ -1208,6 +1221,7 @@ public sealed class WoodlandServer
         {
             WoodlandChest chest = null;
             WoodlandHearth hearth = null;
+            WoodlandFurnace furnace = null;
             if (saved.Data.Complete && saved.Data.Storage)
             {
                 chest = new WoodlandChest();
@@ -1218,7 +1232,12 @@ public sealed class WoodlandServer
                 hearth = new WoodlandHearth();
                 hearth.Restore(SavedStack.Unpack(saved.Hearth),saved.Burn,saved.Cook,saved.Lit != 0);
             }
-            sites.RestoreSite(saved.Owner,saved.Data,saved.Revision,chest,hearth);
+            if (saved.Data.Complete && saved.Data.Furnace)
+            {
+                furnace = new WoodlandFurnace();
+                furnace.Restore(SavedStack.Unpack(saved.Hearth));
+            }
+            sites.RestoreSite(saved.Owner,saved.Data,saved.Revision,chest,hearth,furnace);
         }
         foreach (var bed in save.Beds) sites.RestoreBed(bed.Owner,bed.Bed);
         foreach (var site in sites.All)

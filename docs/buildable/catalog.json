@@ -33,7 +33,7 @@
     },
     {
       "id": "Floor",
-      "title": "Holzfundament",
+      "title": "Fundament",
       "hint": "Im 4-m-Raster platzieren",
       "mesh": "SM_Floor_Lvl_1",
       "width": 4.0,
@@ -194,28 +194,10 @@
       "source": "catalog"
     },
     {
-      "id": "BoxA",
-      "title": "Lagerkiste",
+      "id": "WoodBarrel",
+      "title": "Fass",
       "hint": "20 Plätze",
-      "mesh": "SM_Box_01",
-      "width": 0.8976,
-      "depth": 0.8624,
-      "height": 0.88,
-      "tab": "Storage",
-      "role": "Storage",
-      "light": 0.0,
-      "cost": {
-        "wood": 3,
-        "other": 0,
-        "material": "None"
-      },
-      "source": "catalog"
-    },
-    {
-      "id": "BarrelA",
-      "title": "Lagerfass",
-      "hint": "20 Plätze",
-      "mesh": "SM_Barrel",
+      "mesh": "SM_Wood_Barrel",
       "width": 0.48,
       "depth": 0.48,
       "height": 0.79,
@@ -230,13 +212,13 @@
       "source": "catalog"
     },
     {
-      "id": "FoodShelfB",
-      "title": "Vorratsregal",
+      "id": "WoodCrate",
+      "title": "Lange Lagerkiste",
       "hint": "20 Plätze",
-      "mesh": "SM_Food_Shelf_02",
-      "width": 1.84,
-      "depth": 0.7,
-      "height": 2.37,
+      "mesh": "SM_Wood_Crate",
+      "width": 2.05,
+      "depth": 1.062,
+      "height": 0.92,
       "tab": "Storage",
       "role": "Storage",
       "light": 0.0,
@@ -302,6 +284,24 @@
       "source": "catalog"
     },
     {
+      "id": "Furnace",
+      "title": "Hochofen",
+      "hint": "Nur draußen, noch ohne Funktion",
+      "mesh": "SM_Furnace",
+      "width": 2.3,
+      "depth": 2.3,
+      "height": 2.73,
+      "tab": "Lighting",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 0,
+        "other": 8,
+        "material": "Stone"
+      },
+      "source": "catalog"
+    },
+    {
       "id": "LampA",
       "title": "Baustrahler",
       "hint": "Frei platzieren und ausrichten",
@@ -320,26 +320,8 @@
       "source": "catalog"
     },
     {
-      "id": "WoodFence",
-      "title": "Palisade",
-      "hint": "Holzpalisade",
-      "mesh": "SM_Wood_Fence",
-      "width": 2.0,
-      "depth": 0.46,
-      "height": 3.26,
-      "tab": "Fences",
-      "role": "Defense",
-      "light": 0.0,
-      "cost": {
-        "wood": 3,
-        "other": 0,
-        "material": "None"
-      },
-      "source": "catalog"
-    },
-    {
       "id": "WoodFenceA",
-      "title": "Holzzaun mit Draht",
+      "title": "Zaun",
       "hint": "Stacheldraht",
       "mesh": "SM_Wooden_Fence_01",
       "width": 3.0,
@@ -576,6 +558,60 @@
       "source": "props"
     },
     {
+      "id": "BoxA",
+      "title": "Lagerkiste",
+      "hint": "20 Plätze",
+      "mesh": "SM_Box_01",
+      "width": 0.8976,
+      "depth": 0.8624,
+      "height": 0.88,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "BarrelA",
+      "title": "Lagerfass",
+      "hint": "20 Plätze",
+      "mesh": "SM_Barrel",
+      "width": 0.48,
+      "depth": 0.48,
+      "height": 0.79,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "FoodShelfB",
+      "title": "Vorratsregal",
+      "hint": "20 Plätze",
+      "mesh": "SM_Food_Shelf_02",
+      "width": 1.84,
+      "depth": 0.7,
+      "height": 2.37,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
       "id": "BedA",
       "title": "Doppelbett",
       "hint": "Startpunkt",
@@ -675,6 +711,24 @@
       "height": 1.89,
       "tab": "Storage",
       "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
+    {
+      "id": "WoodFence",
+      "title": "Palisade",
+      "hint": "Holzpalisade",
+      "mesh": "SM_Wood_Fence",
+      "width": 2.0,
+      "depth": 0.46,
+      "height": 3.26,
+      "tab": "Fences",
+      "role": "Defense",
       "light": 0.0,
       "cost": {
         "wood": 3,

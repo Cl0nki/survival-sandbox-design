@@ -11,7 +11,7 @@ public sealed class WoodlandTests
         var bag = new WoodlandInventory();
         bag.Receive(new ItemStack(Item.Wood,7));
         bag.Receive(new ItemStack(Item.Fibre,6));
-        bag.Receive(new ItemStack(Item.Stone,4));
+        bag.Receive(new ItemStack(Item.Stone,12));
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,point,kind,point,rotation));
         int id = 0;
         foreach (var site in sites.All) id = Mathf.Max(id,site.Data.Id);
@@ -255,9 +255,9 @@ public sealed class WoodlandTests
             Assert.AreEqual(SiteResult.Blocked,sites.Place(1,middle,SiteKind.Wall,middle,0));
             var flight = new Vector3(0,y,0);
             Assert.AreEqual(SiteResult.Blocked,sites.Place(1,flight,SiteKind.Bed,flight,0));
-            Assert.AreEqual(SiteResult.Blocked,sites.Place(1,new Vector3(1.2f,y,0),SiteKind.BoxA,new Vector3(1.2f,y,0),0));
+            Assert.AreEqual(SiteResult.Blocked,sites.Place(1,new Vector3(1.2f,y,0),SiteKind.WoodBarrel,new Vector3(1.2f,y,0),0));
         }
-        Construct(sites,SiteKind.BoxA,new Vector3(1f,0,4));
+        Construct(sites,SiteKind.WoodBarrel,new Vector3(1f,0,4));
     }
 
     [Test]
@@ -341,7 +341,7 @@ public sealed class WoodlandTests
         Assert.AreEqual(span == 2 ? 4 : 1,placed);
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,floor,kind,floor,0));
         var upstairs = floor+Vector3.up*WoodlandStairs.Rise;
-        int box = Construct(sites,SiteKind.BoxA,upstairs);
+        int box = Construct(sites,SiteKind.WoodBarrel,upstairs);
         Assert.AreEqual(1,sites.Get(box).Data.Level);
         Assert.Less(Vector3.Distance(upstairs,sites.Get(box).Data.Point),.001f);
     }
@@ -360,31 +360,68 @@ public sealed class WoodlandTests
         Assert.AreEqual(SiteResult.WallChanged,WoodlandSites.EditWall(sites.All,door,SiteAction.FitDoor,out door));
         sites.Get(6).Data = door;
         var aim = flag+new Vector3(1.22f,0,1.05f);
-        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.BoxA,aim,0,out var plan));
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodBarrel,aim,0,out var plan));
         Assert.Less(Vector3.Distance(flag+new Vector3(1f,0,1f),plan.Point),.001f);
-        Assert.AreEqual(SiteResult.Planned,sites.Place(1,flag+Vector3.forward,SiteKind.BoxA,aim,0));
-        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,flag+Vector3.forward,SiteKind.BoxA,aim,0));
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,flag+Vector3.forward,SiteKind.WoodBarrel,aim,0));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,flag+Vector3.forward,SiteKind.WoodBarrel,aim,0));
     }
 
     [Test]
-    public void ThreeStorageCratesFitSideBySideOnOneFoundation()
+    public void HeldBackStorageCrateStaysOutOfTheBuildList()
     {
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.BoxA));
+        Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.BoxA));
+        Assert.AreEqual("Lagerkiste",WoodlandBuildCatalog.Get(SiteKind.BoxA).Title);
+        Assert.AreEqual("SM_Box_01",WoodlandBuildCatalog.Get(SiteKind.BoxA).Mesh);
+        Assert.IsTrue(new SiteData { Kind = SiteKind.BoxA }.Furniture);
+        Assert.IsTrue(new SiteData { Kind = SiteKind.BoxA }.Storage);
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.BarrelA));
+        Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.BarrelA));
+        Assert.AreEqual("Lagerfass",WoodlandBuildCatalog.Get(SiteKind.BarrelA).Title);
+        Assert.AreEqual("SM_Barrel",WoodlandBuildCatalog.Get(SiteKind.BarrelA).Mesh);
+        Assert.IsTrue(new SiteData { Kind = SiteKind.BarrelA }.Furniture);
+        Assert.IsTrue(new SiteData { Kind = SiteKind.BarrelA }.Storage);
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.FoodShelfB));
+        Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.FoodShelfB));
+        Assert.AreEqual("Vorratsregal",WoodlandBuildCatalog.Get(SiteKind.FoodShelfB).Title);
+        Assert.AreEqual("SM_Food_Shelf_02",WoodlandBuildCatalog.Get(SiteKind.FoodShelfB).Mesh);
+        Assert.IsTrue(new SiteData { Kind = SiteKind.FoodShelfB }.Furniture);
+        Assert.IsTrue(new SiteData { Kind = SiteKind.FoodShelfB }.Storage);
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.right*6,SiteKind.BoxA,Vector3.right*6,0));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.right*6,SiteKind.BarrelA,Vector3.right*6,0));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.left*6,SiteKind.FoodShelfB,Vector3.left*6,0));
+    }
+
+    [Test]
+    public void LongStorageCrateIsTwoMetresWideAndFitsOneFoundation()
+    {
+        var crate = WoodlandBuildCatalog.Get(SiteKind.WoodCrate);
+        Assert.AreEqual(new Vector2Int(4,2),crate.Cells);
+        Assert.Greater(crate.Footprint.x*2,1.9f);
+        Assert.Less(crate.Footprint.x*2,2.1f);
+        Assert.Less(crate.Footprint.y*2,1.2f);
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
         var floor = Vector3.right*4;
         Construct(sites,SiteKind.Floor,floor);
+        var aim = floor+new Vector3(.4f,0,.3f);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,aim,0,out var plan));
+        Assert.Less(Vector3.Distance(floor,plan.Point),.001f);
         foreach (var side in new[] { Vector3.left,Vector3.right,Vector3.forward,Vector3.back })
             Construct(sites,SiteKind.Wall,floor+side*2);
-        var crate = WoodlandBuildCatalog.Get(SiteKind.BoxA);
-        Assert.LessOrEqual(crate.Footprint.x*2+.06f,WoodlandGrid.Step);
-        Assert.LessOrEqual(crate.Footprint.y*2+.06f,WoodlandGrid.Step);
-        foreach (float x in new[] { -1f,0f,1f })
-        {
-            var aim = floor+new Vector3(x,0,1);
-            int id = Construct(sites,SiteKind.BoxA,aim);
-            Assert.Less(Vector3.Distance(aim,sites.Get(id).Data.Point),.001f);
-        }
-        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,floor,SiteKind.BoxA,floor+new Vector3(0,0,1),0));
+        var wallAim = floor+new Vector3(0,0,1.2f);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,wallAim,0,out var wallPlan));
+        Assert.Greater(wallPlan.Point.z-floor.z,1.2f);
+        Assert.Less(WoodlandGrid.Half-(wallPlan.Point.z-floor.z+crate.Footprint.y),.13f);
+        var sideAim = floor+new Vector3(1.2f,0,0);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,sideAim,2,out var sidePlan));
+        Assert.Greater(sidePlan.Point.x-floor.x,1.2f);
+        Assert.Less(WoodlandGrid.Half-(sidePlan.Point.x-floor.x+crate.Footprint.y),.13f);
+        int id = Construct(sites,SiteKind.WoodCrate,wallAim);
+        Assert.Less(Vector3.Distance(wallPlan.Point,sites.Get(id).Data.Point),.001f);
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,floor,SiteKind.WoodBarrel,wallAim,0));
     }
 
     [Test]
@@ -399,8 +436,8 @@ public sealed class WoodlandTests
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,corner,SiteKind.WorkbenchA,corner,2));
         var bench = sites.Get(4).Data;
         Assert.Less(Vector3.Distance(center+new Vector3(1f,0,.5f),bench.Point),.001f);
-        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,center,SiteKind.BarrelA,bench.Point,0));
-        Construct(sites,SiteKind.BarrelA,center+Vector3.left);
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,center,SiteKind.WoodBarrel,bench.Point,0));
+        Construct(sites,SiteKind.WoodBarrel,center+Vector3.left);
         var fence = sites.Get(Construct(sites,SiteKind.WoodFenceA,center+Vector3.back)).Data;
         var next = sites.Get(Construct(sites,SiteKind.WoodFenceA,center*2+Vector3.back)).Data;
         Assert.Less(Vector3.Distance(fence.Point+Vector3.right*fence.Footprint.x,
@@ -421,17 +458,13 @@ public sealed class WoodlandTests
         Construct(sites,SiteKind.WoodFenceA,new Vector3(-2,0,0),2);
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.zero,SiteKind.WoodFenceA,Vector3.zero,2));
 
-        var yard = new WoodlandSites((_,_) => Assert.Fail());
-        Construct(yard,SiteKind.Flag,Vector3.zero);
-        foreach (var (point,turn) in new (Vector3 point, byte turn)[]
-        {
-            (new Vector3(-1,0,-2),0),(new Vector3(1,0,-2),0),
-            (new Vector3(2,0,-1),2),(new Vector3(2,0,1),2),
-            (new Vector3(1,0,2),0),(new Vector3(-1,0,2),0),
-            (new Vector3(-2,0,1),2),(new Vector3(-2,0,-1),2)
-        })
-            Construct(yard,SiteKind.WoodFence,point,turn);
-        Assert.AreEqual(SiteResult.Blocked,yard.Place(1,Vector3.zero,SiteKind.WoodFence,new Vector3(1,0,-1),2));
+        var bag = new WoodlandInventory();
+        bag.Receive(new ItemStack(Item.Wood,WoodlandBuildCatalog.FenceUpgradeWood*4));
+        foreach (var site in sites.All)
+            if (site.Data.Kind == SiteKind.WoodFenceA)
+                Assert.AreEqual(SiteResult.Upgraded,sites.Interact(1,site.Data.Point,site.Data.Id,SiteAction.Upgrade,bag));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.zero,SiteKind.WoodFenceA,Vector3.zero,2));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.zero,SiteKind.WoodFence,new Vector3(-1,0,-2),0));
     }
 
     static List<WoodlandSites.FenceMark> Stroke(WoodlandSites sites, SiteKind kind, Vector3 from, Vector3 to,
@@ -448,45 +481,39 @@ public sealed class WoodlandTests
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
-        var palisade = Stroke(sites,SiteKind.WoodFence,new Vector3(-1,0,-2),new Vector3(5,0,-2));
-        Assert.AreEqual(4,palisade.Count);
-        for (int i=0; i<palisade.Count; i++)
-        {
-            Assert.AreEqual(SiteResult.Planned,palisade[i].Result);
-            Assert.AreEqual(0,palisade[i].Plan.Rotation);
-            if (i == 0) continue;
-            float end = palisade[i-1].Plan.Footprint.x;
-            Assert.Less(Vector3.Distance(palisade[i-1].Plan.Point+Vector3.right*end,
-                palisade[i].Plan.Point-Vector3.right*end),.001f);
-        }
-
         var fence = Stroke(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2),new Vector3(8,0,-2));
         Assert.AreEqual(3,fence.Count);
-        Assert.AreEqual(0,fence[0].Plan.Rotation);
-        Assert.Less(Vector3.Distance(fence[0].Plan.Point+Vector3.right*fence[0].Plan.Footprint.x,
-            fence[1].Plan.Point-Vector3.right*fence[1].Plan.Footprint.x),.001f);
+        for (int i=0; i<fence.Count; i++)
+        {
+            Assert.AreEqual(SiteResult.Planned,fence[i].Result);
+            Assert.AreEqual(0,fence[i].Plan.Rotation);
+            if (i == 0) continue;
+            float end = fence[i-1].Plan.Footprint.x;
+            Assert.Less(Vector3.Distance(fence[i-1].Plan.Point+Vector3.right*end,
+                fence[i].Plan.Point-Vector3.right*end),.001f);
+        }
 
-        var tap = Stroke(sites,SiteKind.WoodFence,new Vector3(-1,0,-2),new Vector3(-1.2f,0,-1.8f));
+        var tap = Stroke(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2),new Vector3(.2f,0,-1.8f));
         Assert.AreEqual(1,tap.Count);
-        Assert.Less(Vector3.Distance(new Vector3(-1,0,-2),tap[0].Plan.Point),.001f);
+        Assert.Less(Vector3.Distance(new Vector3(0,0,-2),tap[0].Plan.Point),.001f);
 
-        var turned = Stroke(sites,SiteKind.WoodFence,new Vector3(-1,0,-2),new Vector3(-1,0,4));
+        var turned = Stroke(sites,SiteKind.WoodFenceA,new Vector3(-2,0,-2),new Vector3(-2,0,6));
         Assert.GreaterOrEqual(turned.Count,2);
         Assert.AreEqual(2,turned[0].Plan.Rotation);
         Assert.AreEqual(turned[0].Plan.Point.x,turned[1].Plan.Point.x,.001f);
-        Assert.AreEqual(2f,turned[1].Plan.Point.z-turned[0].Plan.Point.z,.001f);
-        var flipped = Stroke(sites,SiteKind.WoodFence,new Vector3(-1,0,-2),new Vector3(-1,0,4),flip:4);
+        Assert.AreEqual(4f,turned[1].Plan.Point.z-turned[0].Plan.Point.z,.001f);
+        var flipped = Stroke(sites,SiteKind.WoodFenceA,new Vector3(-2,0,-2),new Vector3(-2,0,6),flip:4);
         Assert.AreEqual(6,flipped[0].Plan.Rotation);
 
-        var reach = Stroke(sites,SiteKind.WoodFence,new Vector3(-1,0,-2),new Vector3(40,0,-2),
-            player:new Vector3(-1,0,-2));
+        var reach = Stroke(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2),new Vector3(40,0,-2),
+            player:new Vector3(0,0,-2));
         Assert.AreEqual(SiteResult.TooFar,reach[reach.Count-1].Result);
         Assert.AreEqual(SiteResult.Planned,reach[reach.Count-2].Result);
-        Assert.LessOrEqual(reach[reach.Count-2].Plan.DistanceSquared(new Vector3(-1,0,-2)),
+        Assert.LessOrEqual(reach[reach.Count-2].Plan.DistanceSquared(new Vector3(0,0,-2)),
             WoodlandSites.PlaceReach*WoodlandSites.PlaceReach);
 
-        Construct(sites,SiteKind.WoodFence,new Vector3(1,0,-2));
-        var blocked = Stroke(sites,SiteKind.WoodFence,new Vector3(-1,0,-2),new Vector3(5,0,-2));
+        Construct(sites,SiteKind.WoodFenceA,new Vector3(4,0,-2));
+        var blocked = Stroke(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2),new Vector3(8,0,-2));
         Assert.AreEqual(2,blocked.Count);
         Assert.AreEqual(SiteResult.Planned,blocked[0].Result);
         Assert.AreEqual(SiteResult.Blocked,blocked[1].Result);
@@ -499,7 +526,7 @@ public sealed class WoodlandTests
         Construct(sites,SiteKind.Flag,Vector3.zero,1);
         var axis = Quaternion.Euler(0,45,0)*Vector3.right;
         var aim = axis*4.2f+Quaternion.Euler(0,45,0)*Vector3.forward*.2f;
-        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.BoxA,aim,2,
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodBarrel,aim,2,
             out var box,(x,z) => x-z));
         var snapped = axis*4f;
         Assert.Less(Vector3.Distance(snapped+Vector3.up*(snapped.x-snapped.z),box.Point),.001f);
@@ -533,14 +560,14 @@ public sealed class WoodlandTests
         var center = Vector3.up*.5f;
         var right = Quaternion.Euler(0,45,0)*Vector3.right;
         Construct(sites,SiteKind.Flag,center,1);
-        SiteResult Try(Vector3 p, SiteKind kind=SiteKind.BoxA, int owner=1) =>
+        SiteResult Try(Vector3 p, SiteKind kind=SiteKind.WoodBarrel, int owner=1) =>
             WoodlandSites.Layout(sites.All,owner,kind,p,1,out _);
         Assert.AreEqual(SiteResult.Blocked,Try(center));
         Assert.AreEqual(SiteResult.Planned,Try(center+right*1.6f));
         Assert.AreEqual(SiteResult.Blocked,Try(center+right,SiteKind.Bed,2));
         Assert.AreEqual(SiteResult.Outside,Try(right*31));
         Assert.AreEqual(SiteResult.Planned,Try(right*6,SiteKind.Bed));
-        int id = Construct(sites,SiteKind.BoxA,right*1.5f,1);
+        int id = Construct(sites,SiteKind.WoodBarrel,right*1.5f,1);
         Assert.AreEqual(center.y,sites.Get(id).Data.Point.y);
         Assert.AreEqual(SiteResult.Blocked,Try(center+right*1.6f));
         Assert.AreEqual(SiteResult.Blocked,Try(right,SiteKind.Bed));
@@ -560,7 +587,7 @@ public sealed class WoodlandTests
         Construct(sites,SiteKind.Flag,Vector3.zero);
         var p = Vector3.right*6;
         var bag = Materials();
-        Assert.AreEqual(SiteResult.Planned,sites.Place(1,p,SiteKind.BoxA,p,0));
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,p,SiteKind.WoodBarrel,p,0));
         Assert.IsNull(sites.Get(2).Chest);
         Assert.AreEqual(SiteResult.NotOwner,sites.Interact(2,p,2,SiteAction.Use,bag));
         Assert.AreEqual(SiteResult.Completed,sites.Interact(1,p,2,SiteAction.Pay,bag));
@@ -993,7 +1020,7 @@ public sealed class WoodlandTests
             Assert.AreEqual(BagResult.Gone,bag.Strike(tool,ref remaining,time+hits));
             Assert.AreEqual(tool,bag.Equipped);
         }
-        bag.Receive(new ItemStack(Item.Pebble,4));
+        bag.Receive(new ItemStack(Item.Stone,4));
         bag.Receive(new ItemStack(Item.Branch,2));
         bag.Receive(new ItemStack(Item.Fibre,3));
         bag.Edit(BagAction.Split,0);
@@ -1009,7 +1036,7 @@ public sealed class WoodlandTests
         Harvest(Item.Axe,Item.Wood,5,30);
         foreach (var item in new[] { Item.StoneTool,Item.Pick,Item.Axe,Item.Stone })
             Assert.AreEqual(1,Total(bag,item));
-        foreach (var item in new[] { Item.Pebble,Item.Handle,Item.Branch,Item.Fibre })
+        foreach (var item in new[] { Item.Handle,Item.Branch,Item.Fibre })
             Assert.AreEqual(0,Total(bag,item));
     }
 
@@ -1021,16 +1048,16 @@ public sealed class WoodlandTests
         var craft = new WoodlandCraft();
         var recipe = recipes.Find((int)Item.StoneTool);
         Assert.AreEqual(BagResult.Gone,craft.Start(bag,recipes.Find(265),0));
-        bag.Receive(new ItemStack(Item.Pebble,2));
+        bag.Receive(new ItemStack(Item.Stone,2));
         Assert.AreEqual(BagResult.Ok,craft.Start(bag,recipe,0));
         craft.Cancel();
         Assert.IsFalse(craft.Complete(bag,8,out _,out _));
-        Assert.AreEqual(2,Total(bag,Item.Pebble));
+        Assert.AreEqual(2,Total(bag,Item.Stone));
         Assert.AreEqual(BagResult.Ok,craft.Start(bag,recipe,10));
         bag.Drop(0,false);
         Assert.IsTrue(craft.Complete(bag,20,out var result,out _));
         Assert.AreEqual(BagResult.Missing,result);
-        Assert.AreEqual(1,Total(bag,Item.Pebble));
+        Assert.AreEqual(1,Total(bag,Item.Stone));
         Assert.AreEqual(0,Total(bag,Item.StoneTool));
     }
 
@@ -1040,7 +1067,7 @@ public sealed class WoodlandTests
         var bag = new WoodlandInventory();
         var craft = new WoodlandCraft();
         var recipe = WoodlandRecipes.Load().Find((int)Item.StoneTool);
-        bag.Receive(new ItemStack(Item.Pebble,3));
+        bag.Receive(new ItemStack(Item.Stone,3));
         for (int i=1; i<WoodlandInventory.Size; i++) bag.Receive(new ItemStack(Item.Axe,1));
         Assert.AreEqual(BagResult.Full,craft.Start(bag,recipe,0));
         Assert.AreEqual(3,bag[0].Count);
@@ -1152,7 +1179,7 @@ public sealed class WoodlandTests
         var loot = new WoodlandLoot(dead,10);
         for (int i=0; i<=WoodlandInventory.Cursor; i++) Assert.AreEqual(0,dead[i].Count);
         var first = new WoodlandInventory();
-        for (int i=1; i<WoodlandInventory.Size; i++) first.Receive(new ItemStack(Item.Pebble,50));
+        for (int i=1; i<WoodlandInventory.Size; i++) first.Receive(new ItemStack(Item.Stone,50));
         first.Receive(new ItemStack(Item.Berries,18));
         Assert.AreEqual(BagResult.Partial,loot.Take(first,11));
         Assert.AreEqual(20,first[WoodlandInventory.Size-1].Count);
@@ -1221,7 +1248,7 @@ public sealed class WoodlandTests
     {
         var bag = new WoodlandInventory();
         bag.Receive(new ItemStack(Item.Berries,19));
-        for (int i=1; i<WoodlandInventory.Size; i++) bag.Receive(new ItemStack(Item.Pebble,50));
+        for (int i=1; i<WoodlandInventory.Size; i++) bag.Receive(new ItemStack(Item.Stone,50));
         Assert.AreEqual(BagResult.Full,bag.Receive(new ItemStack(Item.Berries,2)));
         Assert.AreEqual(19,bag[0].Count);
         bag.Edit(BagAction.Split,0);
@@ -1263,7 +1290,7 @@ public sealed class WoodlandTests
         bag.Edit(BagAction.Gather,0);
         Assert.AreEqual(20,bag[WoodlandInventory.Cursor].Count);
         Assert.AreEqual(4,bag[WoodlandInventory.Bar].Count);
-        Assert.AreEqual(BagResult.PutAway,bag.Receive(new ItemStack(Item.Pebble,1)));
+        Assert.AreEqual(BagResult.PutAway,bag.Receive(new ItemStack(Item.Stone,1)));
         bag.Edit(BagAction.Close);
         Assert.AreEqual(20,bag[0].Count);
     }
@@ -1383,6 +1410,57 @@ public sealed class WoodlandTests
         Assert.IsTrue(WoodlandMushrooms.IsPatch(3,.5f,.531f));
         Assert.IsFalse(WoodlandMushrooms.IsPatch(3,.5f,.56f));
         Assert.IsFalse(WoodlandMushrooms.Fits(layout,0,layout.ClearingZ));
+    }
+
+    [Test]
+    public void SavedPebblesBecomeStoneAndHandRecipesUseStone()
+    {
+        var recipes = WoodlandRecipes.Load();
+        var tool = recipes.Find((int)Item.StoneTool);
+        var pick = recipes.Find((int)Item.Pick);
+        Assert.AreEqual(Item.Stone,tool.Costs[0].Kind);
+        Assert.AreEqual(2,tool.Costs[0].Amount);
+        Assert.AreEqual(Item.Stone,pick.Costs[1].Kind);
+        Assert.AreEqual(2,pick.Costs[1].Amount);
+        var saved = new SavedStack { Kind = (byte)Item.Pebble, Count = 3 }.ToStack();
+        Assert.AreEqual(Item.Stone,saved.Kind);
+        Assert.AreEqual(3,saved.Count);
+    }
+
+    [Test]
+    public void MediumRocksRepeatBySeedAndYieldStein()
+    {
+        var layout = new WoodlandLayout(2031,2000);
+        var reload = new WoodlandLayout(2031,2000);
+        var other = new WoodlandLayout(2077,2000);
+        var first = new System.Collections.Generic.List<(float x, float z)>();
+        var again = new System.Collections.Generic.List<(float x, float z)>();
+        var changed = new System.Collections.Generic.List<(float x, float z)>();
+        void Collect(WoodlandLayout map, System.Collections.Generic.List<(float x, float z)> into)
+        {
+            for (int z=-2; z<=2; z++)
+            for (int x=-2; x<=2; x++)
+                WoodlandStones.Each(map,x,z,32,(_,_) => false,(px,pz,_,_) => into.Add((px,pz)));
+        }
+        Collect(layout,first);
+        Collect(reload,again);
+        Collect(other,changed);
+        Assert.Greater(first.Count,8);
+        Assert.AreEqual(first.Count,again.Count);
+        for (int i=0; i<first.Count; i++)
+            Assert.AreEqual(first[i],again[i]);
+        bool same = first.Count == changed.Count;
+        for (int i=0; same && i<first.Count; i++)
+            same = first[i] == changed[i];
+        Assert.IsFalse(same);
+        Assert.IsTrue(WoodlandStones.IsMediumRock(3,.5f,.62f));
+        Assert.IsFalse(WoodlandStones.IsMediumRock(3,.5f,.58f));
+        Assert.IsFalse(WoodlandStones.IsMediumRock(3,.5f,.70f));
+        Assert.IsFalse(WoodlandStones.IsMediumRock(.9f,.5f,.62f));
+        Assert.AreEqual(50,ItemStack.Limit(Item.Stone));
+        var bag = new WoodlandInventory();
+        Assert.AreEqual(BagResult.Ok,bag.Receive(new ItemStack(Item.Stone,1)));
+        Assert.AreEqual(1,bag.Count(Item.Stone));
     }
 
     [Test]
@@ -1713,6 +1791,16 @@ public sealed class WoodlandTests
         Assert.LessOrEqual(tabs.Length+2,10);
         foreach (var tab in tabs)
             Assert.That(counts[(int)tab],Is.InRange(1,9),tab+" (0 is reserved for back)");
+        Assert.IsTrue(WoodlandBuildCatalog.Listed(SiteKind.Flag,false));
+        Assert.IsFalse(WoodlandBuildCatalog.Listed(SiteKind.Floor,false));
+        Assert.IsFalse(WoodlandBuildCatalog.Listed(SiteKind.Wall,false));
+        int listed = 0;
+        foreach (var piece in WoodlandBuildCatalog.Pieces)
+        {
+            Assert.AreEqual(piece.Kind != SiteKind.Flag,WoodlandBuildCatalog.Listed(piece.Kind,true),piece.Title);
+            if (WoodlandBuildCatalog.Listed(piece.Kind,true) && piece.Tab == BuildTab.Parts) listed++;
+        }
+        Assert.That(listed,Is.InRange(1,9));
     }
 
     [Test]
@@ -1722,9 +1810,20 @@ public sealed class WoodlandTests
         Construct(sites,SiteKind.Flag,Vector3.zero);
         var bag = Materials();
         Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.WorkbenchA));
-        Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.BarrelA));
+        Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.WoodBarrel));
+        Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.WoodBarrel));
+        Assert.AreEqual("Fass",WoodlandBuildCatalog.Get(SiteKind.WoodBarrel).Title);
+        Assert.AreEqual("SM_Wood_Barrel",WoodlandBuildCatalog.Get(SiteKind.WoodBarrel).Mesh);
+        Assert.AreEqual("Fundament",WoodlandBuildCatalog.Get(SiteKind.Floor).Title);
+        Assert.IsTrue(WoodlandBuildCatalog.Storage(SiteKind.WoodCrate));
+        Assert.AreEqual("Lange Lagerkiste",WoodlandBuildCatalog.Get(SiteKind.WoodCrate).Title);
+        Assert.AreEqual("SM_Wood_Crate",WoodlandBuildCatalog.Get(SiteKind.WoodCrate).Mesh);
         Assert.IsTrue(WoodlandBuildCatalog.Bed(SiteKind.BedB));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Chest));
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.BoxA));
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.BarrelA));
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.FoodShelfB));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.right*8,SiteKind.BoxA,Vector3.right*8,0));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Fire));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.BedA));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.BedC));
@@ -1732,7 +1831,11 @@ public sealed class WoodlandTests
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Cupboard));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.DresserA));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.FloorCabinetA));
+        Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.WoodFence));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Gate));
+        Assert.AreEqual("Zaun",WoodlandBuildCatalog.Get(SiteKind.WoodFenceA).Title);
+        Assert.AreEqual(4f,WoodlandBuildCatalog.Get(SiteKind.WoodFenceA).Footprint.x*2,.001f);
+        Assert.AreEqual(2f,WoodlandBuildCatalog.Get(SiteKind.WoodFence).Footprint.x*2,.001f);
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.Barricade07));
         Assert.IsFalse(WoodlandBuildCatalog.Known(SiteKind.SandbagsB));
         Assert.AreEqual("SM_Sleeping_Bag",WoodlandBuildCatalog.Get(SiteKind.Bed).Mesh);
@@ -1744,17 +1847,24 @@ public sealed class WoodlandTests
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.right*8,SiteKind.Gate,Vector3.right*8,0));
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.forward*8,SiteKind.BedA,Vector3.forward*8,0));
         var bench = Vector3.right*6;
-        var barrel = Vector3.left*6;
+        var woodBarrel = Vector3.back*6;
+        var woodCrate = new Vector3(6,0,4);
         var bed = Vector3.forward*6;
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,bench,SiteKind.WorkbenchA,bench,0));
         Assert.AreEqual(SiteResult.Completed,sites.Interact(1,bench,2,SiteAction.Pay,bag));
-        Assert.AreEqual(SiteResult.Planned,sites.Place(1,barrel,SiteKind.BarrelA,barrel,0));
-        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,barrel,3,SiteAction.Pay,bag));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.left*6,SiteKind.BarrelA,Vector3.left*6,0));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.left*8,SiteKind.FoodShelfB,Vector3.left*8,0));
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,woodBarrel,SiteKind.WoodBarrel,woodBarrel,0));
+        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,woodBarrel,3,SiteAction.Pay,bag));
         Assert.NotNull(sites.Get(3).Chest);
-        Assert.AreEqual(SiteResult.ChestOpened,sites.Interact(2,barrel,3,SiteAction.Use,bag));
+        Assert.AreEqual(SiteResult.ChestOpened,sites.Interact(2,woodBarrel,3,SiteAction.Use,bag));
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,woodCrate,SiteKind.WoodCrate,woodCrate,0));
+        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,woodCrate,4,SiteAction.Pay,bag));
+        Assert.NotNull(sites.Get(4).Chest);
+        Assert.AreEqual(SiteResult.ChestOpened,sites.Interact(2,woodCrate,4,SiteAction.Use,bag));
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,bed,SiteKind.BedB,bed,0));
-        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,bed,4,SiteAction.Pay,bag));
-        Assert.AreEqual(4,sites.ActiveBed(1));
+        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,bed,5,SiteAction.Pay,bag));
+        Assert.AreEqual(5,sites.ActiveBed(1));
         Assert.AreEqual(3,sites.Get(2).Data.WoodCost);
     }
 
@@ -1870,7 +1980,7 @@ public sealed class WoodlandTests
         var spot = new Vector3(1.2f,0,1.05f);
         int stair = Construct(sites,SiteKind.TurnStair,Vector3.zero);
         Tear(stair,2);
-        int box = Construct(sites,SiteKind.BoxA,spot);
+        int box = Construct(sites,SiteKind.WoodBarrel,spot);
         var holder = new WoodlandInventory();
         holder.Receive(new ItemStack(Item.Stone,4));
         Assert.AreEqual(BagResult.Ok,holder.Exchange(sites.Get(box).Chest,BagAction.Transfer,0,default));
@@ -1882,7 +1992,7 @@ public sealed class WoodlandTests
         Tear(bed,1,3,Item.Fibre);
         Assert.AreEqual(0,sites.ActiveBed(1));
         Tear(Construct(sites,SiteKind.BonfireA,spot),1);
-        Tear(Construct(sites,SiteKind.WoodFence,new Vector3(0,0,-1f)),1);
+        Tear(Construct(sites,SiteKind.WoodFenceA,new Vector3(0,0,-6f)),1);
         Tear(Construct(sites,SiteKind.Barricade05,Vector3.right*4),1);
 
         int fallen = Dropped(Item.Wood);
@@ -1908,7 +2018,7 @@ public sealed class WoodlandTests
         var atWall = new Ray(new Vector3(0,1.4f,4),Vector3.back);
         Assert.IsTrue(WoodlandSites.DemolishHit(wall,atWall,out _));
         Assert.IsFalse(WoodlandSites.DemolishHit(floor,atWall,out _));
-        var box = new SiteData { Kind = SiteKind.BoxA, Point = new Vector3(1,0,1), Wood = 3 };
+        var box = new SiteData { Kind = SiteKind.BarrelA, Point = new Vector3(1,0,1), Wood = 3 };
         var atBox = new Ray(new Vector3(1,.5f,3),Vector3.back);
         Assert.IsTrue(WoodlandSites.DemolishHit(box,atBox,out _));
         Assert.IsFalse(WoodlandSites.DemolishHit(floor,atBox,out _));
@@ -2715,6 +2825,39 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void FinishedFenceUpgradesToPalisadeAndKeepsItsRun()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        int fence = Construct(sites,SiteKind.WoodFenceA,new Vector3(0,0,-2));
+        var plan = sites.Get(fence).Data;
+        Assert.AreEqual(4f,plan.Footprint.x*2,.001f);
+        Assert.AreEqual(WoodlandBuildCatalog.Get(SiteKind.WoodFenceA).Height,WoodlandBuildCatalog.Height(plan),.001f);
+        var bag = new WoodlandInventory();
+        Assert.AreEqual(SiteResult.Missing,sites.Interact(1,plan.Point,fence,SiteAction.Upgrade,bag));
+        Assert.AreEqual(0,sites.Get(fence).Data.Grade);
+        bag.Receive(new ItemStack(Item.Wood,WoodlandBuildCatalog.FenceUpgradeWood));
+        Assert.AreEqual(SiteResult.NotOwner,sites.Interact(2,plan.Point,fence,SiteAction.Upgrade,bag));
+        Assert.AreEqual(SiteResult.TooFar,sites.Interact(1,plan.Point+Vector3.back*12,fence,SiteAction.Upgrade,bag));
+        Assert.AreEqual(SiteResult.Upgraded,sites.Interact(1,plan.Point,fence,SiteAction.Upgrade,bag));
+        var raised = sites.Get(fence).Data;
+        Assert.AreEqual(1,raised.Grade);
+        Assert.AreEqual(SiteKind.WoodFenceA,raised.Kind);
+        Assert.IsTrue(raised.Palisade);
+        Assert.IsFalse(raised.Stone);
+        Assert.AreEqual(plan.Point,raised.Point);
+        Assert.AreEqual(plan.Footprint,raised.Footprint);
+        Assert.AreEqual(WoodlandBuildCatalog.Get(SiteKind.WoodFence).Height,WoodlandBuildCatalog.Height(raised),.001f);
+        Assert.AreEqual(0,bag.Count(Item.Wood));
+        Assert.AreEqual(SiteResult.AlreadyUpgraded,sites.Interact(1,plan.Point,fence,SiteAction.Upgrade,bag));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,plan.Point,SiteKind.WoodFence,plan.Point,0));
+        var salvage = new WoodlandInventory();
+        Assert.AreEqual(SiteResult.Marked,sites.Interact(1,plan.Point,fence,SiteAction.Mark,salvage));
+        Assert.AreEqual(SiteResult.Demolished,sites.Interact(1,plan.Point,fence,SiteAction.Demolish,salvage));
+        Assert.AreEqual(plan.ListedWood/2+WoodlandBuildCatalog.FenceUpgradeWood/2,salvage.Count(Item.Wood));
+    }
+
+    [Test]
     public void FinishedWoodStairsUpgradeToStoneAndKeepTheirPlace()
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
@@ -2738,5 +2881,112 @@ public sealed class WoodlandTests
         Assert.AreEqual(SiteResult.Demolished,sites.Interact(1,Vector3.zero,stair,SiteAction.Demolish,salvage));
         Assert.AreEqual(2,salvage.Count(Item.Wood));
         Assert.AreEqual(WoodlandBuildCatalog.StairUpgradeStone/2,salvage.Count(Item.Stone));
+    }
+
+    [Test]
+    public void FurnaceSnapsOutdoorsHoldsEightSlotsAndStaysCold()
+    {
+        Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.Furnace));
+        Assert.IsTrue(WoodlandBuildCatalog.Furnace(SiteKind.Furnace));
+        Assert.IsFalse(WoodlandBuildCatalog.Hearth(SiteKind.Furnace));
+        Assert.AreEqual("Hochofen",WoodlandBuildCatalog.Get(SiteKind.Furnace).Title);
+        Assert.AreEqual("SM_Furnace",WoodlandBuildCatalog.Get(SiteKind.Furnace).Mesh);
+        Assert.AreEqual(new Vector2Int(3,3),WoodlandBuildCatalog.Get(SiteKind.Furnace).Cells);
+
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        var origin = new Vector3(17,2,-42);
+        var basis = Quaternion.Euler(0,45,0);
+        Construct(sites,SiteKind.Flag,origin,1);
+        var outdoor = origin+basis*new Vector3(6.1f,0,-.1f);
+        Assert.AreEqual(SiteResult.NeedOpen,sites.Place(1,origin,SiteKind.Furnace,origin,0));
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.Furnace,outdoor,0,out var plan));
+        Assert.Less(Vector3.Distance(origin+basis*new Vector3(6.5f,0,-.5f),plan.Point),.001f);
+        Assert.AreEqual(1,plan.Rotation);
+        int id = Construct(sites,SiteKind.Furnace,outdoor);
+        var site = sites.Get(id);
+        Assert.AreEqual(0,site.Data.WoodCost);
+        Assert.AreEqual(8,site.Data.OtherCost);
+        Assert.AreEqual(Item.Stone,site.Data.Material);
+        Assert.NotNull(site.Furnace);
+        Assert.AreEqual(SiteResult.FurnaceOpened,sites.Interact(2,site.Data.Point,id,SiteAction.Use,new WoodlandInventory()));
+        Assert.AreEqual(SiteResult.Gone,sites.Interact(1,site.Data.Point,id,SiteAction.Toggle,new WoodlandInventory()));
+        Assert.IsFalse(WoodlandBuildCatalog.Lit(site.Data));
+
+        var load = new WoodlandInventory();
+        load.Receive(new ItemStack(Item.Stone,3));
+        load.Receive(new ItemStack(Item.Wood,2));
+        load.Receive(new ItemStack(Item.Berries,2));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Stone),default));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Wood),default));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Berries),default));
+        Assert.AreEqual(Item.Stone,site.Furnace[0].Kind);
+        Assert.AreEqual(Item.Wood,site.Furnace[WoodlandFurnace.Fuel].Kind);
+        Assert.AreEqual(Item.Berries,site.Furnace[1].Kind);
+        load.Receive(new ItemStack(Item.Berries,1));
+        load.Edit(BagAction.Click,Slot(load,Item.Berries));
+        Assert.AreEqual(BagResult.Gone,load.Exchange(site.Furnace,BagAction.Click,WoodlandChest.Start+WoodlandFurnace.Fuel,
+            site.Furnace[WoodlandFurnace.Fuel]));
+        Assert.AreEqual(Item.Wood,site.Furnace[WoodlandFurnace.Fuel].Kind);
+        Assert.AreEqual(2,site.Furnace[WoodlandFurnace.Fuel].Count);
+    }
+
+    [Test]
+    public void DemolishedFurnaceDropsItsSlots()
+    {
+        int drops = 0;
+        var sites = new WoodlandSites((_,stack) => drops += stack.Count);
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        var bag = Materials();
+        var spot = Vector3.right*6;
+        Construct(sites,SiteKind.Furnace,spot);
+        var furnace = sites.Get(2).Furnace;
+        var load = new WoodlandInventory();
+        load.Receive(new ItemStack(Item.Wood,2));
+        load.Receive(new ItemStack(Item.Stone,3));
+        load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Wood),default);
+        load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Stone),default);
+        Assert.AreEqual(SiteResult.Marked,sites.Interact(1,spot,2,SiteAction.Mark,bag));
+        Assert.AreEqual(SiteResult.Demolished,sites.Interact(1,spot,2,SiteAction.Demolish,bag));
+        Assert.AreEqual(5,drops);
+        Assert.IsNull(sites.Get(2));
+    }
+
+    [Test]
+    public void FootstepsFollowWoodStoneStairsAndGrass()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        int flag = Construct(sites,SiteKind.Flag,Vector3.zero);
+        var stand = sites.Get(flag).Data.Point;
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,stand));
+        Assert.AreEqual(Footing.Grass,WoodlandFooting.At(sites.All,stand+Vector3.right*3.2f));
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,Vector3.right*4,SiteKind.Floor,Vector3.right*4,0));
+        Assert.AreEqual(Footing.Grass,WoodlandFooting.At(sites.All,Vector3.right*4));
+        int floor = 0;
+        foreach (var site in sites.All) if (site.Data.Kind == SiteKind.Floor) floor = site.Data.Id;
+        var bag = Materials();
+        bag.Receive(new ItemStack(Item.Wood,5));
+        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,Vector3.right*4,floor,SiteAction.Pay,bag));
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,sites.Get(floor).Data.Point));
+        Enclose(sites,Vector3.zero);
+        int deck = 0;
+        foreach (var site in sites.All)
+            if (site.Data.Kind == SiteKind.Deck) deck = site.Data.Id;
+        Assert.AreNotEqual(0,deck);
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,sites.Get(deck).Data.Point));
+        int stair = Construct(sites,SiteKind.TurnStair,Vector3.zero);
+        var tread = sites.Get(stair).Data.Point+sites.Get(stair).Data.Basis*new Vector3(-1.3f,.75f,-.12f);
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,tread));
+        bag.Receive(new ItemStack(Item.Stone,WoodlandBuildCatalog.FloorUpgradeStone));
+        Assert.AreEqual(SiteResult.Upgraded,sites.Interact(1,stand,flag,SiteAction.Upgrade,bag));
+        Assert.AreEqual(Footing.Stone,WoodlandFooting.At(sites.All,stand));
+        Assert.AreEqual(Footing.Stone,WoodlandFooting.At(sites.All,sites.Get(deck).Data.Point));
+        Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,tread));
+        bag.Receive(new ItemStack(Item.Stone,WoodlandBuildCatalog.StairUpgradeStone));
+        Assert.AreEqual(SiteResult.Upgraded,sites.Interact(1,stand,stair,SiteAction.Upgrade,bag));
+        Assert.AreEqual(Footing.Stone,WoodlandFooting.At(sites.All,tread));
+        Assert.AreEqual("WoodStep",WoodlandFooting.Cue(Footing.Wood,false,false));
+        Assert.AreEqual("WoodRun",WoodlandFooting.Cue(Footing.Wood,false,true));
+        Assert.AreEqual("StoneCrouch",WoodlandFooting.Cue(Footing.Stone,true,false));
+        Assert.AreEqual("Walk",WoodlandFooting.Cue(Footing.Grass,false,false));
     }
 }

@@ -200,6 +200,7 @@ sealed class WoodlandAudio
             case SiteResult.Closed: Play("DoorClose"); break;
             case SiteResult.ChestOpened: Play("ChestOpen"); break;
             case SiteResult.HearthOpened: Play("HearthOpen"); break;
+            case SiteResult.FurnaceOpened: Play("HearthOpen"); break;
             case SiteResult.BenchOpened: Play("Hammer"); break;
             case SiteResult.Lit: Play("FireIgnite"); break;
             case SiteResult.Doused: Play("FireOut"); break;
@@ -208,7 +209,7 @@ sealed class WoodlandAudio
             case SiteResult.BedSet: Play("BedSet"); break;
             case SiteResult.Missing or SiteResult.Outside or SiteResult.Conflict or SiteResult.HasFlag or SiteResult.Blocked
                 or SiteResult.TooFar or SiteResult.NotOwner or SiteResult.NeedFloor or SiteResult.Obstructed
-                or SiteResult.NeedRoom or SiteResult.NeedLanding or SiteResult.NeedOutside
+                or SiteResult.NeedRoom or SiteResult.NeedLanding or SiteResult.NeedOutside or SiteResult.NeedOpen
                 or SiteResult.HeightLimit or SiteResult.NeedSolid or SiteResult.NeedDoorway
                 or SiteResult.NeedWindow or SiteResult.NeedInsert or SiteResult.NeedEmpty
                 or SiteResult.NeedMark or SiteResult.BedBlocked:
@@ -313,7 +314,8 @@ sealed class WoodlandAudio
         FollowFires(view,bag);
     }
 
-    public void HearWalker(int slot, Vector3 position, byte crouch, bool own, bool visible, bool sprint = false)
+    public void HearWalker(int slot, Vector3 position, byte crouch, bool own, bool visible, bool sprint = false,
+        Footing footing = Footing.Grass)
     {
         if (!walkers.TryGetValue(slot,out var walker))
         {
@@ -337,7 +339,8 @@ sealed class WoodlandAudio
         walker.Speed = Mathf.Lerp(walker.Speed,travel/dt,1-Mathf.Exp(-14*dt));
         bool moving = walker.Speed > .45f;
         walker.Still = moving ? 0 : walker.Still+dt;
-        string clip = crouch != 0 ? "Crouch" : sprint || walker.Speed > 5.1f ? "Run" : "Walk";
+        bool run = sprint || walker.Speed > 5.1f;
+        string clip = WoodlandFooting.Cue(footing,crouch != 0,run);
         float volume = moving && walker.Still <= .12f ? bank.Volume(clip) : 0;
         if (own) volume *= .9f;
         SetLoop(walker.Source,clip,volume);

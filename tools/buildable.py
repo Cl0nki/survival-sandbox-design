@@ -61,7 +61,7 @@ ROLE_LABEL = {
     "Defense": "Schutz",
     "Gate": "Tor",
 }
-MATERIAL_LABEL = {"Fibre": "Fasern", "Stone": "Bruchstein", "Wood": "Holz", "None": ""}
+MATERIAL_LABEL = {"Fibre": "Fasern", "Stone": "Stein", "Wood": "Holz", "None": ""}
 WALL_MESH = {
     "CutDoor": "SM_Wall_Lvl_1",
     "CutWindow": "SM_Wall_Lvl_1",

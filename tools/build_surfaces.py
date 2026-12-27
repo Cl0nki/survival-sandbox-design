@@ -2,13 +2,14 @@
 from math import sin
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageOps
 
 
 root = Path(__file__).resolve().parents[1]
 wood_src = root / "assets" / "extracted" / "FantasyStone" / "POLY-Tower" / "T_Floor_A_1.png"
 wall_src = root / "assets" / "extracted" / "FantasyStone" / "POLY-Tower" / "T_OLWall_A.png"
 rock_src = root / "assets" / "extracted" / "FantasyStone" / "POLY-Fantasy_House__Builder" / "T_Rock_Wall_A.png"
+floor_src = root / "assets" / "POLY_NaturePack_Blender" / "BlenderData" / "Textures" / "TerrainTextures" / "Stones.PNG"
 out = root / "Game" / "Assets" / "Resources" / "Animpic" / "Survival"
 preview = root / "Game" / "Logs" / "build-surfaces"
 ATLAS = 1024
@@ -187,6 +188,185 @@ def write_stone():
     return atlas, normal
 
 
+def cobble_mask(pixels, size, percentile=0.18):
+    values = [luma(px) for px in pixels]
+    threshold = sorted(values)[int(len(values) * percentile)]
+    return [value >= threshold for value in values]
+
+
+def erode_mask(mask, size, radius):
+    image = Image.new("L", (size, size))
+    image.putdata([255 if value else 0 for value in mask])
+    eroded = image.filter(ImageFilter.MinFilter(size=radius * 2 + 1))
+    return [value > 127 for value in eroded.getdata()]
+
+
+def mask_components(mask, size, min_area):
+    seen = [False] * (size * size)
+    found = []
+    for start, value in enumerate(mask):
+        if not value or seen[start]:
+            continue
+        stack = [start]
+        seen[start] = True
+        cells = []
+        while stack:
+            index = stack.pop()
+            cells.append(index)
+            x, y = index % size, index // size
+            for oy in (-1, 0, 1):
+                for ox in (-1, 0, 1):
+                    if ox == 0 and oy == 0:
+                        continue
+                    xx, yy = x + ox, y + oy
+                    if 0 <= xx < size and 0 <= yy < size:
+                        other = yy * size + xx
+                        if mask[other] and not seen[other]:
+                            seen[other] = True
+                            stack.append(other)
+        if len(cells) >= min_area:
+            found.append(cells)
+    return found
+
+
+def largest_rect(cells, size):
+    xs = [cell % size for cell in cells]
+    ys = [cell // size for cell in cells]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    width, height = x1 - x0 + 1, y1 - y0 + 1
+    inside = [[False] * width for _ in range(height)]
+    for cell in cells:
+        inside[cell // size - y0][cell % size - x0] = True
+    heights = [0] * width
+    best = (0, 0, 0, 0, 0)
+    for y in range(height):
+        for x in range(width):
+            heights[x] = heights[x] + 1 if inside[y][x] else 0
+        stack = []
+        for x in range(width + 1):
+            current = heights[x] if x < width else 0
+            start = x
+            while stack and stack[-1][1] > current:
+                sx, sh = stack.pop()
+                area = sh * (x - sx)
+                if area > best[0]:
+                    best = (area, sx, y - sh + 1, x - sx, sh)
+                start = sx
+            stack.append((start, current))
+    area, lx, ly, rw, rh = best
+    return x0 + lx, y0 + ly, x0 + lx + rw, y0 + ly + rh, area
+
+
+def square_window(rect):
+    x0, y0, x1, y1 = rect[:4]
+    width, height = x1 - x0, y1 - y0
+    target = TILE_W / TILE_H
+    if width / max(height, 1) > target:
+        new_w = max(1, int(height * target))
+        x0 = x0 + (width - new_w) // 2
+        x1 = x0 + new_w
+    else:
+        new_h = max(1, int(width / target))
+        y0 = y0 + (height - new_h) // 2
+        y1 = y0 + new_h
+    return x0, y0, x1, y1
+
+
+def cobble_faces(path, size=1024):
+    # Crop the interior of each cobble so floor tiles never pick up grout lines.
+    image = Image.open(path).convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+    pixels = list(image.getdata())
+    mask = erode_mask(cobble_mask(pixels, size), size, 10)
+    faces = []
+    for cells in mask_components(mask, size, 600):
+        rect = largest_rect(cells, size)
+        if rect[4] < 1800:
+            continue
+        x0, y0, x1, y1 = square_window(rect)
+        if x1 - x0 < 36 or y1 - y0 < 36:
+            continue
+        faces.append(image.crop((x0, y0, x1, y1)))
+    faces.sort(key=lambda face: -(face.size[0] * face.size[1]))
+    if not faces:
+        raise SystemExit("No clean cobble interiors found in " + str(path))
+    return faces
+
+
+def wall_crack_maps():
+    # Same rock as the walls, used only for the dark facet cracks.
+    rock, size = load_rgb(rock_src, 1024)
+    values = [luma(px) for px in rock]
+    low = blur_luma(values, size, 3.2)
+    mean = sum(values) / len(values)
+    return values, low, size, mean
+
+
+def write_stone_floor():
+    # Clean flagstone faces with the wall crack lines, graded to the current floor brightness.
+    faces = cobble_faces(floor_src, 1024)
+    wall_luma, wall_low, wall_size, wall_mean = wall_crack_maps()
+    atlas = Image.new("RGB", (ATLAS, ATLAS), (78, 80, 84))
+    height_img = [0.30] * (ATLAS * ATLAS)
+    put = atlas.load()
+    for row in range(ROWS):
+        for col in range(COLS):
+            index = row * COLS + col
+            x0 = PAD + col * (TILE_W + PAD)
+            y0 = PAD + row * (TILE_H + PAD)
+            face = faces[index % len(faces)].resize((TILE_W, TILE_H), Image.Resampling.LANCZOS)
+            if index % 2:
+                face = ImageOps.mirror(face)
+            if (index // 3) % 2:
+                face = ImageOps.flip(face)
+            # A small blur keeps only fine grain. Larger blurs leaked cobble facet cracks.
+            low = face.filter(ImageFilter.GaussianBlur(radius=2.2))
+            face_px = list(face.getdata())
+            low_px = list(low.getdata())
+            wx = (index * 173 + 28) % (wall_size - TILE_W - 1)
+            wy = (index * 149 + 64) % (wall_size - TILE_H - 1)
+            turn = index % 2
+            mirror = (index // 2) % 2
+            base = 0.348 + 0.008 * (index % 5)
+            if index % 7 == 3:
+                base = 0.366
+            for y in range(TILE_H):
+                for x in range(TILE_W):
+                    i = y * TILE_W + x
+                    grain = (luma(face_px[i]) - luma(low_px[i])) / 255
+                    sx, sy = orient(x, y, TILE_W, TILE_H, turn, mirror)
+                    wi = ((wy + sy) % wall_size) * wall_size + ((wx + sx) % wall_size)
+                    crack = clamp((wall_low[wi] - wall_luma[wi]) / 16.0)
+                    facet = (wall_luma[wi] - wall_mean) / 255
+                    shade = clamp(base + grain * 0.38 + facet * 0.62, 0.22, 0.56)
+                    shade = clamp(shade * (1.0 - crack * 0.50), 0.15, 0.56)
+                    edge = min(x, y, TILE_W - 1 - x, TILE_H - 1 - y)
+                    bevel = 0.0
+                    if edge < 5:
+                        t = edge / 5
+                        light = 0.040 * (1 - t) * ((1 if x < TILE_W * 0.5 else -0.22) + (1 if y > TILE_H * 0.5 else -0.28))
+                        shade = clamp(shade * (0.88 + 0.12 * t) + light, 0.16, 0.56)
+                        bevel = (1 - t) * 0.18
+                    put[x0 + x, y0 + y] = (
+                        int(clamp(shade * 0.96) * 255),
+                        int(clamp(shade * 0.985) * 255),
+                        int(clamp(min(0.60, shade * 1.04)) * 255),
+                    )
+                    crown = 0.030 * (1 - ((x / TILE_W) - 0.5) ** 2 * 1.4) * (1 - ((y / TILE_H) - 0.5) ** 2 * 1.4)
+                    height_img[(y0 + y) * ATLAS + (x0 + x)] = clamp(0.50 + grain * 0.48 + facet * 0.95 + crown - bevel - crack * 0.44)
+    # Match the current floor: wall stone darkened by five percent.
+    pixels = list(atlas.getdata())
+    current = sum(luma(px) for px in pixels) / len(pixels)
+    target = 94.5 * 0.95
+    scale = target / max(current, 1.0)
+    graded = Image.new("RGB", (ATLAS, ATLAS))
+    graded.putdata([
+        tuple(int(clamp(channel * scale / 255) * 255) for channel in px)
+        for px in pixels
+    ])
+    normal = height_to_normal(height_img, ATLAS, ATLAS, 6.6, wrap=False)
+    return graded, normal
+
+
 def save_pair(albedo, normal, albedo_name, normal_name):
     out.mkdir(parents=True, exist_ok=True)
     preview.mkdir(parents=True, exist_ok=True)
@@ -197,8 +377,9 @@ def save_pair(albedo, normal, albedo_name, normal_name):
     print("wrote", out / albedo_name, out / normal_name)
 
 
-if not wood_src.exists() or not wall_src.exists() or not rock_src.exists():
+if not wood_src.exists() or not wall_src.exists() or not rock_src.exists() or not floor_src.exists():
     raise SystemExit("Missing local wood or stone source textures.")
 save_pair(*write_wood(), "Wood.png", "WoodN.png")
 save_pair(*write_stone(), "Stone.png", "StoneN.png")
+save_pair(*write_stone_floor(), "StoneFloor.png", "StoneFloorN.png")
 print("built wood and stone surfaces")

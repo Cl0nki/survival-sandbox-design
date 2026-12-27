@@ -51,6 +51,11 @@
       "path": "Industrial_Sound_FX/Movement/Footsteps_Wood_v1.wav"
     },
     {
+      "id": "StoneStep",
+      "pack": "Industrial_Sound_FX.zip",
+      "path": "Industrial_Sound_FX/Movement/Footsteps_Concrete_v1.wav"
+    },
+    {
       "id": "Axe1",
       "pack": "Survival_Sound_FX.zip",
       "path": "Survival_Sound_FX/Crafting/Tree_Axe_Impact_v1.wav"
@@ -537,13 +542,108 @@
       "id": "WoodStep",
       "title": "Schritt auf Holz",
       "group": "Bewegung",
-      "hint": "Noch ohne Bodenwechsel im Spiel",
+      "hint": "Gehen auf Holzfundament, Holzdecke und Holztreppe",
       "search": "footstep wood",
       "clips": [
         "WoodStep"
       ],
       "volume": 0.28,
       "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "WoodRun",
+      "title": "Sprint auf Holz",
+      "group": "Bewegung",
+      "hint": "Sprint auf Holzfundament, Holzdecke und Holztreppe",
+      "search": "footstep wood run",
+      "clips": [
+        "WoodStep"
+      ],
+      "volume": 0.42,
+      "pitch": 1.08,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "WoodCrouch",
+      "title": "Ducken auf Holz",
+      "group": "Bewegung",
+      "hint": "Geduckte Schritte auf Holz",
+      "search": "footstep wood crouch",
+      "clips": [
+        "WoodStep"
+      ],
+      "volume": 0.16,
+      "pitch": 0.94,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "StoneStep",
+      "title": "Schritt auf Stein",
+      "group": "Bewegung",
+      "hint": "Gehen auf Steinfundament, Steindecke und Steintreppe",
+      "search": "footstep concrete stone",
+      "clips": [
+        "StoneStep"
+      ],
+      "volume": 0.3,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "StoneRun",
+      "title": "Sprint auf Stein",
+      "group": "Bewegung",
+      "hint": "Sprint auf Steinfundament, Steindecke und Steintreppe",
+      "search": "footstep concrete run",
+      "clips": [
+        "StoneStep"
+      ],
+      "volume": 0.44,
+      "pitch": 1.08,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": true
+    },
+    {
+      "id": "StoneCrouch",
+      "title": "Ducken auf Stein",
+      "group": "Bewegung",
+      "hint": "Geduckte Schritte auf Stein",
+      "search": "footstep concrete crouch",
+      "clips": [
+        "StoneStep"
+      ],
+      "volume": 0.17,
+      "pitch": 0.94,
       "pitchSpread": 0,
       "volumeSpread": 0,
       "start": 0,
@@ -749,7 +849,7 @@
       "id": "Pickup",
       "title": "Aufheben",
       "group": "Sammeln",
-      "hint": "Kiesel, Äste, Holz, Stein und Beute",
+      "hint": "Äste, Holz, Stein und Beute",
       "search": "pickup collect resource",
       "clips": [
         "Pickup"

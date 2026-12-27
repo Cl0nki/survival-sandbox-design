@@ -11,7 +11,8 @@ sealed class WoodlandBuildUI
     {
         public readonly BuildTab? Tab;
         public readonly VisualElement Row = new() { pickingMode = PickingMode.Ignore };
-        public readonly List<(VisualElement Cell, Page Next, SiteKind Kind, SiteAction? Edit, bool Demolish)> Slots = new();
+        public readonly List<(VisualElement Cell, VisualElement Host, Page Next, SiteKind Kind, SiteAction? Edit, bool Demolish, Label Number)> Slots = new();
+        public readonly List<int> Shown = new();
 
         public Page(BuildTab? tab = null)
         {
@@ -25,10 +26,12 @@ sealed class WoodlandBuildUI
         {
             // Anchor each stack to its own column so resizing never shifts it off its category.
             var parent = Row;
+            VisualElement host = null;
             if (next != null)
             {
                 parent = Add<VisualElement>(Row,"build-column");
                 parent.Add(next.Row);
+                host = parent;
             }
             var cell = Add<VisualElement>(parent,"slot");
             cell.AddToClassList("build-slot");
@@ -36,16 +39,38 @@ sealed class WoodlandBuildUI
             image.image = Resources.Load<Texture2D>("WoodlandBuild/"+icon);
             if (!image.image) Debug.LogError("Missing build icon: "+icon);
             Add<Label>(cell,"build-name").text = label;
-            Add<Label>(cell,"number").text = ((Slots.Count+1)%10).ToString();
-            Slots.Add((cell,next,kind,edit,demolish));
+            var number = Add<Label>(cell,"number");
+            number.text = ((Slots.Count+1)%10).ToString();
+            Slots.Add((cell,host ?? cell,next,kind,edit,demolish,number));
+            Shown.Add(Slots.Count-1);
+        }
+
+        public (VisualElement Cell, VisualElement Host, Page Next, SiteKind Kind, SiteAction? Edit, bool Demolish, Label Number) At(int visible) =>
+            Slots[Shown[visible]];
+
+        public void Filter(System.Func<SiteKind, SiteAction?, bool, bool> show)
+        {
+            Shown.Clear();
+            for (int i=0; i<Slots.Count; i++)
+            {
+                var slot = Slots[i];
+                bool visible = show(slot.Kind,slot.Edit,slot.Demolish);
+                Show(slot.Host,visible);
+                if (!visible) slot.Cell.RemoveFromClassList("hovered");
+                else
+                {
+                    slot.Number.text = ((Shown.Count+1)%10).ToString();
+                    Shown.Add(i);
+                }
+            }
         }
 
         public int Hover(Vector2 pos)
         {
             int hovered = -1;
-            for (int i=0; i<Slots.Count; i++)
+            for (int i=0; i<Shown.Count; i++)
             {
-                var cell = Slots[i].Cell;
+                var cell = At(i).Cell;
                 bool over = cell.worldBound.Contains(pos);
                 cell.EnableInClassList("hovered",over);
                 if (over) hovered = i;
@@ -61,7 +86,9 @@ sealed class WoodlandBuildUI
     readonly VisualElement layer, panel;
     readonly Label target;
     readonly Page categories;
+    readonly List<Page> stacks = new();
     Page page;
+    bool ownsFlag;
     SiteAction? edit;
     readonly WoodlandBagUI bag;
     SiteKind selected;
@@ -75,6 +102,9 @@ sealed class WoodlandBuildUI
     public bool Open { get; private set; }
     internal BuildTab? OpenTab => page.Tab;
     internal bool HasSelection => selected != SiteKind.None || edit.HasValue || demolish;
+    internal bool HoldsFlag => ownsFlag;
+    internal SiteKind Picked => selected;
+    internal int OfferCount => page.Shown.Count;
     bool EditingWalls => edit.HasValue || demolish || OpenTab == BuildTab.Walls;
     public readonly Dictionary<int,WoodlandSites.Site> Sites = new();
     public SiteResult? Reply { get; private set; }
@@ -108,13 +138,16 @@ sealed class WoodlandBuildUI
             foreach (var piece in WoodlandBuildCatalog.Pieces)
                 if (piece.Tab == tab)
                     items.Slot(Caption(piece),piece.Kind.ToString(),kind:piece.Kind);
+            stacks.Add(items);
             categories.Slot(name,icon,items);
         }
+        var flag = WoodlandBuildCatalog.Get(SiteKind.Flag);
+        categories.Slot(Caption(flag),flag.Kind.ToString(),kind:flag.Kind);
         Category(BuildTab.Parts,"Rohbau","House");
         Category(BuildTab.Walls,"Türen & Fenster","Openings");
         Category(BuildTab.Stairs,"Treppen","StraightStair");
         Category(BuildTab.Furniture,"Einrichtung","BedA");
-        Category(BuildTab.Storage,"Lager","BoxA");
+        Category(BuildTab.Storage,"Lager","WoodBarrel");
         Category(BuildTab.Lighting,"Feuer & Licht","Fire");
         Category(BuildTab.Fences,"Zäune & Tore","Gate");
         Category(BuildTab.Defense,"Barrikaden","Barricade05");
@@ -129,12 +162,13 @@ sealed class WoodlandBuildUI
 
     // Keep line breaks on the narrow buttons out of the world prompts.
     static string Caption(BuildPiece piece) => piece.Kind switch {
-        SiteKind.Floor => "Holz-\nfundament",
+        SiteKind.Flag => "Fundament\nmit Flagge",
+        SiteKind.Floor => "Fundament",
         SiteKind.WallDoor => "Wand mit\nTür",
         SiteKind.WallWindow => "Wand mit\nFenster",
         SiteKind.StraightStair => "Treppe",
         SiteKind.Gate => "Palisaden-\ntor",
-        SiteKind.FoodShelfB => "Vorrats-\nregal",
+        SiteKind.WoodCrate => "Lange\nLagerkiste",
         SiteKind.Barricade15 => "Holz-\nbarriere",
         SiteKind.Cupboard => "Küchen-\nschrank",
         SiteKind.Cabinet => "Unter-\nschrank",
@@ -149,7 +183,28 @@ sealed class WoodlandBuildUI
         WoodlandAudio.Current?.HearBuildOpen(open);
         layer.EnableInClassList("building",open);
         Show(panel,open);
+        RefreshOffers();
         SetPage(categories);
+    }
+
+    bool HoldsOwnFlag()
+    {
+        foreach (var site in Sites.Values)
+            if (site.Owner != 0 && site.Data.Kind == SiteKind.Flag) return true;
+        return false;
+    }
+
+    void RefreshOffers()
+    {
+        bool owns = HoldsOwnFlag();
+        categories.Filter((kind,edit,demolish) => owns ? kind != SiteKind.Flag : kind == SiteKind.Flag);
+        foreach (var stack in stacks)
+            stack.Filter((kind,_,_) => kind != SiteKind.Flag);
+        if (owns == ownsFlag) return;
+        ownsFlag = owns;
+        if (!Open) return;
+        if (!owns || selected == SiteKind.Flag) SetPage(categories);
+        else PaintCategories();
     }
 
     void SetPage(Page next, SiteKind kind = SiteKind.None, SiteAction? change = null)
@@ -170,7 +225,8 @@ sealed class WoodlandBuildUI
     {
         foreach (var slot in categories.Slots)
             slot.Cell.EnableInClassList("active",slot.Next == page || demolish && slot.Demolish ||
-                slot.Edit == SiteAction.Upgrade && edit == SiteAction.Upgrade);
+                slot.Edit == SiteAction.Upgrade && edit == SiteAction.Upgrade ||
+                slot.Kind != SiteKind.None && slot.Kind == selected);
     }
 
     // Number keys address the open stack; the category row remains clickable.
@@ -181,8 +237,8 @@ sealed class WoodlandBuildUI
             SetPage(categories);
             return true;
         }
-        if (key < 0 || key >= page.Slots.Count) return false;
-        var slot = page.Slots[key];
+        if (key < 0 || key >= page.Shown.Count) return false;
+        var slot = page.At(key);
         if (slot.Demolish)
         {
             SetPage(categories);
@@ -234,6 +290,7 @@ sealed class WoodlandBuildUI
     {
         if (msg.Data.Kind == SiteKind.None) Sites.Remove(msg.Data.Id);
         else Sites[msg.Data.Id] = new WoodlandSites.Site { Owner = msg.Mine, Data = msg.Data };
+        RefreshOffers();
         art.Accept(msg.Data,msg.Mine != 0);
         if (msg.Data.Kind == SiteKind.None || !msg.Data.Complete) solids.Remove(msg.Data.Id);
         else if (msg.Data.Kind == SiteKind.Deck) solids.Deck(msg.Data);
@@ -245,12 +302,12 @@ sealed class WoodlandBuildUI
         Physics.SyncTransforms();
     }
 
-    int Stones()
+    int Held(Item kind)
     {
         int count = 0;
         var slots = bag.State.Slots;
         for (int i=0; i<slots.Length; i++)
-            if (slots[i].Kind == Item.Stone) count += slots[i].Count;
+            if (slots[i].Kind == kind) count += slots[i].Count;
         return count;
     }
 
@@ -273,6 +330,8 @@ sealed class WoodlandBuildUI
         SiteResult.Closed => "Tür geschlossen",
         SiteResult.ChestOpened => "Truhe geöffnet",
         SiteResult.HearthOpened => "Feuer geöffnet",
+        SiteResult.FurnaceOpened => "Hochofen geöffnet",
+        SiteResult.NeedOpen => "Hochofen nur draußen aufstellen",
         SiteResult.BenchOpened => "Werkbank geöffnet",
         SiteResult.Lit => "Feuer angezündet",
         SiteResult.Doused => "Feuer gelöscht",
@@ -294,10 +353,10 @@ sealed class WoodlandBuildUI
         SiteResult.Unmarked => "Markierung entfernt",
         SiteResult.Demolished => "Abgerissen · halbe Ressourcen im Inventar",
         SiteResult.NeedMark => "Zuerst mit Linksklick markieren",
-        SiteResult.Upgraded => "Auf Stein aufgerüstet",
+        SiteResult.Upgraded => "Aufgerüstet",
         SiteResult.NeedWall => "Fertige Holzwand anvisieren",
-        SiteResult.AlreadyUpgraded => "Bereits Stein",
-        SiteResult.NeedUpgrade => "Fertige Holzwand, Holzfundament oder Holztreppe anvisieren",
+        SiteResult.AlreadyUpgraded => "Bereits aufgerüstet",
+        SiteResult.NeedUpgrade => "Fertige Holzwand, Fundament, Holztreppe oder Zaun anvisieren",
         _ => "Bauplan nicht mehr verfügbar"
     };
 
@@ -310,7 +369,7 @@ sealed class WoodlandBuildUI
         else if (msg.Result == SiteResult.Planned && selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) &&
             WoodlandBuildCatalog.Get(selected).Cells.x == 0)
             Select(SiteKind.None);
-        bag.Notify(Message(msg.Result));
+        if (msg.Result != SiteResult.ChestOpened) bag.Notify(Message(msg.Result));
     }
 
     Vector2 PanelPoint(Vector2 screen) => RuntimePanelUtils.ScreenToPanel(layer.panel,
@@ -506,7 +565,8 @@ sealed class WoodlandBuildUI
         {
             var piece = site.Data;
             if (!piece.Complete || !UpgradeAim(piece,player)) continue;
-            if (!piece.Edge && !piece.Stair && piece.Kind is not (SiteKind.Flag or SiteKind.Floor)) continue;
+            if (!piece.Edge && !piece.Stair && !WoodlandBuildCatalog.Fence(piece.Kind) &&
+                piece.Kind is not (SiteKind.Flag or SiteKind.Floor)) continue;
             var inv = Quaternion.Inverse(piece.Basis);
             var local = new Ray(inv*(ray.origin-piece.Point),inv*ray.direction);
             float distance;
@@ -526,9 +586,11 @@ sealed class WoodlandBuildUI
         else if ((data.Point-player).sqrMagnitude > WoodlandSites.Reach*WoodlandSites.Reach) result = SiteResult.TooFar;
         else if (!WoodlandStructures.Sees(player,data)) result = SiteResult.Obstructed;
         bool valid = result == SiteResult.Upgraded;
-        int cost = WoodlandBuildCatalog.UpgradeStone(data);
+        int cost = WoodlandBuildCatalog.UpgradeCost(data);
+        var material = WoodlandBuildCatalog.UpgradeItem(data);
         string text = result == SiteResult.NotOwner ? (data.Edge ? "Fremde Wand" : "Fremdes Bauteil") : Message(result);
-        if (valid && WoodlandBuildCatalog.ChargeMaterials && Stones() < cost)
+        if (result == SiteResult.AlreadyUpgraded && WoodlandBuildCatalog.Fence(data.Kind)) text = "Bereits Palisade";
+        if (valid && WoodlandBuildCatalog.ChargeMaterials && Held(material) < cost)
         {
             valid = false;
             text = "Kein passendes Material";
@@ -536,9 +598,10 @@ sealed class WoodlandBuildUI
         if (valid)
         {
             art.PreviewUpgrade(next);
-            text = data.Edge ? $"Steinwand  ·  {cost} Bruchstein" :
-                data.Stair ? $"Steintreppe  ·  {cost} Bruchstein" :
-                $"Steinfundament  ·  {cost} Bruchstein";
+            text = WoodlandBuildCatalog.Fence(data.Kind) ? $"Palisade  ·  {cost} Holz" :
+                data.Edge ? $"Steinwand  ·  {cost} Stein" :
+                data.Stair ? $"Steintreppe  ·  {cost} Stein" :
+                $"Steinfundament  ·  {cost} Stein";
             if (click) Request(new SiteRequest { Id = data.Id, Action = SiteAction.Upgrade });
         }
         ShowTarget(camera,DemolishLabel(data),valid ?
@@ -557,7 +620,7 @@ sealed class WoodlandBuildUI
         float height = data.Edge ? 2.7f :
             data.Kind == SiteKind.Flag ? WoodlandGrid.FlagHeight :
             data.Floor ? 1.1f :
-            Mathf.Clamp(WoodlandBuildCatalog.Get(data.Kind).Height,.35f,2.4f);
+            Mathf.Clamp(WoodlandBuildCatalog.Height(data),.35f,2.4f);
         return data.Point+Vector3.up*height;
     }
 
@@ -635,7 +698,7 @@ sealed class WoodlandBuildUI
                 consumed = panel.worldBound.Contains(pos) || page.Row.worldBound.Contains(pos);
                 if (click && category >= 0)
                 {
-                    var next = categories.Slots[category];
+                    var next = categories.At(category);
                     if (next.Demolish)
                     {
                         SetPage(categories);
@@ -647,6 +710,7 @@ sealed class WoodlandBuildUI
                         Select(SiteKind.None,SiteAction.Upgrade);
                         PaintCategories();
                     }
+                    else if (next.Kind != SiteKind.None) SetPage(categories,next.Kind);
                     else SetPage(next.Next == page ? categories : next.Next);
                     consumed = true;
                 }
@@ -691,7 +755,7 @@ sealed class WoodlandBuildUI
         foreach (var site in Sites.Values)
         {
             var data = site.Data;
-            if (data.Complete && data.Mark == 0 && data.Wall != WallState.Door && !data.Gate && !data.Storage && !data.Bedroll && !data.Hearth && !data.Workbench) continue;
+            if (data.Complete && data.Mark == 0 && data.Wall != WallState.Door && !data.Gate && !data.Storage && !data.Bedroll && !data.Hearth && !data.Furnace && !data.Workbench) continue;
             float distance = data.Complete ? (data.Point-player).sqrMagnitude : data.DistanceSquared(player);
             if (distance > WoodlandSites.Reach*WoodlandSites.Reach) continue;
             if (!WoodlandStructures.Sees(player,data)) continue;
@@ -711,18 +775,19 @@ sealed class WoodlandBuildUI
                 Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Demolish });
             return true;
         }
-        if (plan.Complete && (plan.Storage || plan.Bedroll || plan.Hearth || plan.Workbench))
+        if (plan.Complete && (plan.Storage || plan.Bedroll || plan.Hearth || plan.Furnace || plan.Workbench))
         {
             bool chest = plan.Storage;
             bool active = bag.State.Bed == plan.Id;
             string label = chest ? "<color=#FFC443>F</color>   Lager öffnen" :
                 plan.Hearth ? "<color=#FFC443>F</color>   Feuer öffnen" :
+                plan.Furnace ? "<color=#FFC443>F</color>   Hochofen öffnen" :
                 plan.Workbench ? "<color=#FFC443>F</color>   Werkbank öffnen" :
                 best.Owner != 1 ? "Fremde Schlafstelle" : active ? "Startpunkt aktiv" :
                 "<color=#FFC443>F</color>   Als Startpunkt setzen";
-            float lift = chest || plan.Workbench ? .85f : plan.Hearth ? .55f : .32f;
+            float lift = chest || plan.Workbench ? .85f : plan.Furnace ? 1.05f : plan.Hearth ? .55f : .32f;
             ShowTarget(camera,plan.Point+Vector3.up*lift,label);
-            if ((chest || plan.Hearth || plan.Workbench || best.Owner == 1 && !active) && key.fKey.wasPressedThisFrame)
+            if ((chest || plan.Hearth || plan.Furnace || plan.Workbench || best.Owner == 1 && !active) && key.fKey.wasPressedThisFrame)
                 Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Use });
             return true;
         }
@@ -736,9 +801,13 @@ sealed class WoodlandBuildUI
             return true;
         }
         string name = Title(plan.Kind);
-        string costs = WoodlandBuildCatalog.ChargeMaterials ? $"{plan.Wood}/{plan.WoodCost} Holz" : "Kostenlos";
-        if (WoodlandBuildCatalog.ChargeMaterials && plan.OtherCost > 0) costs += $"  ·  {plan.Other}/{plan.OtherCost} " +
-            (plan.Material == Item.Fibre ? "Fasern" : "Bruchstein");
+        string costs = !WoodlandBuildCatalog.ChargeMaterials ? "Kostenlos" :
+            plan.WoodCost > 0 ? $"{plan.Wood}/{plan.WoodCost} Holz" : "";
+        if (WoodlandBuildCatalog.ChargeMaterials && plan.OtherCost > 0)
+        {
+            if (costs.Length > 0) costs += "  ·  ";
+            costs += $"{plan.Other}/{plan.OtherCost} " + (plan.Material == Item.Fibre ? "Fasern" : "Stein");
+        }
         string action = best.Owner == 1 ? "<color=#FFC443>F</color>   Fertigstellen    ·    <color=#FFC443>X</color>   Abbrechen" : "Fremder Bauplan";
         ShowTarget(camera,plan.Point+Vector3.up*.9f,$"{name}  ·  {costs}\n{action}");
         if (best.Owner == 1 && (key.fKey.wasPressedThisFrame || key.xKey.wasPressedThisFrame))

@@ -37,7 +37,7 @@ sealed class WoodlandStructures
                 new(landing.extents.x,1.6f,landing.extents.z),Quaternion.identity);
         }
         var extents = data.Floor ? new Vector3(2,1.6f,2) :
-            data.Furniture ? new Vector3(data.Footprint.x,Mathf.Max(.95f,WoodlandBuildCatalog.Get(data.Kind).Height/2),data.Footprint.y) :
+            data.Furniture ? new Vector3(data.Footprint.x,Mathf.Max(.95f,WoodlandBuildCatalog.Height(data)/2),data.Footprint.y) :
             data.Edge ? new Vector3(2,1.4f,.12f) : new Vector3(.58f,.8f,.58f);
         foreach (var hit in Physics.OverlapBox(data.Point+Vector3.up*.8f,extents,data.Basis))
         {
@@ -57,7 +57,7 @@ sealed class WoodlandStructures
             item.Floor ? .25f :
             item.Stair ? 1.1f :
             item.Furniture || item.Kind == SiteKind.Fire
-                ? Mathf.Clamp(WoodlandBuildCatalog.Get(item.Kind).Height*.55f,.22f,1.15f) : .7f;
+                ? Mathf.Clamp(WoodlandBuildCatalog.Height(item)*.55f,.22f,1.15f) : .7f;
         return item.Point+Vector3.up*height;
     }
 
@@ -260,8 +260,7 @@ sealed class WoodlandStructures
         }
         else if (data.Furniture || data.Kind == SiteKind.Fire)
         {
-            var piece = WoodlandBuildCatalog.Get(data.Kind);
-            float height = Mathf.Max(.08f, piece.Height);
+            float height = Mathf.Max(.08f, WoodlandBuildCatalog.Height(data));
             Box(0, height/2, data.Footprint.x*2, height, data.Footprint.y*2);
         }
         else Box(0,.16f,.85f,.6f,.85f);

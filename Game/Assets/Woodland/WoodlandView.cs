@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,6 +6,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using static WoodlandWire;
 using Pose = WoodlandWire.Pose;
+using Site = WoodlandSites.Site;
 
 public sealed class WoodlandView
 {
@@ -76,7 +78,7 @@ public sealed class WoodlandView
             }
         }
 
-        public void Animate(WoodlandGathering gathering, Vector3 listener, bool own)
+        public void Animate(WoodlandGathering gathering, Vector3 listener, bool own, IEnumerable<Site> sites)
         {
             bool dead = State.Dead != 0;
             bool visible = own || dead || Time.unscaledTime - Received <= .45f;
@@ -85,7 +87,8 @@ public sealed class WoodlandView
             else if (visible || fade.Alpha > 0) Figure.gameObject.SetActive(true);
             if (!Figure.gameObject.activeSelf)
             {
-                WoodlandAudio.Current?.HearWalker(Slot,State.Position,State.Crouch,own,false);
+                WoodlandAudio.Current?.HearWalker(Slot,State.Position,State.Crouch,own,false,
+                    footing: WoodlandFooting.At(sites,State.Position));
                 return;
             }
             float dt = Mathf.Max(Time.deltaTime, .0001f);
@@ -144,7 +147,8 @@ public sealed class WoodlandView
             if (own && previousDraw < 40 && State.Draw >= 40) WoodlandAudio.Current?.Play("BowDraw");
             previousDraw = State.Draw;
             previousSwing = State.Swing;
-            WoodlandAudio.Current?.HearWalker(Slot,Figure.position,State.Crouch,own,!dead);
+            WoodlandAudio.Current?.HearWalker(Slot,Figure.position,State.Crouch,own,!dead,
+                footing: WoodlandFooting.At(sites,Figure.position));
             if (dead)
             {
                 Figure.rotation = Quaternion.Euler(0,State.Aim,82);
@@ -225,6 +229,7 @@ public sealed class WoodlandView
     float yaw = 154, distance = 31, aim, pitch, wantAim, wantPitch;
     bool aiming;
     float clock = WoodlandClock.StartSeconds, clockAge;
+    bool skyAimed;
     public float Seconds => clock + clockAge;
     public float Night => WoodlandClock.NightAmount(Seconds);
     public Vector3 Position => self.Figure.position;
@@ -247,7 +252,9 @@ public sealed class WoodlandView
         sun.shadowBias = .045f;
         sun.shadowNormalBias = .42f;
         // URP ignores Light bias while the light still uses the pipeline defaults.
-        sun.GetUniversalAdditionalLightData().usePipelineSettings = false;
+        var sunData = sun.GetUniversalAdditionalLightData();
+        sunData.usePipelineSettings = false;
+        sunData.softShadowQuality = SoftShadowQuality.High;
         RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.fog = true;
@@ -294,7 +301,13 @@ public sealed class WoodlandView
         float t = WoodlandClock.Wrap(Seconds);
         float day = Mathf.Clamp01(t / WoodlandClock.DaySeconds);
         float elevation = Mathf.Lerp(8,62,Mathf.Sin(day*Mathf.PI));
-        sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(elevation,8,night),Mathf.Lerp(70,250,day),0);
+        var turn = Quaternion.Euler(Mathf.Lerp(elevation,8,night),Mathf.Lerp(70,250,day),0);
+        // Tiny per-frame sun turns rebuild the shadow map and make edges crawl.
+        if (!skyAimed || Quaternion.Angle(sun.transform.rotation,turn) >= .12f)
+        {
+            sun.transform.rotation = turn;
+            skyAimed = true;
+        }
         sun.color = Color.Lerp(new Color(1,.93f,.81f),new Color(.55f,.64f,.86f),night);
         sun.intensity = Mathf.Lerp(1.65f,.22f,night);
         RenderSettings.ambientLight = Color.Lerp(new Color(.55f,.65f,.69f),new Color(.12f,.14f,.2f),night);
@@ -352,15 +365,15 @@ public sealed class WoodlandView
 
     static int Axis(bool negative, bool positive) => (positive ? 1 : 0) - (negative ? 1 : 0);
 
-    internal void AnimateActors(WoodlandGathering gathering)
+    internal void AnimateActors(WoodlandGathering gathering, IEnumerable<Site> sites = null)
     {
-        foreach (var actor in actors) actor.Animate(gathering,self.Figure.position,actor == self);
+        foreach (var actor in actors) actor.Animate(gathering,self.Figure.position,actor == self,sites);
         gathering?.Animate();
     }
 
     internal Intent Update(WoodlandBagUI bag, WoodlandGathering gathering, WoodlandFauna fauna, bool interactive)
     {
-        AnimateActors(gathering);
+        AnimateActors(gathering,bag?.Build.Sites.Values);
         fauna?.Animate();
         bag.Update(interactive,self.Figure.position,yaw);
         bag.Hud.SetAmmo(bag.State,self.State);

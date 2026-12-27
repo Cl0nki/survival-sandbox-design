@@ -17,7 +17,7 @@ MonoBehaviour:
     RequiredTool: 0
     Seconds: 2
     Costs:
-    - Kind: 1
+    - Kind: 6
       Amount: 2
   - Output: 10
     RequiredTool: 9
@@ -31,7 +31,7 @@ MonoBehaviour:
     Costs:
     - Kind: 10
       Amount: 1
-    - Kind: 1
+    - Kind: 6
       Amount: 2
     - Kind: 3
       Amount: 2

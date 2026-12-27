@@ -16,7 +16,7 @@ public enum SiteKind : byte
     BoxA, BoxB, BoxC, BoxD, BoxE, BoxF, BoxG, BarrelA, BarrelB,
     Cabinet, Cupboard, DresserA, DresserB, FloorCabinetA, FloorCabinetB,
     FoodShelfA, FoodShelfB, Bookshelf, ToolCabinetA, ToolCabinetB,
-    Deck, WallDoor, WallWindow
+    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace
 }
 public enum WallState : byte { Solid, Doorway, Door, Window, Glass, Bars }
 public enum SiteAction : byte
@@ -31,7 +31,7 @@ public enum SiteResult : byte
     ChestOpened, BedSet, Obstructed, BedBlocked, NeedRoom, NeedLanding, NeedOutside, HeightLimit,
     WallChanged, Repaired, NeedSolid, NeedDoorway, NeedWindow, NeedInsert, NeedEmpty,
     Marked, Unmarked, Demolished, NeedMark, HearthOpened, BenchOpened, Lit, Doused,
-    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag
+    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag, NeedOpen, FurnaceOpened
 }
 
 // Public world state. Ownership keys never leave the server.
@@ -57,6 +57,7 @@ public struct SiteData
     public bool Bedroll => WoodlandBuildCatalog.Bed(Kind);
     public bool Light => WoodlandBuildCatalog.Light(Kind);
     public bool Hearth => WoodlandBuildCatalog.Hearth(Kind);
+    public bool Furnace => WoodlandBuildCatalog.Furnace(Kind);
     public bool Workbench => WoodlandBuildCatalog.Workbench(Kind);
     public bool Gate => WoodlandBuildCatalog.Gate(Kind);
     public Vector2 Footprint => Kind == SiteKind.Fire ? WoodlandBuildCatalog.Footprint(Kind,false) :
@@ -80,18 +81,21 @@ public struct SiteData
     }
     public int ListedWood => Kind == SiteKind.Deck ? 0 : Kind switch {
         SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair => 5,
-        SiteKind.Flag => 7, SiteKind.Floor or SiteKind.Chest => 5, SiteKind.Bed => 2, _ => 3
+        SiteKind.Flag => 7, SiteKind.Floor or SiteKind.Chest => 5, SiteKind.Bed => 2,
+        SiteKind.Furnace => 0, _ => 3
     };
     public int ListedOther => Kind switch {
-        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, _ => 0
+        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, SiteKind.Furnace => 8, _ => 0
     };
     public int WoodCost => Kind == SiteKind.Deck ? 0 : ListedWood;
     public int OtherCost => ListedOther;
-    public int SalvageWood => ListedWood/2;
+    public int SalvageWood => ListedWood/2+(WoodlandBuildCatalog.Palisade(this) && WoodlandBuildCatalog.Fence(Kind)
+        ? WoodlandBuildCatalog.FenceUpgradeWood/2 : 0);
     public int SalvageOther => ListedOther/2;
     public int SalvageStone => Stone ? WoodlandBuildCatalog.UpgradeStone(this)/2 : 0;
     public bool Stone => Grade != 0 && (Edge || Stair || Kind is SiteKind.Flag or SiteKind.Floor);
-    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire => Item.Stone, _ => Item.None };
+    public bool Palisade => WoodlandBuildCatalog.Palisade(this);
+    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire or SiteKind.Furnace => Item.Stone, _ => Item.None };
     public bool Complete => Kind == SiteKind.Deck || Kind != SiteKind.None &&
         Wood == WoodCost && Other == OtherCost;
     // Ceilings appear with a closed room. Every other finished piece on the claim can be marked.
@@ -117,6 +121,7 @@ public sealed class WoodlandSites
         public int Revision;
         public WoodlandChest Chest;
         public WoodlandHearth Hearth;
+        public WoodlandFurnace Furnace;
     }
 
     readonly Dictionary<int,Site> sites = new();
@@ -153,9 +158,11 @@ public sealed class WoodlandSites
         nextDeck = Math.Max(0,deckId);
     }
 
-    public void RestoreSite(int owner, SiteData data, int revision, WoodlandChest chest, WoodlandHearth hearth)
+    public void RestoreSite(int owner, SiteData data, int revision, WoodlandChest chest, WoodlandHearth hearth,
+        WoodlandFurnace furnace = null)
     {
-        sites[data.Id] = new Site { Owner = owner, Data = data, Revision = Math.Max(1,revision), Chest = chest, Hearth = hearth };
+        sites[data.Id] = new Site { Owner = owner, Data = data, Revision = Math.Max(1,revision),
+            Chest = chest, Hearth = hearth, Furnace = furnace };
         if (data.Id > 0) nextId = Math.Max(nextId,data.Id);
         if (data.Id < 0) nextDeck = Math.Max(nextDeck,-data.Id);
     }
@@ -443,10 +450,16 @@ public sealed class WoodlandSites
                 if (site.Chest[i].Count > 0) drop(site.Data.Point,site.Chest[i]);
             site.Chest = null;
         }
-        if (site.Hearth == null) return;
-        for (int i=0; i<WoodlandHearth.Size; i++)
-            if (site.Hearth[i].Count > 0) drop(site.Data.Point,site.Hearth[i]);
-        site.Hearth = null;
+        if (site.Hearth != null)
+        {
+            for (int i=0; i<WoodlandHearth.Size; i++)
+                if (site.Hearth[i].Count > 0) drop(site.Data.Point,site.Hearth[i]);
+            site.Hearth = null;
+        }
+        if (site.Furnace == null) return;
+        for (int i=0; i<WoodlandFurnace.Size; i++)
+            if (site.Furnace[i].Count > 0) drop(site.Data.Point,site.Furnace[i]);
+        site.Furnace = null;
     }
 
     bool FloorAt(int grid, int level, Vector2Int cell, out SiteData floor)
@@ -582,9 +595,8 @@ public sealed class WoodlandSites
         }
         else
         {
-            var piece = WoodlandBuildCatalog.Get(data.Kind);
             var span = data.Footprint*2;
-            float height = Mathf.Max(piece.Height,.45f);
+            float height = Mathf.Max(WoodlandBuildCatalog.Height(data),.45f);
             Consider(new Bounds(new Vector3(0,height*.5f,0),
                 new Vector3(Mathf.Max(span.x,.7f),height,Mathf.Max(span.y,.7f))),local,ref distance,ref hit);
         }
@@ -603,11 +615,12 @@ public sealed class WoodlandSites
         var site = Get(id);
         if (site == null) return SiteResult.Gone;
         if (action == SiteAction.Use && site.Data.Complete &&
-            (site.Data.Storage || site.Data.Bedroll || site.Data.Hearth || site.Data.Workbench))
+            (site.Data.Storage || site.Data.Bedroll || site.Data.Hearth || site.Data.Furnace || site.Data.Workbench))
         {
             if (!(site.Data.DistanceSquared(player) <= Reach*Reach)) return SiteResult.TooFar;
             if (site.Data.Storage) return SiteResult.ChestOpened;
             if (site.Data.Hearth) return SiteResult.HearthOpened;
+            if (site.Data.Furnace) return SiteResult.FurnaceOpened;
             if (site.Data.Workbench) return SiteResult.BenchOpened;
             if (site.Owner != owner) return SiteResult.NotOwner;
             beds[owner] = id;
@@ -648,8 +661,9 @@ public sealed class WoodlandSites
             if (upgraded != SiteResult.Upgraded) return upgraded;
             if (WoodlandBuildCatalog.ChargeMaterials)
             {
-                int cost = WoodlandBuildCatalog.UpgradeStone(plan);
-                if (bag.Count(Item.Stone) < cost || Pay(bag,Item.Stone,cost) != cost) return SiteResult.Missing;
+                int cost = WoodlandBuildCatalog.UpgradeCost(plan);
+                var material = WoodlandBuildCatalog.UpgradeItem(plan);
+                if (bag.Count(material) < cost || Pay(bag,material,cost) != cost) return SiteResult.Missing;
             }
             site.Data = stone;
             site.Revision++;
@@ -700,6 +714,7 @@ public sealed class WoodlandSites
         site.Revision++;
         if (plan.Complete && plan.Storage) site.Chest = new WoodlandChest();
         if (plan.Complete && plan.Hearth) site.Hearth = new WoodlandHearth();
+        if (plan.Complete && plan.Furnace) site.Furnace = new WoodlandFurnace();
         if (plan.Complete && plan.Bedroll) beds[owner] = id;
         if (plan.Complete && plan.Kind == SiteKind.Flag) ResolveClaims(site);
         if (plan.Complete && plan.Grid != 0 && !plan.Furniture) UpdateDecks(plan);

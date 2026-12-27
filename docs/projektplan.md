@@ -1,6 +1,6 @@
 # Survival Sandbox – Projektplan und Entscheidungsprotokoll
 
-Stand: 26.12.2026 · Etappe 1 offen. [Technischer Waldtest](waldtest.md) für Etappe 2, getrennt vom [lokalen Grafiktest](grafiktest.md). Noch keine Survival-Abnahme. Werkbank, Lagerfeuer mit Brennstoff, Tag und Nacht, Speer, Bogen mit fallenden Pfeilen und zugabhängiger Reichweite, Jagdpistole mit fliegender Kugel, Spielerkampf, Blut, die Rehjagd samt Wildschweinen und Hasen, ein Server-Weltspeicher und die Steinaufrüstung fertiger Holzwände und Holzfundamente sind im Waldtest spielbar.
+Stand: 26.12.2026 · Etappe 1 offen. [Technischer Waldtest](waldtest.md) für Etappe 2, getrennt vom [lokalen Grafiktest](grafiktest.md). Noch keine Survival-Abnahme. Werkbank, Lagerfeuer mit Brennstoff, Tag und Nacht, Speer, Bogen mit fallenden Pfeilen und zugabhängiger Reichweite, Jagdpistole mit fliegender Kugel, Spielerkampf, Blut, die Rehjagd samt Wildschweinen und Hasen, ein Server-Weltspeicher und die Steinaufrüstung fertiger Holzwände und Fundamente sind im Waldtest spielbar.
 
 ## Grundlage
 
@@ -48,7 +48,7 @@ Eigenständiges PvPvE-Survival in einer persistenten, aus einem Seed erzeugten W
 
 - Das erste Fundament und die mittige Fahne bilden **einen** 4 × 4 m großen Plan für 7 Holz + 3 Fasern. Er setzt keine bestehende Baufläche voraus. Erst der abgeschlossene Plan gewährt das Baurecht. Die 2,45 m hohe Fahne bleibt unter dem Dach. Baupläne und Platzierungsvorschauen sind leicht transparent.
 - Weitere Fundamente kosten je 5 Holz und können auch freistehend im Raster der Fahne gesetzt werden. Gemeinsame Kanten bleiben wahlweise offen oder tragen genau eine Wand (3 Holz) bzw. einen Eingang mit Tür (5 Holz). Türbedienung nur durch den Besitzer. Noch kein Abriss fertiger Teile.
-- Ein geschlossener Ring einschließlich fertiger Türrahmen erzeugt das Flachdach automatisch und **ohne zusätzliche Kosten**, auch über mehreren Feldern. Das ersetzt die Dachkosten vom 19.12. Die Einraumhütte auf dem Fahnenfundament kostet einschließlich Fahne 21 Holz + 3 Fasern, dazu 3 Holz + 4 Bruchstein für die Feuerstelle.
+- Ein geschlossener Ring einschließlich fertiger Türrahmen erzeugt das Flachdach automatisch und **ohne zusätzliche Kosten**, auch über mehreren Feldern. Das ersetzt die Dachkosten vom 19.12. Die Einraumhütte auf dem Fahnenfundament kostet einschließlich Fahne 21 Holz + 3 Fasern, dazu 3 Holz + 4 Stein für die Feuerstelle.
 - Testregeln: Alle Ecken eines Fundaments müssen in die Baufläche passen. Für die erste Ebene gilt die Höhe des Fahnenfundaments. Im Raum werden Decke und kameraseitige Wände ausgeblendet bzw. abgesenkt.
 
 ## Beschlüsse vom 20.12.2026 – Basisbau, erster Durchgang
@@ -63,7 +63,7 @@ Eigenständiges PvPvE-Survival in einer persistenten, aus einem Seed erzeugten W
 
 - Die Handrezepte stehen über dem Inventar. Die Herstellung hat einen kurzen Fortschrittsbalken und läuft in Bewegung mit offenem und geschlossenem Inventar weiter.
 - An Felsen und Bäumen Linksklick für mehrere Schläge halten. Der Treffer entsteht durch Kollision des Schlags in Blickrichtung. Kein Abbaubalken. Pro erfolgreichem Treffer ein Stück Material ins Inventar; der restliche Vorrat bleibt für alle erhalten. Kein Werkzeugverschleiß.
-- Testwerte: ein Auftrag zur Zeit, Stiel 1,5 s, Steinwerkzeug 2 s, Spitzhacke und Axt je 3 s. Zutaten und Ergebnis werden bei Abschluss gemeinsam verbucht. Der Tod beendet einen laufenden Auftrag. Ein Fels liefert vier Bruchstein, ein Baum fünf Holz. Eine Holzwurzel liefert mit der Axt ein Holz. Keine Auffüllung während der Sitzung.
+- Testwerte: ein Auftrag zur Zeit, Stiel 1,5 s, Steinwerkzeug 2 s, Spitzhacke und Axt je 3 s. Zutaten und Ergebnis werden bei Abschluss gemeinsam verbucht. Der Tod beendet einen laufenden Auftrag. Ein Fels liefert vier Stein, ein Baum fünf Holz. Eine Holzwurzel liefert mit der Axt ein Holz. Keine Auffüllung während der Sitzung.
 
 ## Beschlüsse vom 20.12.2026 – Hunger nur bei Bewegung
 
@@ -105,9 +105,9 @@ python -B tools/startkette.py --spieler 2 --einrichtung
 python -B -m unittest discover -s tools -p test_startkette.py -v
 ```
 
-[Startkette](../tools/startkette.py) prüft eine feste Reihenfolge ab leerem Inventar. `ROUTE` enthält Verbräuche und Voraussetzungen, `ABBAU` die benötigten Werkzeuge, `HUETTE` das Raumbudget. Kiesel sind lose Steine, Bruchstein bezeichnet abgebautes Material. Bei Änderungen die erwarteten Werte in den [Tests](../tools/test_startkette.py) abgleichen.
+[Startkette](../tools/startkette.py) prüft eine feste Reihenfolge ab leerem Inventar. `ROUTE` enthält Verbräuche und Voraussetzungen, `ABBAU` die benötigten Werkzeuge, `HUETTE` das Raumbudget. Stein kommt von den größeren aufhebbaren Prop-Steinen und vom Felsabbau. Bei Änderungen die erwarteten Werte in den [Tests](../tools/test_startkette.py) abgleichen.
 
-Pro Lager mit Werkzeugen, Hütte und Feuer: 4 Kiesel, 2 Äste, 6 Fasern, 7 Bruchsteine und 22 Holz. Mit `--einrichtung` kommen je Lager 5 Holz für die Truhe sowie 2 Holz und 6 Fasern für den Schlafsack hinzu. Zwei eingerichtete Lager brauchen zusammen 8 Kiesel, 4 Äste, 24 Fasern, 14 Bruchsteine und 58 Holz. Ohne Bank, Brennstoff, Fackel und Nahrung. Der Test setzt verfügbare Ressourcen und zwei konfliktfreie Bauplätze voraus. Er prüft keine reale Insel, Wandgeometrie, Bauzeit, Inventargröße oder Servertransaktionen.
+Pro Lager mit Werkzeugen, Hütte und Feuer: 11 Stein, 2 Äste, 6 Fasern und 22 Holz. Mit `--einrichtung` kommen je Lager 5 Holz für die Truhe sowie 2 Holz und 6 Fasern für den Schlafsack hinzu. Zwei eingerichtete Lager brauchen zusammen 22 Stein, 4 Äste, 24 Fasern und 58 Holz. Ohne Bank, Brennstoff, Fackel und Nahrung. Der Test setzt verfügbare Ressourcen und zwei konfliktfreie Bauplätze voraus. Er prüft keine reale Insel, Wandgeometrie, Bauzeit, Inventargröße oder Servertransaktionen.
 
 ## Lokaler Grafiktest – 19.12.2026
 
@@ -143,20 +143,54 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 
 ## Beschluss vom 26.12.2026 – Steinwand
 
-- Unter **B → Aufrüsten** wird eine fertige eigene Holzwand, Türwand oder Fensterwand für 4 Bruchstein zur Steinwand. Lage, Öffnung und Dach bleiben. Die Aufrüstung gilt nur einmal. Abreißen gibt die Hälfte des Holzes und 2 Bruchstein zurück.
+- Unter **B → Aufrüsten** wird eine fertige eigene Holzwand, Türwand oder Fensterwand für 4 Stein zur Steinwand. Lage, Öffnung und Dach bleiben. Die Aufrüstung gilt nur einmal. Abreißen gibt die Hälfte des Holzes und 2 Stein zurück.
 
 ## Beschluss vom 26.12.2026 – Steinstufe und Fundament
 
-- Die zweite Baustufe ist Stein. Sichtbar sind große gesetzte Quader mit dunklen Fugen über die ganze Fläche von Wand, Türwand, Fensterwand, Eckpfosten, Fundament, Geschossdecke und Treppe. Tür- und Fensterwände behalten ihre Öffnung und die vorhandenen Einsätze.
-- Unter **B → Aufrüsten** werden auch fertige eigene Fahnenfundamente und Holzfundamente für 6 Bruchstein zum Steinfundament. Lage und Flagge bleiben. Die Geschossdecke darüber zeigt dieselben Quader und behält die Treppenöffnung. Abreißen gibt die Hälfte des Holzes und 3 Bruchstein zurück.
-- Unter **B → Aufrüsten** wird eine fertige eigene Ecktreppe, gerade Treppe oder Außentreppe für 5 Bruchstein zur Steintreppe. Lage, Lauf und Geländer bleiben. Abreißen gibt die Hälfte des Holzes und 2 Bruchstein zurück.
+- Die zweite Baustufe ist Stein. Wände, Türwände, Fensterwände und Eckpfosten zeigen dunkle gesetzte Quader mit dunklen Fugen. Fundament, Geschossdecke und Treppe zeigen hellere, etwas größere Bodenplatten, damit die Lauffläche von den Wänden ablesbar bleibt. Tür- und Fensterwände behalten ihre Öffnung und die vorhandenen Einsätze.
+- Unter **B → Aufrüsten** werden auch fertige eigene Fahnenfundamente und Holzfundamente für 6 Stein zum Steinfundament. Lage und Flagge bleiben. Die Geschossdecke darüber zeigt dieselben hellen Bodenplatten und behält die Treppenöffnung. Abreißen gibt die Hälfte des Holzes und 3 Stein zurück.
+- Unter **B → Aufrüsten** wird eine fertige eigene Ecktreppe, gerade Treppe oder Außentreppe für 5 Stein zur Steintreppe. Lage, Lauf und Geländer bleiben. Abreißen gibt die Hälfte des Holzes und 2 Stein zurück.
 
 ## Beschluss vom 27.12.2026 – Ein Fahnenfundament und Bauzonenabstand
 
 - Jeder Spieler darf gleichzeitig nur ein Fahnenfundament besitzen, einschließlich unfertigem Plan. Nach Abbruch oder Abriss kann ein neues gesetzt werden.
 - Fertige Bauflächen dürfen sich nicht überschneiden und halten 10 m Abstand. Unfertige Pläne reservieren weiterhin kein Gebiet. Die erste fertige Flagge gewinnt. Zu nahe Pläne entfallen und geben das eingezahlte Material am Bauplatz frei.
 
+## Beschluss vom 27.12.2026 – Bauauswahl vor und nach der Flagge
+
+- Solange der Spieler kein eigenes Fahnenfundament besitzt, zeigt **B** nur die Flagge. Nach dem Setzen des Plans, auch unfertig, erscheint die Flagge nicht mehr in der Auswahl. Nach Abbruch oder Abriss ist sie wieder das einzige Angebot.
+
+## Beschluss vom 27.12.2026 – Zaun und Palisade
+
+- Unter **B → Zäune & Tore** steht der **Zaun**. Das bisherige Stück **Holzzaun mit Draht** trägt diesen Namen. Die Palisade ist kein eigenes Bauteil mehr.
+- Ein Zaunstück ist 4 m lang, so lang wie zwei bisherige Palisaden. Unter **B → Aufrüsten** wird ein fertiger eigener Zaun für 3 Holz zur Palisade. Lage und Länge bleiben. Die Palisade zeigt zwei der bisherigen Palisadenstücke hintereinander. Eine zweite Aufrüstung ist nicht möglich. Beim Abreißen kommt die Hälfte des Holzes zurück.
+- Bereits gesetzte 2-m-Palisaden bleiben in gespeicherten Welten stehen.
+
+## Beschluss vom 27.12.2026 – Hochofen
+
+- Unter **B → Feuer & Licht** steht der Hochofen für 8 Stein. Er lässt sich nur draußen auf freiem Boden in der eigenen Baufläche setzen, rastet im Meterraster ein und dreht in 90°-Schritten. Fundament und Geschoss sind gesperrt.
+- Die Steine folgen der Quaderoptik der Steinwand, ohne zusätzliche Verzierung. Der Schornstein bleibt oben offen und ist innen verrußt. Der Feuerraum ist schwarz ausgekleidet. Aufbau wie beim Lagerfeuer: Plan setzen, Material einzahlen, fertiges Teil mit **F** öffnen.
+- Der fertige Hochofen hat 4 Eingänge, 1 Brennstoffplatz und 3 Ausgänge. Schmelzen und Brennen fehlen noch.
+
 ## Prüfprotokoll
+
+27.12.2026: **Stein statt Bruchstein und Kieselstein.** Der Rohstoff heißt durchgehend Stein. Steinwerkzeug und Spitzhacke brauchen Stein. Kieselstein spawnt nicht mehr; die kleinen Bodensteine bleiben Deko. Gespeicherte Kieselsteine werden zu Stein. Im Zweispielertest rennt der bauende Spieler, sobald der Weg lang genug ist. 128/128 Unity-EditMode-Tests und 7/7 Python-Tests bestanden. Dedicated Server und Client gebaut. Zweispielertest auf Seed 2031 bestanden.
+
+27.12.2026: **Heller Steinboden.** Fundament, Geschossdecke und Steintreppe zeigen etwas größere Platten, heller als die dunklen Wandquader und dunkler als die erste helle Fassung. Prüfclient gebaut, weil die Standardfassung noch lief.
+
+27.12.2026: **Bauauswahl vor und nach der Flagge.** Ohne eigenes Fahnenfundament zeigt **B** nur die Flagge. Nach dem gesetzten Plan, auch unfertig, fehlt die Flagge in der Auswahl. 126/126 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut. Zweispielertest auf Seed 2031 und Port 7778 bestanden.
+
+27.12.2026: **Schritte auf Holz und Stein.** Auf Gras bleiben die bisherigen Schritte. Fertige Holzfundamente, Holzdecken und Holztreppen spielen die Holzschritte aus der Klangbank, die Steinaufrüstung dieselben Flächen mit Betonschritten. Sprint und Ducken behalten eigene Lautstärke und Tonhöhe. 126/126 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut. Zweispielertest auf Seed 2031 und Port 7778 bestanden.
+
+27.12.2026: **Kiste und Fass mit Bretttiefe.** Die lange Lagerkiste und das Fass nutzen dieselbe Holzfaser und gefaste Brettkanten wie Boden und Wand. Die Kistenflächen hatten zuvor großteils zusammengeklappte UVs, deshalb fehlten Faser und Normalen. Das Fass zeigt eingezogene Daubenfugen und einen Deckel aus Brettern. Vorschauclient gebaut, weil die Standardfassung noch lief. Der volle Zweispielercheck entfiel, weil nur die Darstellung der beiden Lagermeshes geändert wurde.
+
+27.12.2026: **Aufhebbarer Stein.** Die größeren grauen Prop-Steine lassen sich mit **F** als Stein aufheben. Unaufhebbare mittlere Steine bleiben nicht liegen. Große Felsen liefern Stein weiter nur mit der Spitzhacke.
+
+27.12.2026: **Dunkle Kiesel.** Die hellen Kiesel entfallen. Die kleinen dunkelgrauen Bodensteine sind die aufhebbaren Kiesel; unaufhebbare kleine Steine bleiben nicht liegen. Stein bleibt unverändert.
+
+27.12.2026: **Lagerkiste zurückgestellt.** Die Lagerkiste steht nicht mehr unter **B → Lager**. Bereits gesetzte Kisten bleiben in gespeicherten Welten stehen und lassen sich weiter öffnen.
+
+27.12.2026: **Holzfass.** Unter **B → Lager** steht neben dem Metall-Lagerfass ein Holzfass aus Dauben und Eisenreifen. Es hat dasselbe Format, 20 Plätze und kostet 3 Holz. Die Dauben nutzen dieselbe Holzfaser wie Wände und Boden. 121/121 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut. Zweispielertest auf Seed 2031 bestanden. Der lokale Spielstand 2031-2000 ist danach geleert.
 
 27.12.2026: **Ein Fahnenfundament und 10 m Bauzonenabstand.** Jeder Spieler hält gleichzeitig nur ein Fahnenfundament, einschließlich unfertigem Plan. Fertige Bauflächen halten 10 m Abstand. 121/121 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief. Zweispielertest auf Seed 2031 und Port 7778 bestanden.
 
@@ -166,7 +200,7 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 
 27.12.2026: **Steindecke mit Treppenloch.** Die Steingeschossdecke lässt dieselbe Treppenöffnung frei wie die Holzdecke. 119/119 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut.
 
-27.12.2026: **Helle Quader und Steintreppe.** Die Steinstufe ist etwas heller. Fertige Holztreppen rüsten für 5 Bruchstein zur Steintreppe auf. 119/119 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief.
+27.12.2026: **Helle Quader und Steintreppe.** Die Steinstufe ist etwas heller. Fertige Holztreppen rüsten für 5 Stein zur Steintreppe auf. 119/119 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief.
 
 27.12.2026: **Quaderwand.** Die Steinstufe zeigt große gesetzte Quader mit dunklen Fugen über Wand, Türwand, Fensterwand, Eckpfosten, Fundament und Geschossdecke. 118/118 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut, weil die Vorschaufassung noch lief.
 
@@ -176,13 +210,13 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 
 26.12.2026: **Steinstufe.** Fertige Holzwände und Holzfundamente rüsten auf gesetzte Feldsteine auf. Sichtbar sind `SM_Stone_Wall_Lvl_1` und `SM_Stone_Floor_Lvl_1`. 118/118 Unity-EditMode-Tests bestanden. Dedicated Server und Vorschauclient gebaut, weil die Standardfassung noch lief.
 
-26.12.2026: **Steinwand.** Unter **B → Aufrüsten** wird eine fertige eigene Holzwand, Türwand oder Fensterwand für 4 Bruchstein zur Steinwand. 117/117 Unity-EditMode-Tests bestanden. Dedicated Server und Vorschauclient gebaut, weil die Standardfassung noch lief.
+26.12.2026: **Steinwand.** Unter **B → Aufrüsten** wird eine fertige eigene Holzwand, Türwand oder Fensterwand für 4 Stein zur Steinwand. 117/117 Unity-EditMode-Tests bestanden. Dedicated Server und Vorschauclient gebaut, weil die Standardfassung noch lief.
 
 26.12.2026: **Leeres Pistolenmagazin.** Ein Trockenabzug ohne Patrone klickt und zeigt keine Fehlermeldung. Sind noch Patronen da, lädt das Magazin nach. 116/116 Unity-EditMode-Tests bestanden. Vorschauclient und Vorschauserver gebaut, weil die Standardfassung noch lief.
 
 26.12.2026: **Playtest ohne Jagd.** Der Zweispieler-Check jagt kein Reh mehr. Nach der Werkzeugkette sammelt Slot 1 direkt das Bauholz. EditMode-Tests zur Jagd bleiben.
 
-26.12.2026: **Playtest-Hütte 2×2.** Der Zweispieler-Check baut nach dem Fahnenfundament drei weitere Holzfundamente, schließt das 2×2-Haus und setzt die Lagerkiste auf das Westfeld. Die Ecktreppe bleibt auf dem Fahnenfeld. Slot 0 prüft die geschlossene Tür von außen, geht nach dem Öffnen über den Nordgang zur Kiste und nimmt einen Bruchstein. 115/115 Unity-EditMode-Tests bestanden. Windows-Client und Dedicated Server gebaut. Zweispielertest auf Seed 2031 bestanden.
+26.12.2026: **Playtest-Hütte 2×2.** Der Zweispieler-Check baut nach dem Fahnenfundament drei weitere Holzfundamente, schließt das 2×2-Haus und setzt die Lagerkiste auf das Westfeld. Die Ecktreppe bleibt auf dem Fahnenfeld. Slot 0 prüft die geschlossene Tür von außen, geht nach dem Öffnen über den Nordgang zur Kiste und nimmt einen Stein. 115/115 Unity-EditMode-Tests bestanden. Windows-Client und Dedicated Server gebaut. Zweispielertest auf Seed 2031 bestanden.
 
 26.12.2026: **Sammeln bleibt flüssig.** Eingeblendete Funde schreiben ihre Materialien nicht mehr in jedem Bild neu. Der Server prüft die Gebäudesicht erst, wenn ein Fund in Reichweite liegt, und nur an den fertigen Bauteilen. Der Weltspeicher schreibt kompakt. Windows-Client und Dedicated Server gebaut.
 
@@ -242,13 +276,13 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 
 20.12.2026: **5.4 – Geschosse und Treppen.** 41/41 Unity-EditMode-Tests bestanden. Geprüft wurden vier unabhängige Geschosse, die Höhengrenze, alle drei Treppenvarianten, gedrehte Pläne und Teilzahlungen. Im Windows-Zweispielertest auf Seed 2031 stieg der Bauherr die Ecktreppe hinauf, errichtete oben eine Wand und einen Schlafsack, stieg hinunter und startete nach dem Tod oben neu. Die gerade Treppe und die Außentreppe wurden auf Platzierung, nicht im Laufversuch geprüft.
 
-20.12.2026: **5.3 – Holztruhe und Schlafsack.** 37/37 Unity-EditMode-Tests und 7/7 Python-Tests bestanden. Im Windows-Zweispielertest auf Seed 2031 wurden aus 35 Holz unter anderem eine Truhe und ein Schlafsack auf dem Fahnenfundament gebaut. 4 Holz blieben übrig. Die geschlossene Tür sperrte den fremden Zugriff. Bei offener Tür entnahm der Gast einen Bruchstein, die Änderung kam beim Besitzer an. Schließen der Tür entzog dem Gast den Zugriff. Nach dem Hungertod startete der Besitzer auf dem Schlafsack. Wechsel und blockierter Startpunkt im EditMode geprüft. Reguläre Spielnachrichten, keine manuelle Eingabeabnahme. Kein Speichern über das Serverende hinaus.
+20.12.2026: **5.3 – Holztruhe und Schlafsack.** 37/37 Unity-EditMode-Tests und 7/7 Python-Tests bestanden. Im Windows-Zweispielertest auf Seed 2031 wurden aus 35 Holz unter anderem eine Truhe und ein Schlafsack auf dem Fahnenfundament gebaut. 4 Holz blieben übrig. Die geschlossene Tür sperrte den fremden Zugriff. Bei offener Tür entnahm der Gast einen Stein, die Änderung kam beim Besitzer an. Schließen der Tür entzog dem Gast den Zugriff. Nach dem Hungertod startete der Besitzer auf dem Schlafsack. Wechsel und blockierter Startpunkt im EditMode geprüft. Reguläre Spielnachrichten, keine manuelle Eingabeabnahme. Kein Speichern über das Serverende hinaus.
 
 20.12.2026: **5.2 – Fahnenfundament und Hütte.** 32/32 Unity-EditMode-Tests, 6/6 Python-Tests und der Windows-Zweispielertest auf Seed 2031 bestanden. Geprüft wurden u. a. gedrehtes Raster, freistehende Fundamente, geteilte Kanten und Dachbildung über zwei Feldern. Im Spiel sammelte der Bauherr mit selbst gebauten Werkzeugen 25 Holz, bezahlte Fahnenfundament, Feuer, drei Wände und Eingang und behielt 1 Holz. Der Server verweigerte dem anderen Spieler die Türbedienung. Der Besitzer öffnete die Tür, ging hindurch und schloss sie. Außen- und Innenansicht im Client geprüft. Test über Spielnachrichten, keine manuelle Mausabnahme.
 
 20.12.2026: [Erster Basisbau](waldtest.md). 29/29 Unity-EditMode-Tests bestanden. Zwei Windows-Clients und ein Dedicated Server auf Seed 2031 bestätigten denselben Flaggen- und Feuerzustand. Die Flagge wurde in zwei Schritten bezahlt. Der fremde Client durfte weder einzahlen noch abbrechen, im fremden Kreis Feuer bauen oder eine überlappende Flagge errichten. Sein konkurrierender Plan wurde bei Fertigstellung entfernt. Rückgabe bereits eingezahlter Materialien am Plan im EditMode geprüft. Automatisierte Serveraktionen und Bilder, keine manuelle Eingabeabnahme.
 
-20.12.2026: [Herstellung und Abbau](waldtest.md). 26/26 Unity-EditMode-Tests und 6/6 Python-Planungstests bestanden. Windows-Client und Dedicated Server gebaut. Zweispielertest auf Seed 2031 bestanden: Nach der Beutelübergabe sammelte der zweite Spieler zwei weitere Kiesel, stellte das Steinwerkzeug beim Laufen über das Schließen des Inventars hinweg her, fertigte zwei Stiele, Spitzhacke und Axt und baute einen Felsen und einen Baum vollständig ab. Endbestand: drei Werkzeuge, ein Bruchstein und fünf Holz. Kein geschenktes Material. Nur zur Wegsuche erhält der Prüfclient Baum- und Felspositionen bis 32 m; die Aktionsreichweite bleibt 2,5 m. Getestet über reguläre Serveraktionen, nicht mit manuellen Mausklicks.
+20.12.2026: [Herstellung und Abbau](waldtest.md). 26/26 Unity-EditMode-Tests und 6/6 Python-Planungstests bestanden. Windows-Client und Dedicated Server gebaut. Zweispielertest auf Seed 2031 bestanden: Nach der Beutelübergabe sammelte der zweite Spieler zwei weitere Kiesel, stellte das Steinwerkzeug beim Laufen über das Schließen des Inventars hinweg her, fertigte zwei Stiele, Spitzhacke und Axt und baute einen Felsen und einen Baum vollständig ab. Endbestand: drei Werkzeuge, ein Stein und fünf Holz. Kein geschenktes Material. Nur zur Wegsuche erhält der Prüfclient Baum- und Felspositionen bis 32 m; die Aktionsreichweite bleibt 2,5 m. Getestet über reguläre Serveraktionen, nicht mit manuellen Mausklicks.
 
 20.12.2026: [Überleben im Waldtest](waldtest.md). 22/22 EditMode-Tests bestanden. Windows-Client und Dedicated Server gebaut. Zwei lokale Prüfläufe mit je zwei Clients auf Seed 2031 bestanden: Sprint und Ausdauer, Beere aus der Hotbar, beschleunigter Hungertod, leerer Respawn mit 25 % Sättigung, privater Richtungsmarker und vollständiges Plündern durch den zweiten Spieler. Die Prüfung nutzt Servernachrichten statt physischer Tastendrücke. Keine Echtzeitmessung über 30 Minuten.
 

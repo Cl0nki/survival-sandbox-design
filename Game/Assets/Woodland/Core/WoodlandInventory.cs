@@ -20,7 +20,8 @@ public readonly struct ItemStack
         Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow => 20,
         Item.Bullet => 24,
         Item.Torch or Item.Bandage => 5,
-        Item.Fibre or Item.Branch or Item.Pebble or Item.Wood or Item.Stone or Item.Handle => 50,
+        Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle => 50,
+        Item.Pebble => 50,
         _ => 0
     };
 
@@ -318,6 +319,59 @@ public sealed class WoodlandInventory
         {
             if (!WoodlandHearth.Allows(i,stack.Kind)) continue;
             Move(ref stack,ref hearth.Slots[i],stack.Count);
+        }
+        return stack.Count < before;
+    }
+
+    public BagResult Exchange(WoodlandFurnace furnace, BagAction action, int index, ItemStack expected)
+    {
+        if (furnace == null) return BagResult.Gone;
+        ref var held = ref slots[Cursor];
+        if (action == BagAction.Transfer && (uint)index < Size)
+        {
+            if (held.Count > 0) return BagResult.PutAway;
+            var stack = slots[index];
+            if (!StoreFurnace(furnace,ref stack)) return BagResult.Gone;
+            slots[index] = stack;
+            return BagResult.Ok;
+        }
+        index -= WoodlandChest.Start;
+        if ((uint)index >= WoodlandFurnace.Size) return BagResult.Gone;
+        ref var slot = ref furnace.Slots[index];
+        if (slot.Kind != expected.Kind || slot.Count != expected.Count) return BagResult.Gone;
+        if (action == BagAction.Transfer)
+        {
+            var result = Receive(slot);
+            if (result == BagResult.Ok) slot = default;
+            return result;
+        }
+        if (action != BagAction.Click && action != BagAction.Split) return BagResult.Gone;
+        bool half = action == BagAction.Split;
+        if (held.Count > 0)
+        {
+            if (!WoodlandFurnace.Allows(index,held.Kind)) return BagResult.Gone;
+            if (slot.Count == 0 || slot.Kind == held.Kind || half)
+                Move(ref held,ref slot,half ? 1 : held.Count);
+            else return BagResult.Gone;
+            return BagResult.Ok;
+        }
+        int amount = half ? (slot.Count+1)/2 : slot.Count;
+        if (slot.Count == 0) return BagResult.Ok;
+        if (Free(slot.Kind) < amount) return BagResult.Full;
+        origin = 0;
+        Move(ref slot,ref held,amount);
+        return BagResult.Ok;
+    }
+
+    static bool StoreFurnace(WoodlandFurnace furnace, ref ItemStack stack)
+    {
+        int before = stack.Count;
+        int start = stack.Kind == Item.Wood ? WoodlandFurnace.Fuel : 0;
+        for (int n=0; n<WoodlandFurnace.Size && stack.Count>0; n++)
+        {
+            int i = (start+n)%WoodlandFurnace.Size;
+            if (!WoodlandFurnace.Allows(i,stack.Kind)) continue;
+            Move(ref stack,ref furnace.Slots[i],stack.Count);
         }
         return stack.Count < before;
     }

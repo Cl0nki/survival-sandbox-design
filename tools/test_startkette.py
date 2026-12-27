@@ -7,12 +7,12 @@ from startkette import EINRICHTUNG, FAHNENFUNDAMENT, HUETTE, ROUTE, Schritt, pru
 class StartketteTests(unittest.TestCase):
     def test_bedarf_pro_lager(self):
         self.assertEqual(pruefen(), {
-            "Kiesel": 4, "Ast": 2, "Faser": 6, "Bruchstein": 7, "Holz": 22,
+            "Stein": 11, "Ast": 2, "Faser": 6, "Holz": 22,
         })
 
     def test_eingerichtetes_lager(self):
         self.assertEqual(pruefen(ROUTE + EINRICHTUNG), {
-            "Kiesel": 4, "Ast": 2, "Faser": 12, "Bruchstein": 7, "Holz": 29,
+            "Stein": 11, "Ast": 2, "Faser": 12, "Holz": 29,
         })
 
     def test_fahnenfundament_nur_einmal_und_dach_kostenlos(self):
@@ -28,7 +28,7 @@ class StartketteTests(unittest.TestCase):
             pruefen(route)
 
     def test_kein_abbau_ohne_werkzeug(self):
-        for material, werkzeug in [("Bruchstein", "Spitzhacke"), ("Holz", "Axt")]:
+        for material, werkzeug in [("Holz", "Axt")]:
             with self.subTest(material=material):
                 with self.assertRaisesRegex(ValueError, f"{werkzeug} fehlt"):
                     pruefen((Schritt("Test", {material: 1}),))

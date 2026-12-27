@@ -194,7 +194,11 @@ sealed class WoodlandHabitat
             if (pick < .014f && verge > 2.3f)
             {
                 if (gone == null || !gone(WoodlandRoots.Id(key.x,key.y,i)))
-                    art.Nature("Stump",x,y,z,yaw,.50f+scale*.45f);
+                {
+                    // Bury a tenth of the placed stump so the spreading roots sit in the soil.
+                    float stump = .50f+scale*.45f;
+                    art.Nature("Stump",x,surface-art.NatureHeight("Stump",stump)*.10f,z,yaw,stump);
+                }
             }
             else if (pick < .031f && verge > 3.1f)
                 art.Nature("Windfall",x,y-.09f,z,yaw,.47f+scale*.26f);
@@ -211,7 +215,7 @@ sealed class WoodlandHabitat
             else if (pick < .60f)
                 continue; // Collectible mushroom patches are planted by the server.
             else if (pick < .64f && verge > 1.1f)
-                art.Nature("RockMedium",x,surface-.13f*rock,z,yaw,(.43f+scale*.46f)*rock);
+                continue; // Collectible medium rocks are planted by the server.
             else if (pick < .74f)
                 art.Nature("RockSmallA",x,surface-.04f*rock,z,yaw,(.50f+scale*.50f)*rock);
             else

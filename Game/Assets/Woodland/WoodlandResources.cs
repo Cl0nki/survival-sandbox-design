@@ -18,7 +18,7 @@ sealed class WoodlandResources
 
     sealed class Patch
     {
-        public bool Generated, Foraged, Culled;
+        public bool Generated, Foraged, Culled, Pebbled, Stoned;
         public readonly Dictionary<int,ResourceNode> Nodes = new();
         public readonly List<ClearedObstacle> Cleared = new();
     }
@@ -40,13 +40,13 @@ sealed class WoodlandResources
         // Enough loose material to begin on either side of the starting clearing.
         foreach (int side in new[] { -1, 1 })
         {
-            Plant(1.25f*side,layout.ClearingZ-1.35f,Item.Pebble);
+            Plant(1.25f*side,layout.ClearingZ-1.35f,Item.Stone);
             Plant(3.3f*side,layout.ClearingZ-.45f,Item.Branch);
             Plant(3.05f*side,layout.ClearingZ+1.55f,Item.Fibre);
             Plant(1.1f*side,layout.ClearingZ+1.95f,Item.Berries);
             for (int i=0; i<3; i++)
             {
-                Plant((4.5f+i*1.7f)*side,layout.ClearingZ-2+(float)random.NextDouble()*3,Item.Pebble);
+                Plant((4.5f+i*1.7f)*side,layout.ClearingZ-2+(float)random.NextDouble()*3,Item.Stone);
                 Plant((1.4f+i*2)*side,layout.ClearingZ+4+(float)random.NextDouble()*2,i==0 ? Item.Branch : Item.Fibre);
             }
         }
@@ -75,6 +75,8 @@ sealed class WoodlandResources
             saved.Add(new SavedPatch {
                 X = key.x, Z = key.y, Generated = (byte)(patch.Generated ? 1 : 0),
                 Foraged = (byte)(patch.Foraged ? 1 : 0),
+                Pebbled = (byte)(patch.Pebbled ? 1 : 0),
+                Stoned = (byte)(patch.Stoned ? 1 : 0),
                 Nodes = nodes.ToArray(), Cleared = cleared
             });
         }
@@ -108,9 +110,12 @@ sealed class WoodlandResources
             var patch = PatchAt(key);
             patch.Generated = patchSave.Generated != 0;
             patch.Foraged = patchSave.Foraged != 0;
+            patch.Pebbled = patchSave.Pebbled != 0;
+            patch.Stoned = patchSave.Stoned != 0;
             if (patchSave.Nodes != null)
             foreach (var node in patchSave.Nodes)
             {
+                if (node.Yield.Kind == (byte)Item.Pebble && node.Dropped == 0 && node.Loot == 0) continue;
                 patch.Nodes[node.Id] = new ResourceNode {
                     Id = node.Id, Position = node.Position, Yield = node.Yield.ToStack(),
                     Tool = (Item)node.Tool, Dropped = node.Dropped, Loot = node.Loot
@@ -209,7 +214,11 @@ sealed class WoodlandResources
             var key = new Vector2Int(x,z);
             var patch = PatchAt(key);
             if (!patch.Generated) Scatter(key,patch);
-            else Forage(key,patch);
+            else
+            {
+                Forage(key,patch);
+                Stones(key,patch);
+            }
             Crush(key,patch,site,refresh);
         }
     }
@@ -311,11 +320,26 @@ sealed class WoodlandResources
         patch.Foraged = true;
     }
 
+    void Stones(Vector2Int key, Patch patch)
+    {
+        if (patch.Stoned) return;
+        WoodlandStones.Each(layout,key.x,key.y,WoodlandWorld.Cell,
+            (x,z) => world.HidesRoot(x,z) || layout.EdgeDistance(x,z) < 1,
+            (x,z,_,_) =>
+            {
+                var point = new Vector3(x,world.Ground(x,z),z);
+                if (covered != null && covered(point)) return;
+                Plant(x,z,Item.Stone);
+            });
+        patch.Stoned = true;
+    }
+
     void Scatter(Vector2Int key, Patch patch)
     {
         world.Populate(key,patch.Nodes);
         patch.Generated = true;
         Forage(key,patch);
+        Stones(key,patch);
         for (int i=0; i<22; i++)
         {
             float x = WoodlandWorld.Cell*(key.x+(float)random.NextDouble());
@@ -325,7 +349,8 @@ sealed class WoodlandResources
             var point = new Vector3(x,world.Ground(x,z),z);
             if (covered != null && covered(point) || Crowded(patch,point)) continue;
             int roll = random.Next(10);
-            Plant(x,z,roll < 4 ? Item.Pebble : roll < 7 ? Item.Branch : roll < 9 ? Item.Fibre : Item.Berries);
+            if (roll < 4) continue; // Small stones stay decoration.
+            Plant(x,z,roll < 7 ? Item.Branch : roll < 9 ? Item.Fibre : Item.Berries);
         }
         if (covered == null) return;
         gone.Clear();
@@ -350,7 +375,11 @@ sealed class WoodlandResources
             var key = new Vector2Int(x,z);
             var patch = PatchAt(key);
             if (!patch.Generated) Scatter(key,patch);
-            else Forage(key,patch);
+            else
+            {
+                Forage(key,patch);
+                Stones(key,patch);
+            }
             foreach (var change in patch.Cleared)
                 if (observer.Cleared.Add(change.Id)) Send(net,client,change);
             foreach (var node in patch.Nodes.Values)
@@ -454,7 +483,11 @@ sealed class WoodlandResources
             var key = center + new Vector2Int(x,z);
             var patch = PatchAt(key);
             if (!patch.Generated) Scatter(key,patch);
-            else Forage(key,patch);
+            else
+            {
+                Forage(key,patch);
+                Stones(key,patch);
+            }
             if (!patch.Nodes.TryGetValue(id,out var node) || node.Tool == Item.None) continue;
             return HarvestNode(patch,key,node,bag,out received,out extra);
         }

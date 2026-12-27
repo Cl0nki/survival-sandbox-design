@@ -94,7 +94,8 @@ def unwrap_stone(obj, tile, flip=0):
     mesh = obj.data
     uv = ensure_uv(obj)
     u0, v0, u1, v1 = tile
-    inset = 0.012
+    tile_w = u1 - u0
+    tile_h = v1 - v0
     for poly in mesh.polygons:
         coords = [mesh.vertices[mesh.loops[i].vertex_index].co.copy() for i in poly.loop_indices]
         normal = poly.normal
@@ -110,9 +111,11 @@ def unwrap_stone(obj, tile, flip=0):
         miny, maxy = min(ys), max(ys)
         dx = max(maxx - minx, 1e-5)
         dy = max(maxy - miny, 1e-5)
-        # Thin side faces used to squash the whole tile, including the dark rim,
-        # into gray bars. Sample the inner face instead.
-        face_inset = 0.22 if min(dx, dy) < 0.18 else inset
+        # Keep every corner inside this tile. Absolute UV insets larger than the
+        # tile used to wrap onto the mortar band and leave flat grey faces.
+        frac = 0.22 if min(dx, dy) < 0.18 else 0.08
+        inset_u = tile_w * frac
+        inset_v = tile_h * frac
         for loop_index, (px, py) in zip(poly.loop_indices, pts):
             su = (px - minx) / dx
             sv = (py - miny) / dy
@@ -121,8 +124,8 @@ def unwrap_stone(obj, tile, flip=0):
             if flip & 2:
                 sv = 1 - sv
             uv[loop_index].uv = (
-                u0 + face_inset + su * (u1 - u0 - 2 * face_inset),
-                v0 + face_inset + sv * (v1 - v0 - 2 * face_inset),
+                u0 + inset_u + su * (tile_w - 2 * inset_u),
+                v0 + inset_v + sv * (tile_h - 2 * inset_v),
             )
 
 
@@ -311,36 +314,33 @@ def make_floor():
     backing = box("mortar", (0, 0, thick * 0.28), (size - 0.02, size - 0.02, thick * 0.56))
     unwrap_mortar(backing)
     pieces = [backing]
-    rows = [
-        (0.52, (0.62, 0.48, 0.70, 0.20)),
-        (0.46, (0.40, 0.68, 0.44, 0.48)),
-        (0.54, (0.74, 0.42, 0.56, 0.28)),
-        (0.48, (0.46, 0.60, 0.50, 0.44)),
+    # Mixed flagstones with turned neighbors, so long faces do not run parallel.
+    stones = [
+        (-1.000, -1.000, 0.50, 0.40),
+        (-0.472, -1.000, 0.392, 0.40),
+        (-1.000, -0.572, 0.36, 0.492),
+        (-0.612, -0.572, 0.532, 0.492),
+        (-0.052, -1.000, 0.40, 0.892),
+        (0.376, -1.000, 0.624, 0.42),
+        (0.376, -0.552, 0.624, 0.444),
+        (-1.000, -0.052, 0.56, 0.46),
+        (-1.000, 0.436, 0.56, 0.564),
+        (-0.412, -0.052, 0.332, 1.052),
+        (-0.052, -0.080, 0.48, 0.50),
+        (0.456, -0.080, 0.544, 0.36),
+        (0.456, 0.308, 0.544, 0.32),
+        (-0.052, 0.448, 0.40, 0.552),
+        (0.376, 0.656, 0.624, 0.344),
     ]
-    scale = (size - mortar * (len(rows) - 1)) / sum(row[0] for row in rows)
-    y = -size / 2
-    index = 0
-    for row_i, (raw_d, widths) in enumerate(rows):
-        row_d = raw_d * scale
-        usable = size - mortar * (len(widths) - 1)
-        sized = [usable * (w / sum(widths)) for w in widths]
-        if row_i % 2:
-            sized[0] *= 0.62
-            sized = [w * (usable / sum(sized)) for w in sized]
-        x = -size / 2
-        depth = row_d if row_i < len(rows) - 1 else (size / 2 - y)
-        for block_w in sized:
-            paver = box(
-                f"paver_{index}",
-                (x + block_w / 2, y + depth / 2, thick * 0.64),
-                (block_w, max(0.08, depth), thick * 0.70),
-            )
-            bevel(paver, 0.012)
-            unwrap_stone(paver, TILES[index % len(TILES)], index)
-            pieces.append(paver)
-            x += block_w + mortar
-            index += 1
-        y += depth + mortar
+    for index, (x, y, width, depth) in enumerate(stones):
+        paver = box(
+            f"paver_{index}",
+            (x + width / 2, y + depth / 2, thick * 0.64),
+            (width, depth, thick * 0.70),
+        )
+        bevel(paver, 0.012)
+        unwrap_stone(paver, TILES[index % len(TILES)], 0)
+        pieces.append(paver)
     floor = join(pieces, "SM_Stone_Floor_Lvl_1")
     return fit_bottom(floor)
 
@@ -409,6 +409,9 @@ def render(name, obj, front=False):
     if front:
         cam.location = (center.x, center.y - span * 1.85, center.z)
         cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
+    elif name.endswith("_top"):
+        cam.location = (center.x, center.y, center.z + span * 1.85)
+        cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
     else:
         cam.location = (center.x + span * 1.15, center.y - span * 1.45, center.z + span * 0.85)
         cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
@@ -426,6 +429,7 @@ out.mkdir(parents=True, exist_ok=True)
 preview.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 image = write_atlas(out / "Stone.png")
+floor_image = bpy.data.images.load(str(out / "StoneFloor.png")) if (out / "StoneFloor.png").exists() else image
 meshes = [
     ashlar_wall("SM_Stone_Wall_Lvl_1", 4.0, 2.85, 0.22),
     ashlar_wall("SM_Stone_Door_Lvl_1", 4.0, 2.85, 0.22, hole=(-0.70, 0.70, 0.0, 2.20)),
@@ -434,13 +438,13 @@ meshes = [
     make_pillar(),
 ]
 for mesh in meshes:
-    paint(mesh, image)
+    paint(mesh, floor_image if mesh.name.startswith("SM_Stone_Floor") else image)
 render("stone_wall_export", meshes[0])
 render("stone_wall_front", meshes[0], front=True)
 render("stone_door_export", meshes[1])
 render("stone_window_export", meshes[2])
 render("stone_floor_export", meshes[3])
-render("stone_floor_top", meshes[3], front=True)
+render("stone_floor_top", meshes[3])
 render("stone_pillar_export", meshes[4])
 
 for obj in meshes:

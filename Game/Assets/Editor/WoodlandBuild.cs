@@ -12,6 +12,7 @@ public static class WoodlandBuild
 
     public static void Client() => Build(StandaloneBuildSubtarget.Player, "Client/Woodland");
     public static void PreviewClient() => Build(StandaloneBuildSubtarget.Player, "PreviewClient/Woodland");
+    public static void PreviewCheck() => Build(StandaloneBuildSubtarget.Player, "PreviewCheck/Woodland");
     public static void Server() => Build(StandaloneBuildSubtarget.Server, "Server/WoodlandServer");
     public static void PreviewServer() => Build(StandaloneBuildSubtarget.Server, "PreviewServer/WoodlandServer");
 
@@ -20,6 +21,8 @@ public static class WoodlandBuild
         if (target == StandaloneBuildSubtarget.Player)
         {
             PreviewBuild.PrepareFoliage();
+            foreach (var pack in YardGeometry.CatalogPacks)
+                PreviewBuild.MakeReadable("Assets/Resources/Animpic/Survival/" + pack + ".fbx");
             PrepareBuildSurfaces();
         }
         const string ground = "Assets/Resources/WoodlandGround.mat";
@@ -61,8 +64,11 @@ public static class WoodlandBuild
     {
         PrepareAlbedo("Assets/Resources/Animpic/Survival/Wood.png", true);
         PrepareAlbedo("Assets/Resources/Animpic/Survival/Stone.png", false);
+        PrepareAlbedo("Assets/Resources/Animpic/Survival/StoneFloor.png", false);
+        PrepareAlbedo("Assets/Resources/Animpic/Survival/Furnace.png", false);
         PrepareNormal("Assets/Resources/Animpic/Survival/WoodN.png");
         PrepareNormal("Assets/Resources/Animpic/Survival/StoneN.png");
+        PrepareNormal("Assets/Resources/Animpic/Survival/StoneFloorN.png");
     }
 
     static void PrepareAlbedo(string path, bool repeat)
@@ -90,7 +96,7 @@ public static class WoodlandBuild
         if (!File.Exists(path)) return;
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (!importer) return;
-        var wrap = path.Contains("StoneN") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        var wrap = path.Contains("Stone") && path.Contains("N.png") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         bool dirty = importer.textureType != TextureImporterType.NormalMap
             || importer.wrapMode != wrap
             || importer.sRGBTexture

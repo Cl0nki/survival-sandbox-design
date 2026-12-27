@@ -210,7 +210,8 @@ public sealed class WoodlandSession : MonoBehaviour
         });
         Listen<ResourceNode>(net, (from,msg) =>
         {
-            if (from == NetworkManager.ServerClientId) gathering?.Accept(msg);
+            if (from != NetworkManager.ServerClientId) return;
+            gathering?.Accept(msg);
         });
         Listen<DeerState>(net, (from,msg) =>
         {

@@ -379,8 +379,8 @@ sealed class WoodlandCraftUI
         Item.Bow => "Aus Holz und Pflanzenfasern. Länger zielen schießt weiter.",
         Item.Spear => "Steinwerkzeug auf einem Stiel. Beide Teile werden verbraucht.",
         Item.Arrow => "Drei Pfeile aus Holz und Pflanzenfasern.",
-        Item.Pistol => "Jagdpistole aus Bruchstein, Holz, Stiel und Fasern. Die Kugel fliegt sichtbar.",
-        Item.Bullet => "Vier Patronen aus Bruchstein und Pflanzenfasern.",
+        Item.Pistol => "Jagdpistole aus Stein, Holz, Stiel und Fasern. Die Kugel fliegt sichtbar.",
+        Item.Bullet => "Vier Patronen aus Stein und Pflanzenfasern.",
         _ => ""
     };
 }

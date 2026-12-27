@@ -18,7 +18,7 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 | **Linksklick** | In Blickrichtung schlagen. Der Schlag trifft, was die Werkzeug- oder Waffenbewegung berührt: Felsen mit der Spitzhacke, Bäume, Wurzeln und kleine Bäume mit der Axt, Rehe, Wildschweine, Hasen und andere Spieler im Nahkampf, Kadaver mit dem Steinwerkzeug. Halten wiederholt den Schlag. Mit gezogenem Bogen den Pfeil lösen; kürzer halten schießt kürzer. Mit der Jagdpistole feuern. Weitere Aktionen je nach Ausrüstung: reparieren, aufrüsten, platzieren |
 | **Rechte Maustaste** | Mit ausgerüstetem Bogen zielen und die Sehne ziehen. Länger halten gibt dem Pfeil mehr Reichweite. Mit der Jagdpistole zielen. Beim Bauen abbrechen; im Inventar halben Stapel / ein Stück |
 | **R** | Jagdpistole nachladen. Beim Bauen drehen |
-| **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer oder Grill öffnen, eigenen Schlafsack als Startpunkt wählen, Tür. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
+| **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer, Grill oder Hochofen öffnen, eigenen Schlafsack als Startpunkt wählen, Tür. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
 | **1–0** | Hotbar-Slot wählen; bei Waldbeeren oder Fleisch essen, bei einem Verband im Stillstand heilen. Eine Fackel leuchtet nur im gewählten Platz |
 | **Enter** | Nach dem Tod am aktiven Schlafsack neu starten, sonst nahe der Startlichtung |
 
@@ -52,8 +52,8 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 
 | Taste | Aktion |
 | --- | --- |
-| **B** | Bauauswahl öffnen / schließen, eigene Bauflächen anzeigen. Jeder Spieler hat gleichzeitig nur ein Fahnenfundament. Fertige Bauflächen halten 10 m Abstand. **Aufrüsten** rüstet eine fertige Holzwand für 4 Bruchstein zur Steinwand, ein fertiges Holzfundament für 6 Bruchstein zum Steinfundament und eine fertige Holztreppe für 5 Bruchstein zur Steintreppe auf |
-| **Linksklick** | Bauteil auswählen und Plan setzen. Holzfundament im Fahnenraster, Wand an einer Bodenkante. Zaun und Palisade: halten und ziehen legt eine Reihe |
+| **B** | Bauauswahl öffnen / schließen, eigene Bauflächen anzeigen. Ohne eigenes Fahnenfundament steht dort nur die Flagge. Mit Flagge, auch als unfertigem Plan, fehlt sie in der Auswahl. Jeder Spieler hat gleichzeitig nur ein Fahnenfundament. Fertige Bauflächen halten 10 m Abstand. **Aufrüsten** rüstet eine fertige Holzwand für 4 Stein zur Steinwand, ein fertiges Fundament für 6 Stein zum Steinfundament, eine fertige Holztreppe für 5 Stein zur Steintreppe und einen fertigen Zaun für 3 Holz zur Palisade auf |
+| **Linksklick** | Bauteil auswählen und Plan setzen. Fundament im Fahnenraster, Wand an einer Bodenkante. Zaun: halten und ziehen legt eine Reihe |
 | **B → Wände**, dann **Linksklick** | Aktion wählen und an fertiger eigener Wand bestätigen: Öffnung ausschneiden, Tür, Scheibe oder Gitter einsetzen, Einsatz ausbauen oder leere Öffnung für 1 Holz verschließen |
 | **Rechtsklick** | Vorschau abbrechen, ohne Vorschau Baumodus schließen |
 | **R** / **Shift+R** | Fahnenfundament, Feuer, Truhe oder Schlafsack um 45° drehen / rückwärts drehen, Treppen um 90° im Hausraster |

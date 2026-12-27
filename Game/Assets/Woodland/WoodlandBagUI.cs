@@ -16,7 +16,7 @@ sealed class WoodlandBagUI
             if (keyboard[Digits[i]].wasPressedThisFrame) return i;
         return -1;
     }
-    readonly VisualElement layer, contents, inventory, chest, hearth;
+    readonly VisualElement layer, contents, inventory, chest, hearth, furnace;
     public readonly WoodlandHud Hud;
     public readonly WoodlandBuildUI Build;
     public readonly WoodlandDebugUI Overlay;
@@ -28,6 +28,9 @@ sealed class WoodlandBagUI
     readonly VisualElement[] fireCells = new VisualElement[WoodlandHearth.Size];
     readonly Image[] fireIcons = new Image[WoodlandHearth.Size];
     readonly Label[] fireCounts = new Label[WoodlandHearth.Size];
+    readonly VisualElement[] kilnCells = new VisualElement[WoodlandFurnace.Size];
+    readonly Image[] kilnIcons = new Image[WoodlandFurnace.Size];
+    readonly Label[] kilnCounts = new Label[WoodlandFurnace.Size];
     readonly Label capacity, prompt, notice, chestCapacity, fireStatus, fireToggle, cookFill;
     readonly System.Action<SiteRequest> build;
     readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
@@ -41,8 +44,8 @@ sealed class WoodlandBagUI
     public BagState State { get; private set; }
 
     public static string Name(Item item) => item switch {
-        Item.Pebble => "Kieselstein", Item.Branch => "Ast", Item.Fibre => "Pflanzenfasern",
-        Item.Berries => "Waldbeeren", Item.Wood => "Holz", Item.Stone => "Bruchstein",
+        Item.Branch => "Ast", Item.Fibre => "Pflanzenfasern",
+        Item.Berries => "Waldbeeren", Item.Wood => "Holz", Item.Stone => "Stein",
         Item.Axe => "Axt", Item.Pick => "Spitzhacke", Item.StoneTool => "Steinwerkzeug",
         Item.Handle => "Stiel", Item.Torch => "Fackel", Item.CookedBerries => "Gebratene Beeren",
         Item.Bandage => "Verband", Item.Meat => "Rohes Fleisch", Item.CookedMeat => "Gebratenes Fleisch",
@@ -84,7 +87,6 @@ sealed class WoodlandBagUI
         var chestHeader = Add<VisualElement>(chest,"heading");
         Add<Label>(chestHeader,"title").text = "Holztruhe";
         chestCapacity = Add<Label>(chestHeader,"capacity");
-        Add<Label>(chest,"detail").text = "Shift + Klick   ·   Stapel verschieben";
         Add<VisualElement>(chest,"rule");
         Show(chest,false);
         hearth = Add<VisualElement>(inventory,"recipes");
@@ -108,6 +110,29 @@ sealed class WoodlandBagUI
         fireToggle = Add<Label>(hearth,"hearth-toggle");
         fireToggle.text = "Anzünden";
         Show(hearth,false);
+        furnace = Add<VisualElement>(inventory,"recipes");
+        furnace.AddToClassList("hearth");
+        var kilnHeader = Add<VisualElement>(furnace,"heading");
+        Add<Label>(kilnHeader,"title").text = "Hochofen";
+        Add<Label>(kilnHeader,"capacity").text = "kalt";
+        Add<Label>(furnace,"detail").text = "Vier Eingänge, ein Brennstoffplatz, drei Ausgänge. Noch ohne Funktion.";
+        Add<VisualElement>(furnace,"rule");
+        void KilnRow(string title, int start, int count)
+        {
+            Add<Label>(furnace,"hearth-label").text = title;
+            var row = Add<VisualElement>(furnace,"hearth-row");
+            for (int i=0; i<count; i++)
+            {
+                int slot = start+i;
+                kilnCells[slot] = Add<VisualElement>(row,"slot");
+                kilnIcons[slot] = Add<Image>(kilnCells[slot],"icon");
+                kilnCounts[slot] = Add<Label>(kilnCells[slot],"count");
+            }
+        }
+        KilnRow("Eingang",0,WoodlandFurnace.Inputs);
+        KilnRow("Brennstoff",WoodlandFurnace.Fuel,1);
+        KilnRow("Ausgang",WoodlandFurnace.Output,WoodlandFurnace.Outputs);
+        Show(furnace,false);
         VisualElement row = null;
         for (int i=0; i<Total; i++)
         {
@@ -142,11 +167,13 @@ sealed class WoodlandBagUI
         bool station = State.Chest != 0;
         bool bench = station && WoodlandBuildCatalog.Workbench(State.Station);
         bool fire = station && WoodlandBuildCatalog.Hearth(State.Station);
-        bool store = station && !bench && !fire;
+        bool kiln = station && WoodlandBuildCatalog.Furnace(State.Station);
+        bool store = station && !bench && !fire && !kiln;
         craft.UseBench(bench);
         craft.SetOpen(open && (!station || bench));
         Show(chest,open && store);
         Show(hearth,open && fire);
+        Show(furnace,open && kiln);
         Show(prompt,false);
         PaintHover(hovered,false);
         hovered = drag = previous = -1;
@@ -173,6 +200,7 @@ sealed class WoodlandBagUI
         if (queued != Item.None) Request(BagAction.Craft,(int)queued);
         int used = 0, stored = 0;
         bool fire = WoodlandBuildCatalog.Hearth(state.Station);
+        bool kiln = WoodlandBuildCatalog.Furnace(state.Station);
         for (int i=0; i<state.Slots.Length; i++)
         {
             var stack = state.Slots[i];
@@ -189,6 +217,11 @@ sealed class WoodlandBagUI
             {
                 fireIcons[slot].image = pictures[(int)stack.Kind];
                 fireCounts[slot].text = stack.Count > 1 ? stack.Count.ToString() : "";
+            }
+            if (kiln && (uint)slot < WoodlandFurnace.Size)
+            {
+                kilnIcons[slot].image = pictures[(int)stack.Kind];
+                kilnCounts[slot].text = stack.Count > 1 ? stack.Count.ToString() : "";
             }
         }
         capacity.text = $"{used} / {Bar}";
@@ -281,6 +314,7 @@ sealed class WoodlandBagUI
             pointer = PanelPoint(mouse.position.ReadValue());
             bool bench = WoodlandBuildCatalog.Workbench(State.Station);
             bool fire = WoodlandBuildCatalog.Hearth(State.Station);
+            bool kiln = WoodlandBuildCatalog.Furnace(State.Station);
             if (State.Chest == 0 || bench)
             {
                 craft.Hover(pointer);
@@ -304,8 +338,13 @@ sealed class WoodlandBagUI
                 for (int i=0; i<WoodlandHearth.Size; i++)
                     if (fireCells[i].worldBound.Contains(pointer)) { over = WoodlandChest.Start+i; break; }
             }
+            if (kiln)
+            {
+                for (int i=0; i<WoodlandFurnace.Size; i++)
+                    if (kilnCells[i].worldBound.Contains(pointer)) { over = WoodlandChest.Start+i; break; }
+            }
             for (int i=0; i<State.Slots.Length; i++)
-                if (over < 0 && i != Cursor && i < cells.Length && !(fire && i > Cursor) && cells[i].worldBound.Contains(pointer))
+                if (over < 0 && i != Cursor && i < cells.Length && !((fire || kiln) && i > Cursor) && cells[i].worldBound.Contains(pointer))
                 { over = i; break; }
             cells[Cursor].style.left = pointer.x-28;
             cells[Cursor].style.top = pointer.y-28;
@@ -365,6 +404,8 @@ sealed class WoodlandBagUI
         int slot = index-WoodlandChest.Start;
         if (WoodlandBuildCatalog.Hearth(State.Station) && (uint)slot < WoodlandHearth.Size)
             fireCells[slot].EnableInClassList("hovered",on);
+        else if (WoodlandBuildCatalog.Furnace(State.Station) && (uint)slot < WoodlandFurnace.Size)
+            kilnCells[slot].EnableInClassList("hovered",on);
         else if (index < cells.Length) cells[index].EnableInClassList("hovered",on);
     }
 }

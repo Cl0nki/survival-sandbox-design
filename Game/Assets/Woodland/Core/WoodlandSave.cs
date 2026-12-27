@@ -14,6 +14,7 @@ public struct SavedStack
     public ItemStack ToStack()
     {
         var kind = (Item)Kind;
+        if (kind == Item.Pebble) kind = Item.Stone;
         int limit = ItemStack.Limit(kind);
         if (kind == Item.None || Count == 0 || limit <= 0) return default;
         return new ItemStack(kind,Math.Min(Count,limit));
@@ -71,7 +72,7 @@ public sealed class SavedClear
 public sealed class SavedPatch
 {
     public int X, Z;
-    public byte Generated, Foraged;
+    public byte Generated, Foraged, Pebbled, Stoned;
     public SavedNode[] Nodes;
     public SavedClear[] Cleared;
 }

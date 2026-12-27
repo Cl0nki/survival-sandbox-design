@@ -42,6 +42,8 @@ jobs = [
     (models / "Trees" / "Dried" / "SM_Dried_Wood_LOD.fbx", ("SM_Dried_Wood_LOD1",), "Snag"),
     (models / "Trees" / "Fallen" / "SM_Fallen_Tree_LOD.fbx", ("SM_Fallen_Tree_LOD1",), "Windfall"),
     (models / "Trunks" / "SM_Branchs_01_LOD.fbx", ("SM_Branch_01_LOD1",), "Branch"),
+    # Collectible stick: thicker broken limb, distinct from the thin ground twigs.
+    (models / "Trunks" / "SM_Branchs_02_LOD.fbx", ("SM_Branch_02_LOD0",), "Limb"),
     (models / "Bushe" / "SM_Fern_02.fbx", ("SM_Fern_02",), "BroadFern"),
     (models / "SM_Wild_Flower_01.fbx", ("SM_Wild_Flower_01",), "Wildflower"),
     # Foliage cards only. The berry atlas would read as a second fruit bush.

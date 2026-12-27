@@ -32,6 +32,7 @@ public static class PreviewBuild
             var settings = new SerializedObject(pipeline);
             settings.FindProperty("m_MainLightShadowmapResolution").intValue = 4096;
             settings.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            settings.FindProperty("m_SoftShadowQuality").intValue = 3;
             settings.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.CreateAsset(pipeline, "Assets/YardPipeline.asset");
         }
@@ -95,7 +96,7 @@ public static class PreviewBuild
             KeepAlpha(texture);
     }
 
-    static void MakeReadable(string path)
+    internal static void MakeReadable(string path)
     {
         if (!File.Exists(path)) return;
         var importer = (ModelImporter)AssetImporter.GetAtPath(path);

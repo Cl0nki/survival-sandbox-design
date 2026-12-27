@@ -94,6 +94,42 @@ sealed class WoodlandGathering
             Cap(.17f,.10f,142,.33f);
             Cap(-.15f,.08f,248,.29f);
         }
+        bool wildStone = false;
+        if (kind == Item.Stone)
+        {
+            // Same medium rocks as the former forest scatter. Dropped Stein stays a little smaller.
+            string mesh = art.HasNatureMesh("RockMedium") ? "RockMedium"
+                : art.HasNatureMesh("RockSmallB") ? "RockSmallB" : null;
+            var stone = mesh == null ? null : art.ShowNature(model.transform,mesh);
+            if (stone)
+            {
+                wildStone = true;
+                const float rock = WoodlandWorld.RockScale;
+                float size = (wild ? .43f+.5f*.46f : .38f+.5f*.30f)*rock;
+                stone.transform.localScale = Vector3.one*size;
+                var bounds = stone.GetComponentInChildren<MeshRenderer>().bounds;
+                // Match the former habitat sink so the pickup keeps the prop silhouette.
+                stone.transform.localPosition = new Vector3(0,.004f-.13f*rock-bounds.min.y,0);
+            }
+        }
+        bool wildBranch = false;
+        if (kind == Item.Branch)
+        {
+            // Pack limb with a broken butt and forks; thin scatter twigs stay decoration.
+            string mesh = art.HasNatureMesh("Limb") ? "Limb"
+                : art.HasNatureMesh("Branch") ? "Branch" : null;
+            var limb = mesh == null ? null : art.ShowNature(model.transform,mesh);
+            if (limb)
+            {
+                wildBranch = true;
+                var bounds = limb.GetComponentInChildren<MeshRenderer>().bounds;
+                float longest = Mathf.Max(bounds.size.x,Mathf.Max(bounds.size.y,bounds.size.z));
+                float scale = 1.48f/Mathf.Max(.001f,longest);
+                limb.transform.localScale = Vector3.one*scale;
+                limb.transform.localPosition = -new Vector3(bounds.center.x,bounds.min.y,bounds.center.z)*scale
+                    + Vector3.down*.02f;
+            }
+        }
         if (Dress(model.transform,kind,wild))
         {
             model.SetActive(false);
@@ -112,9 +148,9 @@ sealed class WoodlandGathering
                     art.Box(x,.34f,0,.09f,.08f,.48f,0xe8b451);
                 }
                 break;
-            case Item.Pebble:
             case Item.Stone:
-                Shape(art.Stone,new(0,.04f,0),new(.32f,.29f,.26f),kind==Item.Pebble ? 0xb7afa0 : 0x7b736d);
+                if (wildStone) break;
+                Shape(art.Stone,new(0,.04f,0),new(.32f,.29f,.26f),0x7b736d);
                 Shape(art.Stone,new(.24f,.02f,.11f),new(.14f,.14f,.11f),0x928b80);
                 break;
             case Item.Fibre:
@@ -158,6 +194,7 @@ sealed class WoodlandGathering
                 Shape(art.Crown,new(.03f,.78f,0),new(.07f,.16f,.07f),0xffd27a);
                 break;
             case Item.Branch:
+                if (wildBranch) break;
                 // Weathered fir-biome wood, matching stumps and fallen branches.
                 art.Box(0,.16f,0,1.14f,.13f,.12f,0x5c4a3c,18);
                 art.Box(.18f,.15f,.14f,.5f,.10f,.09f,0x534338,-39);
@@ -385,7 +422,13 @@ sealed class WoodlandGathering
         foreach (int id in fading)
         {
             bool visible = Nodes.ContainsKey(id);
-            var fade = fades[id];
+            if (!fades.TryGetValue(id, out var fade))
+            {
+                if (visible) continue;
+                Object.Destroy(objects[id]);
+                objects.Remove(id);
+                continue;
+            }
             fade.Set(WoodlandSight.Fade(fade.Alpha,visible,Time.deltaTime));
             if (visible || fade.Alpha > 0) continue;
             Object.Destroy(objects[id]);
