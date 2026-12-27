@@ -17,7 +17,11 @@ public static class WoodlandBuild
 
     static void Build(StandaloneBuildSubtarget target, string path)
     {
-        if (target == StandaloneBuildSubtarget.Player) PreviewBuild.PrepareFoliage();
+        if (target == StandaloneBuildSubtarget.Player)
+        {
+            PreviewBuild.PrepareFoliage();
+            PrepareBuildSurfaces();
+        }
         const string ground = "Assets/Resources/WoodlandGround.mat";
         if (!File.Exists(ground))
             AssetDatabase.CreateAsset(new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit")),ground);
@@ -51,5 +55,53 @@ public static class WoodlandBuild
                 throw new Exception($"{target}: {report.summary.result}");
         }
         finally { PlayerSettings.productName = previous; }
+    }
+
+    static void PrepareBuildSurfaces()
+    {
+        PrepareAlbedo("Assets/Resources/Animpic/Survival/Wood.png", true);
+        PrepareAlbedo("Assets/Resources/Animpic/Survival/Stone.png", false);
+        PrepareNormal("Assets/Resources/Animpic/Survival/WoodN.png");
+        PrepareNormal("Assets/Resources/Animpic/Survival/StoneN.png");
+    }
+
+    static void PrepareAlbedo(string path, bool repeat)
+    {
+        if (!File.Exists(path)) return;
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (!importer) return;
+        var wrap = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+        bool dirty = importer.textureType != TextureImporterType.Default
+            || importer.wrapMode != wrap
+            || importer.sRGBTexture != true
+            || importer.mipmapEnabled != true
+            || importer.textureCompression != TextureImporterCompression.Uncompressed;
+        if (!dirty) return;
+        importer.textureType = TextureImporterType.Default;
+        importer.wrapMode = wrap;
+        importer.sRGBTexture = true;
+        importer.mipmapEnabled = true;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.SaveAndReimport();
+    }
+
+    static void PrepareNormal(string path)
+    {
+        if (!File.Exists(path)) return;
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (!importer) return;
+        var wrap = path.Contains("StoneN") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        bool dirty = importer.textureType != TextureImporterType.NormalMap
+            || importer.wrapMode != wrap
+            || importer.sRGBTexture
+            || importer.mipmapEnabled != true
+            || importer.textureCompression != TextureImporterCompression.Uncompressed;
+        if (!dirty) return;
+        importer.textureType = TextureImporterType.NormalMap;
+        importer.wrapMode = wrap;
+        importer.sRGBTexture = false;
+        importer.mipmapEnabled = true;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.SaveAndReimport();
     }
 }

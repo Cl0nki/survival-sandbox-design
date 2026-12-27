@@ -87,10 +87,10 @@ def ensure_uv(obj):
 def unwrap_mortar(obj):
     uv = ensure_uv(obj)
     for loop in uv:
-        loop.uv = (0.02, 0.02)
+        loop.uv = (0.006, 0.006)
 
 
-def unwrap_stone(obj, tile):
+def unwrap_stone(obj, tile, flip=0):
     mesh = obj.data
     uv = ensure_uv(obj)
     u0, v0, u1, v1 = tile
@@ -110,12 +110,19 @@ def unwrap_stone(obj, tile):
         miny, maxy = min(ys), max(ys)
         dx = max(maxx - minx, 1e-5)
         dy = max(maxy - miny, 1e-5)
+        # Thin side faces used to squash the whole tile, including the dark rim,
+        # into gray bars. Sample the inner face instead.
+        face_inset = 0.22 if min(dx, dy) < 0.18 else inset
         for loop_index, (px, py) in zip(poly.loop_indices, pts):
             su = (px - minx) / dx
             sv = (py - miny) / dy
+            if flip & 1:
+                su = 1 - su
+            if flip & 2:
+                sv = 1 - sv
             uv[loop_index].uv = (
-                u0 + inset + su * (u1 - u0 - 2 * inset),
-                v0 + inset + sv * (v1 - v0 - 2 * inset),
+                u0 + face_inset + su * (u1 - u0 - 2 * face_inset),
+                v0 + face_inset + sv * (v1 - v0 - 2 * face_inset),
             )
 
 
@@ -128,6 +135,17 @@ def rock_luma(u, v):
 
 
 def write_atlas(path):
+    # Surface maps come from tools/build_surfaces.py so walls keep facet depth.
+    if path.exists() and (path.parent / "StoneN.png").exists():
+        TILES.clear()
+        cols, rows = 8, 8
+        tw, th, pad = 118, 110, 8
+        for row in range(rows):
+            for col in range(cols):
+                x0 = pad + col * (tw + pad)
+                y0 = pad + row * (th + pad)
+                TILES.append((x0 / ATLAS, y0 / ATLAS, (x0 + tw) / ATLAS, (y0 + th) / ATLAS))
+        return bpy.data.images.load(str(path))
     global ROCK
     rock = bpy.data.images.load(str(texture_src))
     rock.scale(ROCK_SIZE, ROCK_SIZE)
@@ -147,8 +165,8 @@ def write_atlas(path):
             put(x, y, 0.155, 0.16, 0.165)
 
     TILES.clear()
-    cols, rows = 4, 4
-    tw, th, pad = 236, 220, 16
+    cols, rows = 8, 8
+    tw, th, pad = 118, 110, 8
     for row in range(rows):
         for col in range(cols):
             index = row * cols + col
@@ -279,7 +297,7 @@ def ashlar_wall(name, width, height, thick, hole=None):
                     (sx1 - sx0, thick, sz1 - sz0),
                 )
                 bevel(stone, 0.016)
-                unwrap_stone(stone, TILES[index % len(TILES)])
+                unwrap_stone(stone, TILES[index % len(TILES)], index)
                 pieces.append(stone)
                 index += 1
             x += block_w + mortar
@@ -318,7 +336,7 @@ def make_floor():
                 (block_w, max(0.08, depth), thick * 0.70),
             )
             bevel(paver, 0.012)
-            unwrap_stone(paver, TILES[index % len(TILES)])
+            unwrap_stone(paver, TILES[index % len(TILES)], index)
             pieces.append(paver)
             x += block_w + mortar
             index += 1
@@ -344,7 +362,7 @@ def make_pillar():
             (width - inset, width - inset, block_h),
         )
         bevel(stone, 0.012)
-        unwrap_stone(stone, TILES[i % len(TILES)])
+        unwrap_stone(stone, TILES[i % len(TILES)], i)
         pieces.append(stone)
         z += block_h + mortar
     pillar = join(pieces, "SM_Stone_Pillar_Lvl_1")

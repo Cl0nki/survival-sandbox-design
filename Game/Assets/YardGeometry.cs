@@ -11,7 +11,13 @@ public sealed class YardGeometry
     readonly Material surface = Resources.Load<Material>("YardSurface");
     readonly Material leaves = Resources.Load<Material>("YardLeaves");
     readonly Dictionary<int, Material> colors = new();
+    readonly Dictionary<int, Material> timbers = new();
+    readonly HashSet<Material> timberMats = new();
     readonly Dictionary<Material, List<CombineInstance>> batches = new();
+    readonly Dictionary<Vector3Int, Mesh> planks = new();
+    readonly List<Mesh> scratch = new();
+    Texture2D woodMap, woodNormal, stoneNormal;
+    public bool UseTimber;
     readonly Dictionary<string, MeshFilter> props = new();
     readonly Dictionary<string, MeshFilter> nature = new();
     readonly Dictionary<string, Material> natureMats = new();
@@ -69,6 +75,7 @@ public sealed class YardGeometry
         var texture = Resources.Load<Texture2D>("Animpic/Survival/" + pack);
         if (!model || !texture) return;
         survivalMats[pack] = new Material(surface) { mainTexture = texture };
+        if (pack == "Stone") ApplyBump(survivalMats[pack], StoneNormal(), 1.55f);
         int count = 0;
         foreach (var part in model.GetComponentsInChildren<MeshFilter>(true))
         {
@@ -82,6 +89,7 @@ public sealed class YardGeometry
 
     public Material Paint(int c)
     {
+        if (UseTimber && TimberColor(c)) return Timber(c);
         if (!colors.TryGetValue(c, out var mat))
         {
             // Matte wood keeps a nearby torch from painting a sliding highlight on the floor.
@@ -91,8 +99,56 @@ public sealed class YardGeometry
         return mat;
     }
 
+    Material Timber(int c)
+    {
+        if (timbers.TryGetValue(c, out var mat)) return mat;
+        woodMap ??= Resources.Load<Texture2D>("Animpic/Survival/Wood");
+        woodNormal ??= Resources.Load<Texture2D>("Animpic/Survival/WoodN");
+        if (!woodMap) return PaintFlat(c);
+        mat = new Material(surface) { color = RGB(c), mainTexture = woodMap };
+        mat.SetTexture("_BaseMap", woodMap);
+        mat.SetFloat("_Smoothness", 0);
+        ApplyBump(mat, woodNormal, 1.65f);
+        timbers[c] = mat;
+        timberMats.Add(mat);
+        return mat;
+    }
+
+    Material PaintFlat(int c)
+    {
+        if (!colors.TryGetValue(c, out var mat))
+        {
+            colors[c] = mat = new Material(surface) { color = RGB(c) };
+            mat.SetFloat("_Smoothness", 0);
+        }
+        return mat;
+    }
+
+    static bool TimberColor(int c)
+    {
+        int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+        if (r < g || g < b) return false;
+        if (g < r * .48f || g > r * .73f) return false;
+        return r - b >= 18;
+    }
+
+    Texture2D StoneNormal() => stoneNormal ??= Resources.Load<Texture2D>("Animpic/Survival/StoneN");
+
+    public static void ApplyBump(Material mat, Texture2D normal, float scale)
+    {
+        if (!mat || !normal) return;
+        mat.SetTexture("_BumpMap", normal);
+        mat.SetFloat("_BumpScale", scale);
+        mat.EnableKeyword("_NORMALMAP");
+    }
+
     public void Place(Mesh mesh, Vector3 position, Vector3 scale, Material material, Quaternion rotation, int submesh = 0)
     {
+        if (mesh == Cube && submesh == 0 && timberMats.Contains(material))
+        {
+            mesh = Plank(scale, position);
+            scale = Vector3.one;
+        }
         var matrix = Matrix4x4.TRS(position, rotation, scale);
         if (emitInstance != null)
         {
@@ -280,10 +336,137 @@ public sealed class YardGeometry
         {
             var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             mesh.CombineMeshes(pair.Value.ToArray());
+            if (timberMats.Contains(pair.Key) || pair.Key && pair.Key.GetTexture("_BumpMap"))
+                mesh.RecalculateTangents();
             Display(group, name, mesh, pair.Key);
         }
+        foreach (var mesh in scratch) Object.Destroy(mesh);
+        scratch.Clear();
         batches.Clear();
         return group;
+    }
+
+    Mesh Plank(Vector3 size, Vector3 position)
+    {
+        var key = new Vector3Int(
+            Mathf.Max(1, Mathf.RoundToInt(size.x * 200f)),
+            Mathf.Max(1, Mathf.RoundToInt(size.y * 200f)),
+            Mathf.Max(1, Mathf.RoundToInt(size.z * 200f)));
+        if (!planks.TryGetValue(key, out var source))
+        {
+            source = BuildPlank(size);
+            planks[key] = source;
+        }
+        var mesh = Object.Instantiate(source);
+        var uv = mesh.uv;
+        float ox = Mathf.Repeat(position.x * .37f + position.y * .19f + position.z * .23f, 1f);
+        float oy = Mathf.Repeat(position.z * .41f + position.x * .11f + position.y * .07f, 1f);
+        for (int i = 0; i < uv.Length; i++) uv[i] += new Vector2(ox, oy);
+        mesh.uv = uv;
+        scratch.Add(mesh);
+        return mesh;
+    }
+
+    static Mesh BuildPlank(Vector3 size)
+    {
+        float bevel = Mathf.Min(.016f, size.x * .22f, size.y * .22f, size.z * .22f);
+        float hx = size.x * .5f, hy = size.y * .5f, hz = size.z * .5f;
+        int grain = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+        var verts = new List<Vector3>();
+        var norms = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var tris = new List<int>();
+        void Vert(Vector3 p, Vector3 n)
+        {
+            verts.Add(p);
+            norms.Add(n);
+            float u = grain == 0 ? p.x : grain == 1 ? p.y : p.z;
+            float v = grain == 0 ? (Mathf.Abs(n.y) > .5f ? p.z : p.y) :
+                grain == 1 ? (Mathf.Abs(n.x) > .5f ? p.z : p.x) :
+                (Mathf.Abs(n.y) > .5f ? p.x : p.y);
+            uvs.Add(new Vector2(u, v) * .82f);
+        }
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+        {
+            int s = verts.Count;
+            Vert(a, n); Vert(b, n); Vert(c, n); Vert(d, n);
+            tris.Add(s); tris.Add(s + 2); tris.Add(s + 1);
+            tris.Add(s); tris.Add(s + 3); tris.Add(s + 2);
+        }
+        void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 n)
+        {
+            int s = verts.Count;
+            Vert(a, n); Vert(b, n); Vert(c, n);
+            tris.Add(s); tris.Add(s + 2); tris.Add(s + 1);
+        }
+        float ix = hx - bevel, iy = hy - bevel, iz = hz - bevel;
+        Quad(new(-ix, hy, -iz), new(ix, hy, -iz), new(ix, hy, iz), new(-ix, hy, iz), Vector3.up);
+        Quad(new(-ix, -hy, iz), new(ix, -hy, iz), new(ix, -hy, -iz), new(-ix, -hy, -iz), Vector3.down);
+        Quad(new(-ix, -iy, -hz), new(ix, -iy, -hz), new(ix, iy, -hz), new(-ix, iy, -hz), Vector3.back);
+        Quad(new(ix, -iy, hz), new(-ix, -iy, hz), new(-ix, iy, hz), new(ix, iy, hz), Vector3.forward);
+        Quad(new(-hx, -iy, iz), new(-hx, -iy, -iz), new(-hx, iy, -iz), new(-hx, iy, iz), Vector3.left);
+        Quad(new(hx, -iy, -iz), new(hx, -iy, iz), new(hx, iy, iz), new(hx, iy, -iz), Vector3.right);
+        Vector3 n;
+        n = new Vector3(0, 1, -1).normalized;
+        Quad(new(-ix, hy, -iz), new(-ix, iy, -hz), new(ix, iy, -hz), new(ix, hy, -iz), n);
+        n = new Vector3(0, 1, 1).normalized;
+        Quad(new(ix, hy, iz), new(ix, iy, hz), new(-ix, iy, hz), new(-ix, hy, iz), n);
+        n = new Vector3(-1, 1, 0).normalized;
+        Quad(new(-ix, hy, iz), new(-hx, iy, iz), new(-hx, iy, -iz), new(-ix, hy, -iz), n);
+        n = new Vector3(1, 1, 0).normalized;
+        Quad(new(ix, hy, -iz), new(hx, iy, -iz), new(hx, iy, iz), new(ix, hy, iz), n);
+        n = new Vector3(0, -1, -1).normalized;
+        Quad(new(-ix, -hy, -iz), new(ix, -hy, -iz), new(ix, -iy, -hz), new(-ix, -iy, -hz), n);
+        n = new Vector3(0, -1, 1).normalized;
+        Quad(new(ix, -hy, iz), new(-ix, -hy, iz), new(-ix, -iy, hz), new(ix, -iy, hz), n);
+        n = new Vector3(-1, -1, 0).normalized;
+        Quad(new(-hx, -iy, iz), new(-ix, -hy, iz), new(-ix, -hy, -iz), new(-hx, -iy, -iz), n);
+        n = new Vector3(1, -1, 0).normalized;
+        Quad(new(hx, -iy, -iz), new(ix, -hy, -iz), new(ix, -hy, iz), new(hx, -iy, iz), n);
+        n = new Vector3(-1, 0, -1).normalized;
+        Quad(new(-hx, -iy, -iz), new(-ix, -iy, -hz), new(-ix, iy, -hz), new(-hx, iy, -iz), n);
+        n = new Vector3(1, 0, -1).normalized;
+        Quad(new(ix, -iy, -hz), new(hx, -iy, -iz), new(hx, iy, -iz), new(ix, iy, -hz), n);
+        n = new Vector3(-1, 0, 1).normalized;
+        Quad(new(-ix, -iy, hz), new(-hx, -iy, iz), new(-hx, iy, iz), new(-ix, iy, hz), n);
+        n = new Vector3(1, 0, 1).normalized;
+        Quad(new(hx, -iy, iz), new(ix, -iy, hz), new(ix, iy, hz), new(hx, iy, iz), n);
+        Tri(new(-ix, hy, -iz), new(-ix, hy, iz), new(-hx, iy, iz), new Vector3(-1, 1, 1).normalized);
+        Tri(new(-ix, hy, -iz), new(-hx, iy, -iz), new(-ix, iy, -hz), new Vector3(-1, 1, -1).normalized);
+        Tri(new(ix, hy, -iz), new(ix, iy, -hz), new(hx, iy, -iz), new Vector3(1, 1, -1).normalized);
+        Tri(new(ix, hy, iz), new(hx, iy, iz), new(ix, iy, hz), new Vector3(1, 1, 1).normalized);
+        Tri(new(-ix, -hy, -iz), new(-hx, -iy, -iz), new(-ix, -iy, -hz), new Vector3(-1, -1, -1).normalized);
+        Tri(new(-ix, -hy, iz), new(-ix, -iy, hz), new(-hx, -iy, iz), new Vector3(-1, -1, 1).normalized);
+        Tri(new(ix, -hy, -iz), new(ix, -iy, -hz), new(hx, -iy, -iz), new Vector3(1, -1, -1).normalized);
+        Tri(new(ix, -hy, iz), new(hx, -iy, iz), new(ix, -iy, hz), new Vector3(1, -1, 1).normalized);
+        var mesh = new Mesh { name = "Planke" };
+        mesh.SetVertices(verts);
+        mesh.SetNormals(norms);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    static void ApplyBoardUvs(Mesh mesh)
+    {
+        var vertices = mesh.vertices;
+        var normals = mesh.normals;
+        var uv = new Vector2[vertices.Length];
+        const float scale = .82f;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var p = vertices[i];
+            var n = i < normals.Length ? normals[i] : Vector3.up;
+            if (Mathf.Abs(n.y) >= Mathf.Abs(n.x) && Mathf.Abs(n.y) >= Mathf.Abs(n.z))
+                uv[i] = new Vector2(p.x, p.z) * scale;
+            else if (Mathf.Abs(n.x) >= Mathf.Abs(n.z))
+                uv[i] = new Vector2(p.z, p.y) * scale;
+            else
+                uv[i] = new Vector2(p.x, p.y) * scale;
+        }
+        mesh.uv = uv;
     }
 
     // Flat-shaded, uneven rings give foliage and outcrops distinct silhouettes.

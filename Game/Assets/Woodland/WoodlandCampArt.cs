@@ -75,6 +75,7 @@ sealed class WoodlandCampArt
         blocked = Ghost(0xf96954);
         marked = new[] { new Material(Resources.Load<Material>("YardSurface")) { color = RGB(0xc43b32) } };
         var g = new YardGeometry(natureOnly:true);
+        g.UseTimber = true;
         flame = g.Crown;
         // Exposed beams below a staggered plank deck. The flag uses the same tile.
         int[] timber = { 0x98633c,0xa87549,0x905f3e,0xaf7a4e,0x976442 };
@@ -83,8 +84,8 @@ sealed class WoodlandCampArt
         {
             float z = -1.875f+i*.25f;
             float cut = -.95f+i%4*.63f;
-            g.Box((cut-2)*.5f,-.055f,z,cut+1.988f,.11f,.243f,timber[i%5]);
-            g.Box((cut+2)*.5f,-.055f,z,1.988f-cut,.11f,.243f,timber[(i+2)%5]);
+            g.Box((cut-2)*.5f,-.055f,z,cut+1.988f,.11f,.228f,timber[i%5]);
+            g.Box((cut+2)*.5f,-.055f,z,1.988f-cut,.11f,.228f,timber[(i+2)%5]);
         }
         foreach (int side in new[] { -1,1 })
         {
@@ -198,7 +199,7 @@ sealed class WoodlandCampArt
                     int boards = Mathf.CeilToInt(panel.width/.27f);
                     float width = panel.width/boards;
                     for (int i=0; i<boards; i++)
-                        g.Box(panel.x+(i+.5f)*width,-.04f,panel.center.y,width,.08f,
+                        g.Box(panel.x+(i+.5f)*width,-.04f,panel.center.y,Mathf.Max(.08f,width-.016f),.08f,
                             panel.height,timber[(i+2)%5]);
                 }
                 var slab = g.Flush(root,"Geschossdecke").gameObject;
@@ -385,6 +386,9 @@ sealed class WoodlandCampArt
     {
         bool entry = state is WallState.Doorway or WallState.Door;
         bool window = !entry && state != WallState.Solid;
+        bool wood = ((boards[0] >> 16) & 255) - (boards[0] & 255) >= 18;
+        float boardH = wood ? .208f : .224f;
+        if (wood) g.Box(0,1.38f,0,span-.04f,2.72f,.09f,0x3a271c);
         for (int i=0; i<12; i++)
         {
             float y = (i+.5f)*.23f;
@@ -392,10 +396,10 @@ sealed class WoodlandCampArt
             if ((entry || window && i>=4) && i<10)
             {
                 float offset = .7f+jambWidth/2;
-                g.Box(-offset,y,0,jambWidth,.224f,.14f,board);
-                g.Box(offset,y,0,jambWidth,.224f,.14f,board);
+                g.Box(-offset,y,0,jambWidth,boardH,.14f,board);
+                g.Box(offset,y,0,jambWidth,boardH,.14f,board);
             }
-            else g.Box(0,y,0,span,.224f,.14f,board);
+            else g.Box(0,y,0,span,boardH,.14f,board);
         }
         foreach (int sign in new[] { -1,1 })
         {
@@ -432,7 +436,8 @@ sealed class WoodlandCampArt
         }
         if (state == WallState.Door)
         {
-            for (int i=0; i<7; i++) g.Box(i*.2f-.6f,1.1f,0,.194f,2.2f,.1f,i%2==0 ? 0x71432b : 0x805134);
+            g.Box(0,1.1f,0,1.38f,2.18f,.07f,0x3a271c);
+            for (int i=0; i<7; i++) g.Box(i*.2f-.6f,1.1f,0,.180f,2.2f,.1f,i%2==0 ? 0x71432b : 0x805134);
             foreach (int sign in new[] { -1,1 })
             {
                 g.Box(0,1.1f+sign*.78f,0,1.38f,.12f,.15f,0x412f23);
@@ -565,6 +570,7 @@ sealed class WoodlandCampArt
         mesh.SetNormals(norms);
         mesh.SetTriangles(tris,0);
         mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
         var slab = new GameObject("Steinplatten");
         slab.transform.SetParent(host.transform,false);
         slab.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -594,6 +600,7 @@ sealed class WoodlandCampArt
             mainTexture = texture
         };
         stoneDeckMat.SetTexture("_BaseMap",texture);
+        ApplyBump(stoneDeckMat, Resources.Load<Texture2D>("Animpic/Survival/StoneN"), 1.55f);
         return stoneDeckMat;
     }
 
@@ -683,14 +690,27 @@ sealed class WoodlandCampArt
         {
             Vector3.up, Vector3.down, Vector3.back, Vector3.forward, Vector3.left, Vector3.right
         };
+        Vector2[] faceSize =
+        {
+            new(size.x,size.z), new(size.x,size.z), new(size.x,size.y),
+            new(size.x,size.y), new(size.z,size.y), new(size.z,size.y)
+        };
         for (int f=0; f<6; f++)
         {
             int start = verts.Count;
             var normal = rotation*outward[f];
+            bool edge = Mathf.Min(faceSize[f].x,faceSize[f].y) < .18f;
             for (int i=0; i<4; i++)
             {
                 verts.Add(c[faces[f][i]]);
-                uvs.Add(mortar ? new Vector2(.02f,.02f) : StoneTileUv(tile,faceUv[f][i]));
+                var corner = faceUv[f][i];
+                if (edge) corner = new Vector2(Mathf.Lerp(.22f,.78f,corner.x),Mathf.Lerp(.22f,.78f,corner.y));
+                if (!mortar)
+                {
+                    if ((tile & 1) != 0) corner.x = 1-corner.x;
+                    if ((tile & 2) != 0) corner.y = 1-corner.y;
+                }
+                uvs.Add(mortar ? new Vector2(.006f,.006f) : StoneTileUv(tile,corner));
                 norms.Add(normal);
             }
             tris.Add(start); tris.Add(start+2); tris.Add(start+1);
@@ -700,8 +720,8 @@ sealed class WoodlandCampArt
 
     static Vector2 StoneTileUv(int tile, Vector2 corner)
     {
-        const float atlas = 1024f, pad = 16f, tw = 236f, th = 220f, inset = .012f;
-        int col = tile%4, row = (tile/4)%4;
+        const float atlas = 1024f, pad = 8f, tw = 118f, th = 110f, inset = .012f;
+        int col = tile%8, row = (tile/8)%8;
         float u0 = (pad+col*(tw+pad))/atlas;
         float v0 = (pad+row*(th+pad))/atlas;
         float u1 = u0+tw/atlas, v1 = v0+th/atlas;
@@ -756,6 +776,7 @@ sealed class WoodlandCampArt
         mesh.SetNormals(norms);
         mesh.SetTriangles(tris,0);
         mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
         var flight = new GameObject("Steinlauf");
         flight.transform.SetParent(host.transform,false);
         flight.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -786,6 +807,7 @@ sealed class WoodlandCampArt
         railMesh.SetNormals(norms);
         railMesh.SetTriangles(tris,0);
         railMesh.RecalculateBounds();
+        railMesh.RecalculateTangents();
         var dressed = new GameObject("Steingeländer");
         dressed.transform.SetParent(rail,false);
         dressed.AddComponent<MeshFilter>().sharedMesh = railMesh;
