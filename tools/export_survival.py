@@ -16,6 +16,9 @@ packs = {
         "texture": "MainTexture.png",
         "meshes": [
             "SM_Wall_Lvl_1",
+            "SM_Wall_Brick_Lvl_1",
+            "SM_Concrete_Wall_Lvl_1",
+            "SM_Concrete_Floor_Lvl_1",
             "SM_Wall_With_Door_With_Step",
             "SM_Window_Lvl_1",
             "SM_Floor_Lvl_1",

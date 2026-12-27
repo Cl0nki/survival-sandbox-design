@@ -37,7 +37,13 @@ PIECE = re.compile(
     r"(?:\s*,\s*([^)]+))?\s*\)"
 )
 TAB_LABEL = re.compile(r'(?:Tab|Category)\(BuildTab\.(\w+)\s*,\s*"([^"]+)"')
-WALL_OPTION = re.compile(r'(?:WallOption|Wall)\(SiteAction\.(\w+)\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"\)')
+WALL_OPTION = re.compile(r'(?:WallOption|Wall)\(SiteAction\.(\w+)\s*,\s*"([^"]*)"(?:\s*,\s*"([^"]*)")?\)')
+WALL_HINT = {
+    "FitDoor": "Leere Türöffnung wählen",
+    "FitGlass": "Leere Fensteröffnung wählen",
+    "FitBars": "Leere Fensteröffnung wählen",
+    "RemoveInsert": "Tür, Glas oder Gitter ausbauen",
+}
 SIGHT_CONST = re.compile(r"(\w+)\s*=\s*([0-9.]+)")
 SWITCH_ARM = re.compile(
     r"((?:SiteKind\.\w+(?:\s+or\s+SiteKind\.\w+)*)|_)\s*=>\s*(\d+)"
@@ -100,6 +106,15 @@ def sight_values() -> dict[str, float]:
     for name, raw in SIGHT_CONST.findall(read(SIGHT)):
         values[name] = float(raw)
     return values
+
+
+def fitted_size(kind: str, footprint: str, height: str) -> tuple[float, float, float]:
+    width, depth = [number(part) * 2 for part in footprint.split(",")]
+    tall = number(height)
+    # Matches the in-game crate scale so three fit side by side on one foundation.
+    if kind == "BoxA":
+        width, depth, tall = round(width * 0.88, 4), round(depth * 0.88, 4), round(tall * 0.88, 4)
+    return width, depth, tall
 
 
 def light_value(expr: str | None, sights: dict[str, float]) -> float:
@@ -175,7 +190,7 @@ def parse_catalog() -> dict:
         items = []
         for match in PIECE.finditer(block):
             kind, title, hint, mesh, footprint, height, tab, role, light = match.groups()
-            width, depth = [number(part) * 2 for part in footprint.split(",")]
+            width, depth, tall = fitted_size(kind, footprint, height)
             items.append(
                 {
                     "id": kind,
@@ -184,7 +199,7 @@ def parse_catalog() -> dict:
                     "mesh": mesh,
                     "width": width,
                     "depth": depth,
-                    "height": number(height),
+                    "height": tall,
                     "tab": tab,
                     "role": role,
                     "light": light_value(light, sights),
@@ -205,7 +220,7 @@ def parse_catalog() -> dict:
             {
                 "id": f"Wall:{action}",
                 "title": title,
-                "hint": hint,
+                "hint": hint or WALL_HINT.get(action, ""),
                 "mesh": WALL_MESH.get(action, "SM_Wall_Lvl_1"),
                 "tab": "Walls",
                 "role": "Structure",

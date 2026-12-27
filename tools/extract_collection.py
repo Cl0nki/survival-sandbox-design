@@ -10,6 +10,9 @@ jobs = {
     "POLY_SurvivalConstructionKit_Unity.unitypackage": [
         "Textures/MainTexture.png",
         "WoodWall/SM_Wall_Lvl_1.fbx",
+        "WoodWall/SM_Wall_Brick_Lvl_1.fbx",
+        "BetonWall/SM_Concrete_Wall_Lvl_1.fbx",
+        "BetonWall/SM_Concrete_Floor_Lvl_1.fbx",
         "WoodWall/SM_Wall_With_Door_With_Step.fbx",
         "WoodWall/SM_Window_Lvl_1.fbx",
         "WoodWall/SM_Floor_Lvl_1.fbx",

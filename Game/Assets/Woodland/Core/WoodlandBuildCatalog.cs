@@ -35,6 +35,8 @@ public readonly struct BuildPiece
             if (kind == SiteKind.Bed) Scale = Vector3.one*.92f;
             // The drum mesh is short. Storage barrels read at chest height.
             if (kind == SiteKind.BarrelA) Scale = Vector3.one*1.7f;
+            // Three crates sit side by side on one 4 m foundation.
+            if (kind == SiteKind.BoxA) Scale = Vector3.one*.88f;
         }
         Footprint = new(footprint.x*Scale.x,footprint.y*Scale.z);
         Height = height*Scale.y;
@@ -48,12 +50,25 @@ public readonly struct BuildPiece
 public static class WoodlandBuildCatalog
 {
     public static bool ChargeMaterials = true;
+    // First stone tier. Walls and floors keep their place and openings.
+    public const int WallUpgradeStone = 4;
+    public const int FloorUpgradeStone = 6;
+    public const int StairUpgradeStone = 5;
+    public const string WallUpgradeMesh = "SM_Stone_Wall_Lvl_1";
+    public const string DoorUpgradeMesh = "SM_Stone_Door_Lvl_1";
+    public const string WindowUpgradeMesh = "SM_Stone_Window_Lvl_1";
+    public const string FloorUpgradeMesh = "SM_Stone_Floor_Lvl_1";
+    public const string PillarUpgradeMesh = "SM_Stone_Pillar_Lvl_1";
+    public static int UpgradeStone(SiteData data) =>
+        data.Edge ? WallUpgradeStone : data.Stair ? StairUpgradeStone : FloorUpgradeStone;
+    public static bool Upgradeable(SiteData data) =>
+        data.Complete && (data.Edge || data.Stair || data.Kind is SiteKind.Flag or SiteKind.Floor);
 
     public static readonly BuildPiece[] Pieces =
     {
-        new(SiteKind.Flag,"Fundament mit Flagge","Eigene Baufläche abstecken","SM_Floor_Lvl_1",new(2,2),3,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Flag,"Fundament mit Flagge","Einmal die eigene Baufläche abstecken","SM_Floor_Lvl_1",new(2,2),3,BuildTab.Parts,BuildRole.Structure),
         new(SiteKind.Floor,"Holzfundament","Im 4-m-Raster platzieren","SM_Floor_Lvl_1",new(2,2),3,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.Wall,"Holzwand","Kante oder fertige Öffnungswand anvisieren","SM_Wall_Lvl_1",new(2,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Wall,"Wand","Kante oder fertige Öffnungswand anvisieren","SM_Wall_Lvl_1",new(2,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
         new(SiteKind.WallDoor,"Wand mit Türaussparung","Kante oder fertige Wand anvisieren","",new(2,.28f),2.8f,BuildTab.Parts,BuildRole.Structure),
         new(SiteKind.WallWindow,"Wand mit Fensteraussparung","Kante oder fertige Wand anvisieren","",new(2,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
 

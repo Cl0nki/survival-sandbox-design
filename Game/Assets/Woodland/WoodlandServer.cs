@@ -121,7 +121,7 @@ public sealed class WoodlandServer
             var result = Build(player,msg);
             if (result is SiteResult.Paid or SiteResult.Completed or SiteResult.ChestOpened or SiteResult.HearthOpened
                 or SiteResult.BenchOpened or SiteResult.BedSet or SiteResult.Repaired or SiteResult.Demolished
-                or SiteResult.Lit or SiteResult.Doused)
+                or SiteResult.Lit or SiteResult.Doused or SiteResult.Upgraded)
                 SendBag(from,player,BagResult.Ok,default);
             Send(net,from,new SiteReply { Result = result });
         });

@@ -206,7 +206,7 @@ sealed class WoodlandAudio
             case SiteResult.Demolished: Play("WoodBreak"); break;
             case SiteResult.WallChanged or SiteResult.Repaired: Play("BuildPay"); break;
             case SiteResult.BedSet: Play("BedSet"); break;
-            case SiteResult.Missing or SiteResult.Outside or SiteResult.Conflict or SiteResult.Blocked
+            case SiteResult.Missing or SiteResult.Outside or SiteResult.Conflict or SiteResult.HasFlag or SiteResult.Blocked
                 or SiteResult.TooFar or SiteResult.NotOwner or SiteResult.NeedFloor or SiteResult.Obstructed
                 or SiteResult.NeedRoom or SiteResult.NeedLanding or SiteResult.NeedOutside
                 or SiteResult.HeightLimit or SiteResult.NeedSolid or SiteResult.NeedDoorway

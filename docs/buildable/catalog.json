@@ -16,7 +16,7 @@
     {
       "id": "Flag",
       "title": "Fundament mit Flagge",
-      "hint": "Eigene Baufläche abstecken",
+      "hint": "Einmal die eigene Baufläche abstecken",
       "mesh": "SM_Floor_Lvl_1",
       "width": 4.0,
       "depth": 4.0,
@@ -51,7 +51,7 @@
     },
     {
       "id": "Wall",
-      "title": "Holzwand",
+      "title": "Wand",
       "hint": "Kante oder fertige Öffnungswand anvisieren",
       "mesh": "SM_Wall_Lvl_1",
       "width": 4.0,
@@ -178,7 +178,7 @@
     {
       "id": "WorkbenchA",
       "title": "Werkbank",
-      "hint": "Arbeitstisch",
+      "hint": "Werkbankrezepte öffnen",
       "mesh": "SM_Workbench_01",
       "width": 2.06,
       "depth": 0.9,
@@ -198,9 +198,9 @@
       "title": "Lagerkiste",
       "hint": "20 Plätze",
       "mesh": "SM_Box_01",
-      "width": 1.02,
-      "depth": 0.98,
-      "height": 1.0,
+      "width": 0.8976,
+      "depth": 0.8624,
+      "height": 0.88,
       "tab": "Storage",
       "role": "Storage",
       "light": 0.0,
@@ -250,7 +250,7 @@
     {
       "id": "BonfireA",
       "title": "Kleines Lagerfeuer",
-      "hint": "Feuerstelle im Steinring",
+      "hint": "Brennstoff und Kochen",
       "mesh": "SM_Bonfire_01",
       "width": 1.6,
       "depth": 1.38,
@@ -268,7 +268,7 @@
     {
       "id": "BonfireC",
       "title": "Großes Lagerfeuer",
-      "hint": "Feuerstelle mit Dreibein",
+      "hint": "Brennstoff und Kochen",
       "mesh": "SM_Bonfire_03",
       "width": 2.2,
       "depth": 2.08,
@@ -286,7 +286,7 @@
     {
       "id": "Brazier",
       "title": "Grill",
-      "hint": "Lichtquelle",
+      "hint": "Brennstoff und Kochen",
       "mesh": "SM_Brazier",
       "width": 1.08,
       "depth": 0.54,

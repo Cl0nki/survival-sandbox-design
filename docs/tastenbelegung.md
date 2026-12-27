@@ -52,7 +52,7 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 
 | Taste | Aktion |
 | --- | --- |
-| **B** | Bauauswahl mit „Bauteile“, „Wände“ und „Treppen“ öffnen / schließen, eigene Bauflächen anzeigen |
+| **B** | Bauauswahl öffnen / schließen, eigene Bauflächen anzeigen. Jeder Spieler hat gleichzeitig nur ein Fahnenfundament. Fertige Bauflächen halten 10 m Abstand. **Aufrüsten** rüstet eine fertige Holzwand für 4 Bruchstein zur Steinwand, ein fertiges Holzfundament für 6 Bruchstein zum Steinfundament und eine fertige Holztreppe für 5 Bruchstein zur Steintreppe auf |
 | **Linksklick** | Bauteil auswählen und Plan setzen. Holzfundament im Fahnenraster, Wand an einer Bodenkante. Zaun und Palisade: halten und ziehen legt eine Reihe |
 | **B → Wände**, dann **Linksklick** | Aktion wählen und an fertiger eigener Wand bestätigen: Öffnung ausschneiden, Tür, Scheibe oder Gitter einsetzen, Einsatz ausbauen oder leere Öffnung für 1 Holz verschließen |
 | **Rechtsklick** | Vorschau abbrechen, ohne Vorschau Baumodus schließen |

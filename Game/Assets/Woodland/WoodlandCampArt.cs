@@ -11,7 +11,7 @@ sealed class WoodlandCampArt
     {
         public Transform Post;
         public int Users;
-        public bool FullHeight, Visible;
+        public bool FullHeight, Visible, Stone;
     }
 
     sealed class Model
@@ -30,9 +30,17 @@ sealed class WoodlandCampArt
     readonly WoodlandWorld world;
     readonly Dictionary<SiteKind,GameObject> templates = new(), previews = new();
     readonly Dictionary<WallState,GameObject> walls = new(), wallPreviews = new();
+    readonly Dictionary<WallState,GameObject> stoneWalls = new(), stonePreviews = new();
+    GameObject stoneFloor, stoneFlag, stoneFloorPreview, stoneFlagPreview;
+    readonly Dictionary<SiteKind,GameObject> stoneStairs = new(), stoneStairPreviews = new();
+    GameObject stoneRailPreview;
+    Material stoneDeckMat, stonePackMat;
     readonly Dictionary<WallState,GameObject> wallShadows = new();
+    readonly GameObject closedDoorShadow;
     readonly GameObject post;
+    GameObject stonePost;
     readonly Dictionary<(SiteKind opening, sbyte lane),GameObject> decks = new();
+    readonly Dictionary<(SiteKind opening, sbyte lane),GameObject> stoneDecks = new();
     readonly Dictionary<(SiteKind opening, sbyte lane),GameObject> deckShadows = new();
     GameObject railPreview;
     public int Story { get; private set; }
@@ -111,6 +119,14 @@ sealed class WoodlandCampArt
         var flag = g.Flush(root,"Fahnenfundament").gameObject;
         Object.Instantiate(deck,flag.transform,false);
         templates.Add(SiteKind.Flag,flag);
+        g.Box(0,-.1f,0,3.94f,.2f,3.94f,0x7a8188);
+        foreach (int side in new[] { -1,1 })
+        {
+            g.Box(0,-.1f,side*1.94f,4,.22f,.12f,0x6a7178);
+            g.Box(side*1.94f,-.1f,0,.12f,.22f,3.76f,0x656c73);
+        }
+        stoneFloor = g.Flush(root,"Steinfundament").gameObject;
+        stoneFloor.SetActive(false);
         // Stop the boards and cap just inside the joint. Perpendicular panels
         // must not share an exposed strip of horizontal faces at the corner.
         const float postWidth = .30f;
@@ -143,73 +159,30 @@ sealed class WoodlandCampArt
             }
             wallShadows.Add(shape,ShadowTemplate());
         }
+        // Closed doors still block the opening. Keep the filler thinner than the
+        // leaf so zoom-dependent shadow bias cannot shade the door faces.
+        {
+            void Panel(float x, float width, float bottom, float topY) =>
+                g.Box(x,(bottom+topY)/2,0,width,topY-bottom,.14f,0x573922);
+            Panel(-1.4f,1.4f,-.2f,2.92f);
+            Panel(1.4f,1.4f,-.2f,2.92f);
+            Panel(0,1.44f,2.2f,2.92f);
+            g.Box(0,1f,0,1.44f,2.4f,.08f,0x573922);
+            closedDoorShadow = ShadowTemplate();
+        }
+        int[] stone = { 0x6a7178,0x61686f,0x737a81,0x5c636a,0x7a8188 };
         foreach (WallState state in System.Enum.GetValues(typeof(WallState)))
         {
-            bool entry = state is WallState.Doorway or WallState.Door;
-            bool window = !entry && state != WallState.Solid;
-            for (int i=0; i<12; i++)
-            {
-                float y = (i+.5f)*.23f;
-                int wood = timber[(i*3)%5];
-                if ((entry || window && i>=4) && i<10)
-                {
-                    float offset = .7f+jambWidth/2;
-                    g.Box(-offset,y,0,jambWidth,.224f,.14f,wood);
-                    g.Box(offset,y,0,jambWidth,.224f,.14f,wood);
-                }
-                else g.Box(0,y,0,span,.224f,.14f,wood);
-            }
-            foreach (int sign in new[] { -1,1 })
-            {
-                if (entry) g.Box(.76f*sign,1.13f,0,.14f,2.26f,.24f,0x573922);
-                else if (window) g.Box(.76f*sign,1.61f,0,.14f,1.3f,.24f,0x573922);
-                else g.Box(.69f*sign,1.36f,0,.105f,2.72f,.18f,0x805130);
-            }
-            // Seat the wall on the floor and meet the underside of the deck.
-            if (entry)
-                foreach (int sign in new[] { -1,1 })
-                    g.Box(sign*(.7f+jambWidth/2),.045f,0,jambWidth,.13f,.2f,0x58351f);
-            else g.Box(0,.045f,0,span,.13f,.2f,0x58351f);
-            g.Box(0,2.715f,0,span,.19f,.26f,0x58351f);
-            if (entry || window) g.Box(0,2.29f,0,1.68f,.16f,.28f,0x503420);
-            if (window) g.Box(0,.97f,0,1.76f,.15f,.36f,0x684227);
-            if (state == WallState.Bars)
-            {
-                for (int i=-2; i<=2; i++) g.Box(i*.25f,1.62f,0,.048f,1.18f,.055f,0x34383b);
-                foreach (int sign in new[] { -1,1 })
-                    g.Box(0,1.62f+sign*.34f,0,1.43f,.06f,.068f,0x484c4d);
-            }
-            var wall = g.Flush(root,state.ToString()).gameObject;
-            if (state == WallState.Glass)
-            {
-                var glass = new Material(shader) { color = new Color(.43f,.8f,.96f,.35f) };
-                g.Place(g.Cube,new(0,1.62f,0),new(1.4f,1.17f,.026f),glass,Quaternion.identity);
-                foreach (int side in new[] { -1,1 })
-                {
-                    g.Place(g.Cube,new(-.33f,1.69f,.016f*side),new(.032f,.71f,.004f),
-                        g.Paint(0xbfe2e7),Quaternion.Euler(0,0,-32));
-                    g.Place(g.Cube,new(-.16f,1.61f,.016f*side),new(.018f,.43f,.004f),
-                        g.Paint(0xbfe2e7),Quaternion.Euler(0,0,-32));
-                }
-                g.Flush(wall.transform,"Glasscheibe");
-            }
-            if (state == WallState.Door)
-            {
-                for (int i=0; i<7; i++) g.Box(i*.2f-.6f,1.1f,0,.194f,2.2f,.1f,i%2==0 ? 0x71432b : 0x805134);
-                foreach (int sign in new[] { -1,1 })
-                {
-                    g.Box(0,1.1f+sign*.78f,0,1.38f,.12f,.15f,0x412f23);
-                    g.Box(.5f,1.1f,sign*.1f,.13f,.18f,.1f,0xe0aa52);
-                    g.Place(g.Cube,new(0,1.1f,sign*.064f),new(.105f,1.9f,.04f),
-                        g.Paint(0x4e3221),Quaternion.Euler(0,0,-38));
-                }
-                g.Flush(wall.transform,"Türblatt");
-            }
-            wall.SetActive(false);
+            var wall = MakeWall(g,shader,state,span,jambWidth,timber,0x573922,0x805130,0x58351f,0x503420,0x684227,state.ToString());
             walls.Add(state,wall);
             var ghost = Object.Instantiate(wall,root);
             Colorize(ghost,valid);
             wallPreviews.Add(state,ghost);
+            var slab = MakeWall(g,shader,state,span,jambWidth,stone,0x6a7178,0x737a81,0x61686f,0x5c636a,0x6e757c,"Stein"+state);
+            stoneWalls.Add(state,slab);
+            var stoneGhost = Object.Instantiate(slab,root);
+            Colorize(stoneGhost,valid);
+            stonePreviews.Add(state,stoneGhost);
         }
         templates.Add(SiteKind.Wall,walls[WallState.Solid]);
         templates.Add(SiteKind.WallDoor,walls[WallState.Doorway]);
@@ -231,55 +204,16 @@ sealed class WoodlandCampArt
                 var slab = g.Flush(root,"Geschossdecke").gameObject;
                 slab.SetActive(false);
                 decks.Add((kind,(sbyte)lane),slab);
+                var stoneSlab = Object.Instantiate(slab,root);
+                stoneSlab.name = "Steingeschossdecke";
+                stoneDecks.Add((kind,(sbyte)lane),stoneSlab);
                 foreach (var panel in WoodlandStairs.Panels(kind,(sbyte)lane))
                     g.Box(panel.center.x,-.1f,panel.center.y,panel.width+.02f,.18f,panel.height+.02f,0x573922);
                 deckShadows.Add((kind,(sbyte)lane),ShadowTemplate());
             }
             if (kind == SiteKind.None) continue;
-            foreach (var run in WoodlandStairs.Flights(kind))
-            {
-                var delta = run.End-run.Start;
-                var step = delta/run.Steps;
-                float tread = Vector3.ProjectOnPlane(step,Vector3.up).magnitude;
-                for (int i=0; i<run.Steps; i++)
-                {
-                    var p = run.Start+step*(i+.5f);
-                    g.Place(g.Cube,p+Vector3.up*(step.y*.5f-.04f),new(WoodlandStairs.Width,.08f,tread+.016f),
-                        g.Paint(timber[i%5]),run.Rotation);
-                    g.Place(g.Cube,p-run.Rotation*Vector3.forward*(tread*.42f),new(1.04f,step.y,.033f),
-                        g.Paint(0x633820),run.Rotation);
-                }
-                foreach (int side in new[] { -1,1 })
-                {
-                    var offset = run.Rotation*Vector3.right*(side*.47f);
-                    g.Place(g.Cube,(run.Start+run.End)*.5f+offset-Vector3.up*.12f,new(.11f,.16f,delta.magnitude),
-                        g.Paint(0x563922),Quaternion.LookRotation(delta));
-                }
-            }
-            var landing = WoodlandStairs.Landing(kind);
-            g.Place(g.Cube,landing.center,landing.size,g.Paint(0x98633c),Quaternion.identity);
-            var stair = g.Flush(root,"Holztreppe").gameObject;
-            if (kind == SiteKind.StraightStair)
-            {
-                foreach (var run in WoodlandStairs.Flights(kind))
-                {
-                    var delta = run.End-run.Start;
-                    foreach (int side in new[] { -1,1 })
-                    {
-                        var offset = run.Rotation*Vector3.right*(side*.47f);
-                        for (int i=0; i<=3; i++)
-                        {
-                            var p = run.Start+delta*(i/3f)+offset;
-                            g.Box(p.x,p.y+.39f,p.z,.085f,.82f,.085f,0x563922);
-                        }
-                        g.Place(g.Cube,(run.Start+run.End)*.5f+offset+Vector3.up*.82f,new(.1f,.09f,delta.magnitude+.1f),
-                            g.Paint(0xa06b3d),Quaternion.LookRotation(delta));
-                    }
-                }
-                var rail = g.Flush(stair.transform,"Geländer").gameObject;
-                rail.SetActive(false);
-            }
-            templates.Add(kind,stair);
+            templates.Add(kind,MakeStair(g,kind,timber,false));
+            stoneStairs.Add(kind,MakeStair(g,kind,timber,true));
         }
         for (int i=0; i<11; i++)
         {
@@ -326,12 +260,80 @@ sealed class WoodlandCampArt
         railPreview = Object.Instantiate(templates[SiteKind.StraightStair],root);
         railPreview.transform.Find("Geländer").gameObject.SetActive(true);
         railPreview.SetActive(false);
+        foreach (var (kind,template) in stoneStairs)
+        {
+            template.SetActive(false);
+            var ghost = Object.Instantiate(template,root);
+            Colorize(ghost,valid);
+            ghost.SetActive(false);
+            stoneStairPreviews.Add(kind,ghost);
+        }
+        stoneRailPreview = Object.Instantiate(stoneStairs[SiteKind.StraightStair],root);
+        stoneRailPreview.transform.Find("Geländer").gameObject.SetActive(true);
+        Colorize(stoneRailPreview,valid);
+        stoneRailPreview.SetActive(false);
+    }
+
+    GameObject MakeStair(YardGeometry g, SiteKind kind, int[] timber, bool stone)
+    {
+        int[] treads = stone ? new[] { 0x6a7178,0x737a81,0x61686f,0x7a8188,0x656c73 } : timber;
+        int riser = stone ? 0x3f464d : 0x633820;
+        int beam = stone ? 0x4a5158 : 0x563922;
+        int landing = stone ? 0x6e757c : 0x98633c;
+        int rail = stone ? 0x585f66 : 0x563922;
+        int railTop = stone ? 0x7a8188 : 0xa06b3d;
+        foreach (var run in WoodlandStairs.Flights(kind))
+        {
+            var delta = run.End-run.Start;
+            var step = delta/run.Steps;
+            float tread = Vector3.ProjectOnPlane(step,Vector3.up).magnitude;
+            for (int i=0; i<run.Steps; i++)
+            {
+                var p = run.Start+step*(i+.5f);
+                g.Place(g.Cube,p+Vector3.up*(step.y*.5f-.04f),new(WoodlandStairs.Width,.08f,tread+.016f),
+                    g.Paint(treads[i%treads.Length]),run.Rotation);
+                g.Place(g.Cube,p-run.Rotation*Vector3.forward*(tread*.42f),new(1.04f,step.y,.033f),
+                    g.Paint(riser),run.Rotation);
+            }
+            foreach (int side in new[] { -1,1 })
+            {
+                var offset = run.Rotation*Vector3.right*(side*.47f);
+                g.Place(g.Cube,(run.Start+run.End)*.5f+offset-Vector3.up*.12f,new(.11f,.16f,delta.magnitude),
+                    g.Paint(beam),Quaternion.LookRotation(delta));
+            }
+        }
+        var pad = WoodlandStairs.Landing(kind);
+        g.Place(g.Cube,pad.center,pad.size,g.Paint(landing),Quaternion.identity);
+        var stair = g.Flush(root,stone ? "Steintreppe" : "Holztreppe").gameObject;
+        if (kind == SiteKind.StraightStair)
+        {
+            foreach (var run in WoodlandStairs.Flights(kind))
+            {
+                var delta = run.End-run.Start;
+                foreach (int side in new[] { -1,1 })
+                {
+                    var offset = run.Rotation*Vector3.right*(side*.47f);
+                    for (int i=0; i<=3; i++)
+                    {
+                        var p = run.Start+delta*(i/3f)+offset;
+                        g.Box(p.x,p.y+.39f,p.z,.085f,.82f,.085f,rail);
+                    }
+                    g.Place(g.Cube,(run.Start+run.End)*.5f+offset+Vector3.up*.82f,new(.1f,.09f,delta.magnitude+.1f),
+                        g.Paint(railTop),Quaternion.LookRotation(delta));
+                }
+            }
+            var gelander = g.Flush(stair.transform,"Geländer").gameObject;
+            gelander.SetActive(false);
+        }
+        stair.SetActive(false);
+        return stair;
     }
 
     void DressWithPack(YardGeometry g)
     {
         g.LoadSurvivalPack("Construction");
         g.LoadSurvivalPack("Kit");
+        g.LoadSurvivalPack("Stone");
         void Hide(GameObject host)
         {
             foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
@@ -356,6 +358,17 @@ sealed class WoodlandCampArt
         Dress(SiteKind.Fire,"SM_Bonfire_02");
         Dress(SiteKind.Chest,"SM_Box_02");
         Dress(SiteKind.Bed,WoodlandBuildCatalog.Get(SiteKind.Bed).Mesh);
+        DressStoneWalls(g);
+        DressStoneFloor(g);
+        DressStoneDecks(g);
+        DressStoneStairs(g);
+        DressStonePost(g);
+        stoneFloorPreview = Object.Instantiate(stoneFloor,root);
+        Colorize(stoneFloorPreview,valid);
+        stoneFloorPreview.SetActive(false);
+        stoneFlagPreview = Object.Instantiate(stoneFlag,root);
+        Colorize(stoneFlagPreview,valid);
+        stoneFlagPreview.SetActive(false);
         foreach (var piece in WoodlandBuildCatalog.Pieces)
         {
             if (templates.ContainsKey(piece.Kind) || string.IsNullOrEmpty(piece.Mesh)) continue;
@@ -365,6 +378,493 @@ sealed class WoodlandCampArt
             host.SetActive(false);
             templates.Add(piece.Kind,host);
         }
+    }
+
+    GameObject MakeWall(YardGeometry g, Shader shader, WallState state, float span, float jambWidth,
+        int[] boards, int frame, int post, int seat, int lintel, int sill, string name)
+    {
+        bool entry = state is WallState.Doorway or WallState.Door;
+        bool window = !entry && state != WallState.Solid;
+        for (int i=0; i<12; i++)
+        {
+            float y = (i+.5f)*.23f;
+            int board = boards[(i*3)%boards.Length];
+            if ((entry || window && i>=4) && i<10)
+            {
+                float offset = .7f+jambWidth/2;
+                g.Box(-offset,y,0,jambWidth,.224f,.14f,board);
+                g.Box(offset,y,0,jambWidth,.224f,.14f,board);
+            }
+            else g.Box(0,y,0,span,.224f,.14f,board);
+        }
+        foreach (int sign in new[] { -1,1 })
+        {
+            if (entry) g.Box(.76f*sign,1.13f,0,.14f,2.26f,.24f,frame);
+            else if (window) g.Box(.76f*sign,1.61f,0,.14f,1.3f,.24f,frame);
+            else g.Box(.69f*sign,1.36f,0,.105f,2.72f,.18f,post);
+        }
+        if (entry)
+            foreach (int sign in new[] { -1,1 })
+                g.Box(sign*(.7f+jambWidth/2),.045f,0,jambWidth,.13f,.2f,seat);
+        else g.Box(0,.045f,0,span,.13f,.2f,seat);
+        g.Box(0,2.715f,0,span,.19f,.26f,seat);
+        if (entry || window) g.Box(0,2.29f,0,1.68f,.16f,.28f,lintel);
+        if (window) g.Box(0,.97f,0,1.76f,.15f,.36f,sill);
+        if (state == WallState.Bars)
+        {
+            for (int i=-2; i<=2; i++) g.Box(i*.25f,1.62f,0,.048f,1.18f,.055f,0x34383b);
+            foreach (int sign in new[] { -1,1 })
+                g.Box(0,1.62f+sign*.34f,0,1.43f,.06f,.068f,0x484c4d);
+        }
+        var wall = g.Flush(root,name).gameObject;
+        if (state == WallState.Glass)
+        {
+            var glass = new Material(shader) { color = new Color(.43f,.8f,.96f,.35f) };
+            g.Place(g.Cube,new(0,1.62f,0),new(1.4f,1.17f,.026f),glass,Quaternion.identity);
+            foreach (int side in new[] { -1,1 })
+            {
+                g.Place(g.Cube,new(-.33f,1.69f,.016f*side),new(.032f,.71f,.004f),
+                    g.Paint(0xbfe2e7),Quaternion.Euler(0,0,-32));
+                g.Place(g.Cube,new(-.16f,1.61f,.016f*side),new(.018f,.43f,.004f),
+                    g.Paint(0xbfe2e7),Quaternion.Euler(0,0,-32));
+            }
+            g.Flush(wall.transform,"Glasscheibe");
+        }
+        if (state == WallState.Door)
+        {
+            for (int i=0; i<7; i++) g.Box(i*.2f-.6f,1.1f,0,.194f,2.2f,.1f,i%2==0 ? 0x71432b : 0x805134);
+            foreach (int sign in new[] { -1,1 })
+            {
+                g.Box(0,1.1f+sign*.78f,0,1.38f,.12f,.15f,0x412f23);
+                g.Box(.5f,1.1f,sign*.1f,.13f,.18f,.1f,0xe0aa52);
+                g.Place(g.Cube,new(0,1.1f,sign*.064f),new(.105f,1.9f,.04f),
+                    g.Paint(0x4e3221),Quaternion.Euler(0,0,-38));
+            }
+            g.Flush(wall.transform,"Türblatt");
+        }
+        wall.SetActive(false);
+        return wall;
+    }
+
+    void DressStoneWalls(YardGeometry g)
+    {
+        foreach (var pair in stoneWalls)
+        {
+            var state = pair.Key;
+            var host = pair.Value;
+            string mesh = state == WallState.Solid ? WoodlandBuildCatalog.WallUpgradeMesh :
+                state is WallState.Doorway or WallState.Door ? WoodlandBuildCatalog.DoorUpgradeMesh :
+                WoodlandBuildCatalog.WindowUpgradeMesh;
+            var part = g.ShowSurvival(host.transform,"Stone",mesh);
+            if (!part) continue;
+            part.transform.localPosition = Vector3.zero;
+            part.transform.localRotation = Quaternion.identity;
+            part.transform.localScale = Vector3.one;
+            foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (renderer.transform == part.transform || renderer.transform.IsChildOf(part.transform)) continue;
+                if (KeepStoneInsert(renderer.transform)) continue;
+                renderer.enabled = false;
+            }
+            if (state == WallState.Bars) AddStoneBars(host);
+            if (!stonePreviews.TryGetValue(state,out var ghost)) continue;
+            Object.Destroy(ghost);
+            ghost = Object.Instantiate(host,root);
+            Colorize(ghost,valid);
+            ghost.SetActive(false);
+            stonePreviews[state] = ghost;
+        }
+    }
+
+    static bool KeepStoneInsert(Transform node)
+    {
+        for (var current = node; current; current = current.parent)
+            if (current.name is "Türblatt" or "Glasscheibe" or "Steingitter") return true;
+        return false;
+    }
+
+    void AddStoneBars(GameObject host)
+    {
+        var bars = new GameObject("Steingitter");
+        bars.transform.SetParent(host.transform,false);
+        var g = new YardGeometry(natureOnly:true);
+        for (int i=-2; i<=2; i++) g.Box(i*.25f,1.62f,0,.048f,1.18f,.055f,0x34383b);
+        foreach (int sign in new[] { -1,1 })
+            g.Box(0,1.62f+sign*.34f,0,1.43f,.06f,.068f,0x484c4d);
+        g.Flush(bars.transform,"Steingitter");
+    }
+
+    void DressStoneDecks(YardGeometry g)
+    {
+        foreach (var pair in stoneDecks)
+        {
+            var host = pair.Value;
+            if (pair.Key.opening != SiteKind.None)
+            {
+                DressStoneOpening(g,host,pair.Key.opening,pair.Key.lane);
+                continue;
+            }
+            var tiles = new List<GameObject>();
+            foreach (int x in new[] { -1,1 })
+                foreach (int z in new[] { -1,1 })
+                {
+                    var part = g.ShowSurvival(host.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
+                    if (!part) continue;
+                    part.transform.localPosition = new Vector3(x,0,z);
+                    part.transform.localRotation = Quaternion.identity;
+                    part.transform.localScale = Vector3.one;
+                    tiles.Add(part);
+                }
+            if (tiles.Count != 4)
+            {
+                foreach (var tile in tiles) Object.Destroy(tile);
+                continue;
+            }
+            float top = float.NegativeInfinity;
+            foreach (var tile in tiles)
+                foreach (var filter in tile.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var mesh = filter.sharedMesh;
+                    if (!mesh) continue;
+                    var bounds = mesh.bounds;
+                    for (int i=0; i<8; i++)
+                    {
+                        var corner = bounds.center+Vector3.Scale(bounds.extents,new Vector3(
+                            (i&1)==0 ? -1 : 1,(i&2)==0 ? -1 : 1,(i&4)==0 ? -1 : 1));
+                        top = Mathf.Max(top,host.transform.InverseTransformPoint(
+                            filter.transform.TransformPoint(corner)).y);
+                    }
+                }
+            if (float.IsFinite(top))
+                foreach (var tile in tiles)
+                    tile.transform.localPosition += Vector3.down*top;
+            foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
+                if (!tiles.Exists(tile => renderer.transform == tile.transform || renderer.transform.IsChildOf(tile.transform)))
+                    renderer.enabled = false;
+            host.SetActive(false);
+        }
+    }
+
+    void DressStoneOpening(YardGeometry g, GameObject host, SiteKind opening, sbyte lane)
+    {
+        foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
+            renderer.enabled = false;
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var norms = new List<Vector3>();
+        var tris = new List<int>();
+        int tile = 0;
+        var panels = WoodlandStairs.Panels(opening,lane);
+        foreach (var panel in panels)
+            AddStoneBox(verts,uvs,norms,tris,new Vector3(panel.center.x,-.11f,panel.center.y),
+                new Vector3(panel.width,.04f,panel.height),mortar:true,tile);
+        FillStoneAshlar(verts,uvs,norms,tris,panels,ref tile);
+        var mesh = new Mesh { name = "Steindecke" };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0,uvs);
+        mesh.SetNormals(norms);
+        mesh.SetTriangles(tris,0);
+        mesh.RecalculateBounds();
+        var slab = new GameObject("Steinplatten");
+        slab.transform.SetParent(host.transform,false);
+        slab.AddComponent<MeshFilter>().sharedMesh = mesh;
+        slab.AddComponent<MeshRenderer>().sharedMaterial = StonePackMaterial(g);
+        host.SetActive(false);
+    }
+
+    Material StonePackMaterial(YardGeometry g)
+    {
+        if (stonePackMat) return stonePackMat;
+        var sample = g.ShowSurvival(root,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
+        if (sample)
+        {
+            var renderer = sample.GetComponentInChildren<MeshRenderer>();
+            if (renderer) stonePackMat = renderer.sharedMaterial;
+            Object.Destroy(sample);
+        }
+        return stonePackMat ? stonePackMat : StoneDeckMaterial();
+    }
+
+    Material StoneDeckMaterial()
+    {
+        if (stoneDeckMat) return stoneDeckMat;
+        var texture = Resources.Load<Texture2D>("Animpic/Survival/Stone");
+        stoneDeckMat = new Material(Resources.Load<Material>("YardSurface"))
+        {
+            mainTexture = texture
+        };
+        stoneDeckMat.SetTexture("_BaseMap",texture);
+        return stoneDeckMat;
+    }
+
+    static void FillStoneAshlar(List<Vector3> verts, List<Vector2> uvs, List<Vector3> norms, List<int> tris, Rect[] panels, ref int tile)
+    {
+        const float size = 2f, mortar = .028f;
+        float[] depths = { .52f,.46f,.54f,.48f };
+        float[][] widths =
+        {
+            new[] { .62f,.48f,.70f,.20f },
+            new[] { .40f,.68f,.44f,.48f },
+            new[] { .74f,.42f,.56f,.28f },
+            new[] { .46f,.60f,.50f,.44f }
+        };
+        float depthSum = 0;
+        foreach (float depth in depths) depthSum += depth;
+        float scale = (size-mortar*(depths.Length-1))/depthSum;
+        foreach (int tx in new[] { -1,1 })
+        foreach (int tz in new[] { -1,1 })
+        {
+            float z = -size/2;
+            for (int row=0; row<depths.Length; row++)
+            {
+                float usable = size-mortar*(widths[row].Length-1);
+                float widthSum = 0;
+                foreach (float width in widths[row]) widthSum += width;
+                var sized = new float[widths[row].Length];
+                for (int i=0; i<sized.Length; i++) sized[i] = usable*(widths[row][i]/widthSum);
+                if ((row&1) != 0)
+                {
+                    sized[0] *= .62f;
+                    float sizedSum = 0;
+                    foreach (float width in sized) sizedSum += width;
+                    for (int i=0; i<sized.Length; i++) sized[i] *= usable/sizedSum;
+                }
+                float x = -size/2;
+                float depth = row<depths.Length-1 ? depths[row]*scale : size/2-z;
+                foreach (float block in sized)
+                {
+                    var paver = Rect.MinMaxRect(tx+x,tz+z,tx+x+block,tz+z+depth);
+                    foreach (var panel in panels)
+                    {
+                        float x0 = Mathf.Max(paver.xMin,panel.xMin), x1 = Mathf.Min(paver.xMax,panel.xMax);
+                        float z0 = Mathf.Max(paver.yMin,panel.yMin), z1 = Mathf.Min(paver.yMax,panel.yMax);
+                        if (x1-x0 < .04f || z1-z0 < .04f) continue;
+                        AddStoneBox(verts,uvs,norms,tris,new Vector3((x0+x1)*.5f,-.09f,(z0+z1)*.5f),
+                            new Vector3(x1-x0,.18f,z1-z0),mortar:false,tile);
+                    }
+                    tile++;
+                    x += block+mortar;
+                }
+                z += depth+mortar;
+            }
+        }
+    }
+
+    static void AddStoneBox(List<Vector3> verts, List<Vector2> uvs, List<Vector3> norms, List<int> tris,
+        Vector3 center, Vector3 size, bool mortar, int tile) =>
+        AddStoneBox(verts,uvs,norms,tris,center,Quaternion.identity,size,mortar,tile);
+
+    static void AddStoneBox(List<Vector3> verts, List<Vector2> uvs, List<Vector3> norms, List<int> tris,
+        Vector3 center, Quaternion rotation, Vector3 size, bool mortar, int tile)
+    {
+        var h = size*.5f;
+        Vector3[] c =
+        {
+            center+rotation*new Vector3(-h.x,-h.y,-h.z), center+rotation*new Vector3(h.x,-h.y,-h.z),
+            center+rotation*new Vector3(h.x,-h.y,h.z), center+rotation*new Vector3(-h.x,-h.y,h.z),
+            center+rotation*new Vector3(-h.x,h.y,-h.z), center+rotation*new Vector3(h.x,h.y,-h.z),
+            center+rotation*new Vector3(h.x,h.y,h.z), center+rotation*new Vector3(-h.x,h.y,h.z)
+        };
+        int[][] faces =
+        {
+            new[] { 4,5,6,7 }, new[] { 0,3,2,1 }, new[] { 0,1,5,4 },
+            new[] { 3,7,6,2 }, new[] { 0,4,7,3 }, new[] { 1,2,6,5 }
+        };
+        Vector2[][] faceUv =
+        {
+            new[] { new Vector2(0,0), new Vector2(1,0), new Vector2(1,1), new Vector2(0,1) },
+            new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) },
+            new[] { new Vector2(0,0), new Vector2(1,0), new Vector2(1,1), new Vector2(0,1) },
+            new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) },
+            new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) },
+            new[] { new Vector2(0,0), new Vector2(1,0), new Vector2(1,1), new Vector2(0,1) }
+        };
+        Vector3[] outward =
+        {
+            Vector3.up, Vector3.down, Vector3.back, Vector3.forward, Vector3.left, Vector3.right
+        };
+        for (int f=0; f<6; f++)
+        {
+            int start = verts.Count;
+            var normal = rotation*outward[f];
+            for (int i=0; i<4; i++)
+            {
+                verts.Add(c[faces[f][i]]);
+                uvs.Add(mortar ? new Vector2(.02f,.02f) : StoneTileUv(tile,faceUv[f][i]));
+                norms.Add(normal);
+            }
+            tris.Add(start); tris.Add(start+2); tris.Add(start+1);
+            tris.Add(start); tris.Add(start+3); tris.Add(start+2);
+        }
+    }
+
+    static Vector2 StoneTileUv(int tile, Vector2 corner)
+    {
+        const float atlas = 1024f, pad = 16f, tw = 236f, th = 220f, inset = .012f;
+        int col = tile%4, row = (tile/4)%4;
+        float u0 = (pad+col*(tw+pad))/atlas;
+        float v0 = (pad+row*(th+pad))/atlas;
+        float u1 = u0+tw/atlas, v1 = v0+th/atlas;
+        return new Vector2(
+            Mathf.Lerp(u0+inset,u1-inset,corner.x),
+            Mathf.Lerp(v0+inset,v1-inset,corner.y));
+    }
+
+    void DressStoneStairs(YardGeometry g)
+    {
+        foreach (var pair in stoneStairs)
+            DressStoneStair(g,pair.Value,pair.Key);
+    }
+
+    void DressStoneStair(YardGeometry g, GameObject host, SiteKind kind)
+    {
+        var rail = host.transform.Find("Geländer");
+        foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
+            if (!rail || renderer.transform != rail && !renderer.transform.IsChildOf(rail))
+                renderer.enabled = false;
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var norms = new List<Vector3>();
+        var tris = new List<int>();
+        int tile = 0;
+        foreach (var run in WoodlandStairs.Flights(kind))
+        {
+            var delta = run.End-run.Start;
+            var step = delta/run.Steps;
+            float tread = Vector3.ProjectOnPlane(step,Vector3.up).magnitude;
+            var rotation = run.Rotation;
+            for (int i=0; i<run.Steps; i++)
+            {
+                var p = run.Start+step*(i+.5f);
+                AddStoneBox(verts,uvs,norms,tris,p+Vector3.up*(step.y*.5f-.04f),
+                    rotation,new Vector3(WoodlandStairs.Width,.08f,tread+.016f),false,tile++);
+                AddStoneBox(verts,uvs,norms,tris,p-rotation*Vector3.forward*(tread*.42f),
+                    rotation,new Vector3(1.04f,step.y,.033f),true,tile);
+            }
+            foreach (int side in new[] { -1,1 })
+            {
+                var offset = rotation*Vector3.right*(side*.47f);
+                AddStoneBox(verts,uvs,norms,tris,(run.Start+run.End)*.5f+offset-Vector3.up*.12f,
+                    Quaternion.LookRotation(delta),new Vector3(.11f,.16f,delta.magnitude),true,tile);
+            }
+        }
+        var pad = WoodlandStairs.Landing(kind);
+        AddStoneBox(verts,uvs,norms,tris,pad.center,Quaternion.identity,pad.size,false,tile);
+        var mesh = new Mesh { name = "Steinlauf" };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0,uvs);
+        mesh.SetNormals(norms);
+        mesh.SetTriangles(tris,0);
+        mesh.RecalculateBounds();
+        var flight = new GameObject("Steinlauf");
+        flight.transform.SetParent(host.transform,false);
+        flight.AddComponent<MeshFilter>().sharedMesh = mesh;
+        flight.AddComponent<MeshRenderer>().sharedMaterial = StonePackMaterial(g);
+        if (!rail) return;
+        foreach (var renderer in rail.GetComponentsInChildren<MeshRenderer>(true))
+            renderer.enabled = false;
+        verts.Clear(); uvs.Clear(); norms.Clear(); tris.Clear();
+        foreach (var run in WoodlandStairs.Flights(kind))
+        {
+            var delta = run.End-run.Start;
+            foreach (int side in new[] { -1,1 })
+            {
+                var offset = run.Rotation*Vector3.right*(side*.47f);
+                for (int i=0; i<=3; i++)
+                {
+                    var p = run.Start+delta*(i/3f)+offset;
+                    AddStoneBox(verts,uvs,norms,tris,p+Vector3.up*.39f,Quaternion.identity,
+                        new Vector3(.085f,.82f,.085f),false,tile++);
+                }
+                AddStoneBox(verts,uvs,norms,tris,(run.Start+run.End)*.5f+offset+Vector3.up*.82f,
+                    Quaternion.LookRotation(delta),new Vector3(.1f,.09f,delta.magnitude+.1f),false,tile++);
+            }
+        }
+        var railMesh = new Mesh { name = "Steingeländer" };
+        railMesh.SetVertices(verts);
+        railMesh.SetUVs(0,uvs);
+        railMesh.SetNormals(norms);
+        railMesh.SetTriangles(tris,0);
+        railMesh.RecalculateBounds();
+        var dressed = new GameObject("Steingeländer");
+        dressed.transform.SetParent(rail,false);
+        dressed.AddComponent<MeshFilter>().sharedMesh = railMesh;
+        dressed.AddComponent<MeshRenderer>().sharedMaterial = StonePackMaterial(g);
+    }
+
+    void DressStonePost(YardGeometry g)
+    {
+        stonePost = new GameObject("Steinpfosten");
+        stonePost.transform.SetParent(root,false);
+        var part = g.ShowSurvival(stonePost.transform,"Stone",WoodlandBuildCatalog.PillarUpgradeMesh);
+        if (!part)
+        {
+            Object.Destroy(stonePost);
+            stonePost = null;
+            return;
+        }
+        part.transform.localPosition = Vector3.zero;
+        part.transform.localRotation = Quaternion.identity;
+        part.transform.localScale = Vector3.one;
+        stonePost.SetActive(false);
+    }
+
+    void DressStoneFloor(YardGeometry g)
+    {
+        var tiles = new List<GameObject>();
+        bool missing = false;
+        foreach (int x in new[] { -1,1 })
+        {
+            foreach (int z in new[] { -1,1 })
+            {
+                var part = g.ShowSurvival(stoneFloor.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
+                if (!part) { missing = true; break; }
+                part.transform.localPosition = new Vector3(x,0,z);
+                part.transform.localRotation = Quaternion.identity;
+                part.transform.localScale = Vector3.one;
+                tiles.Add(part);
+            }
+            if (missing) break;
+        }
+        if (missing)
+        {
+            foreach (var tile in tiles) Object.Destroy(tile);
+            tiles.Clear();
+        }
+        if (tiles.Count == 4)
+        {
+            float top = float.NegativeInfinity;
+            foreach (var tile in tiles)
+                foreach (var filter in tile.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var mesh = filter.sharedMesh;
+                    if (!mesh) continue;
+                    var bounds = mesh.bounds;
+                    for (int i=0; i<8; i++)
+                    {
+                        var corner = bounds.center+Vector3.Scale(bounds.extents,new Vector3(
+                            (i&1)==0 ? -1 : 1,(i&2)==0 ? -1 : 1,(i&4)==0 ? -1 : 1));
+                        top = Mathf.Max(top,stoneFloor.transform.InverseTransformPoint(
+                            filter.transform.TransformPoint(corner)).y);
+                    }
+                }
+            if (float.IsFinite(top))
+                foreach (var tile in tiles)
+                    tile.transform.localPosition += Vector3.down*top;
+            foreach (var renderer in stoneFloor.GetComponentsInChildren<MeshRenderer>(true))
+                if (!tiles.Exists(tile => renderer.transform == tile.transform || renderer.transform.IsChildOf(tile.transform)))
+                    renderer.enabled = false;
+        }
+        if (stoneFlag) Object.Destroy(stoneFlag);
+        stoneFlag = Object.Instantiate(templates[SiteKind.Flag],root);
+        stoneFlag.name = "Steinfahnenfundament";
+        // The mast, pennant and footing stones stay; only the timber deck is replaced.
+        foreach (Transform child in stoneFlag.transform)
+            if (child.name.StartsWith("Holzfundament"))
+                child.gameObject.SetActive(false);
+        var pad = Object.Instantiate(stoneFloor,stoneFlag.transform,false);
+        pad.SetActive(true);
+        stoneFlag.SetActive(false);
     }
 
     static void Colorize(GameObject go, Material[] materials)
@@ -471,7 +971,7 @@ sealed class WoodlandCampArt
         return line;
     }
 
-    Corner AttachPost(Vector3 point, Quaternion rotation)
+    Corner AttachPost(Vector3 point, Quaternion rotation, bool stone)
     {
         // Rotated tiles can compute the same endpoint with slightly different
         // rounding. Only weld within 1 cm; distinct grid vertices are 4 m apart.
@@ -479,13 +979,67 @@ sealed class WoodlandCampArt
             if ((corner.Post.position-point).sqrMagnitude < .0001f)
             {
                 corner.Users++;
+                if (stone) SetPostStone(corner,true);
                 return corner;
             }
-        var go = Object.Instantiate(post,point,rotation,root);
+        var go = Object.Instantiate(stone && stonePost ? stonePost : post,point,rotation,root);
         go.SetActive(true);
-        var created = new Corner { Post = go.transform, Users = 1 };
+        var created = new Corner { Post = go.transform, Users = 1, Stone = stone && stonePost };
         corners.Add(created);
         return created;
+    }
+
+    void SetPostStone(Corner corner, bool stone)
+    {
+        if (corner == null || corner.Stone == stone) return;
+        if (stone && !stonePost) return;
+        var next = Object.Instantiate(stone ? stonePost : post,corner.Post.position,corner.Post.rotation,root);
+        next.SetActive(corner.Post.gameObject.activeSelf);
+        next.transform.localScale = corner.Post.localScale;
+        Object.Destroy(corner.Post.gameObject);
+        corner.Post = next.transform;
+        corner.Stone = stone;
+    }
+
+    void SyncPost(Corner corner)
+    {
+        if (corner == null) return;
+        bool stone = false;
+        foreach (var model in models.Values)
+            if (model.Left == corner || model.Right == corner)
+                stone |= model.Data.Stone;
+        SetPostStone(corner,stone);
+    }
+
+    bool FloorBelowStone(SiteData deck)
+    {
+        foreach (var model in models.Values)
+        {
+            var floor = model.Data;
+            if (floor.Kind is not (SiteKind.Flag or SiteKind.Floor)) continue;
+            if (floor.Grid == deck.Grid && floor.Cell == deck.Cell && floor.Level+1 == deck.Level)
+                return floor.Stone;
+        }
+        return false;
+    }
+
+    GameObject DeckTemplate(SiteData deck, SiteKind opening)
+    {
+        var shape = DeckShape(new SiteData { Opening = opening, Lane = deck.Lane });
+        return FloorBelowStone(deck) && stoneDecks.TryGetValue(shape,out var stone) ? stone : decks[shape];
+    }
+
+    void RefreshDeckAbove(SiteData floor)
+    {
+        foreach (var model in models.Values)
+        {
+            if (model.Data.Kind != SiteKind.Deck) continue;
+            if (model.Data.Grid != floor.Grid || model.Data.Cell != floor.Cell || model.Data.Level != floor.Level+1)
+                continue;
+            var opening = model.Cover;
+            model.Cover = (SiteKind)255;
+            CoverRoof(model,opening);
+        }
     }
 
     void DetachPost(Corner corner)
@@ -500,15 +1054,24 @@ sealed class WoodlandCampArt
         world.SetFloor(data);
         if (models.Remove(data.Id,out var old))
         {
-            DetachPost(old.Left);
-            DetachPost(old.Right);
+            var left = old.Left;
+            var right = old.Right;
+            DetachPost(left);
+            DetachPost(right);
+            if (left != null && left.Users > 0) SyncPost(left);
+            if (right != null && right.Users > 0) SyncPost(right);
             if (old.Shadow) Object.Destroy(old.Shadow);
             Object.Destroy(old.Root);
         }
         if (data.Kind == SiteKind.None) return;
         bool upper = data.Kind == SiteKind.Deck;
         var shape = upper ? DeckShape(data) : default;
-        var template = upper ? decks[shape] : data.Edge ? walls[data.Wall] : templates[data.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : data.Kind];
+        var wallSet = data.Stone ? stoneWalls : walls;
+        var template = upper ? DeckTemplate(data,shape.opening) : data.Edge ? wallSet[data.Wall] :
+            data.Stone && data.Kind == SiteKind.Floor ? stoneFloor :
+            data.Stone && data.Kind == SiteKind.Flag ? stoneFlag :
+            data.Stone && data.Stair && stoneStairs.TryGetValue(data.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : data.Kind,out var stoneStair) ? stoneStair :
+            templates[data.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : data.Kind];
         var go = Object.Instantiate(template,root);
         go.transform.SetPositionAndRotation(data.Point,upper ? Quaternion.Euler(0,data.OpeningRotation*45,0) : data.Basis);
         if (!upper) ShowRail(go,data.Kind is SiteKind.StraightStair or SiteKind.OuterStair && data.Room == 0);
@@ -516,12 +1079,13 @@ sealed class WoodlandCampArt
         models.Add(data.Id,model);
         if (data.Complete && (upper || data.Edge))
         {
-            var caster = upper ? deckShadows[shape] : wallShadows[data.Wall switch {
-                WallState.Door when data.Open == 0 => WallState.Solid,
-                WallState.Door or WallState.Doorway => WallState.Doorway,
-                WallState.Solid => WallState.Solid,
-                _ => WallState.Window
-            }];
+            var caster = upper ? deckShadows[shape] :
+                data.Wall == WallState.Door && data.Open == 0 ? closedDoorShadow :
+                wallShadows[data.Wall switch {
+                    WallState.Door or WallState.Doorway => WallState.Doorway,
+                    WallState.Solid => WallState.Solid,
+                    _ => WallState.Window
+                }];
             model.Shadow = Object.Instantiate(caster,data.Point,go.transform.rotation,root);
             model.Shadow.SetActive(true);
             foreach (var renderer in go.GetComponentsInChildren<MeshRenderer>(true))
@@ -535,8 +1099,10 @@ sealed class WoodlandCampArt
         else if (data.Edge)
         {
             var offset = data.Basis*Vector3.right*WoodlandGrid.Half;
-            model.Left = AttachPost(data.Point-offset,data.Basis);
-            model.Right = AttachPost(data.Point+offset,data.Basis);
+            model.Left = AttachPost(data.Point-offset,data.Basis,data.Stone);
+            model.Right = AttachPost(data.Point+offset,data.Basis,data.Stone);
+            SyncPost(model.Left);
+            SyncPost(model.Right);
             if (data.Wall == WallState.Door && data.Open != 0)
             {
                 var leaf = go.transform.Find("Türblatt");
@@ -585,13 +1151,36 @@ sealed class WoodlandCampArt
         }
         if (data.Complete && data.Mark != 0) Colorize(go,marked);
         go.SetActive(true);
+        if (data.Stone && data.Kind is SiteKind.Flag or SiteKind.Floor) RefreshDeckAbove(data);
     }
 
     GameObject wallPreview;
     public void PreviewWall(SiteData next)
     {
         models[next.Id].Root.SetActive(false);
-        wallPreview = wallPreviews[next.Wall];
+        wallPreview = (next.Stone ? stonePreviews : wallPreviews)[next.Wall];
+        wallPreview.transform.SetPositionAndRotation(next.Point,next.Basis);
+        wallPreview.SetActive(true);
+    }
+
+    public void PreviewUpgrade(SiteData next)
+    {
+        if (next.Edge) { PreviewWall(next); return; }
+        models[next.Id].Root.SetActive(false);
+        if (next.Stair)
+        {
+            var kind = next.Kind == SiteKind.OuterStair ? SiteKind.StraightStair : next.Kind;
+            bool rail = next.Kind is SiteKind.StraightStair or SiteKind.OuterStair && next.Room == 0;
+            wallPreview = rail && stoneRailPreview ? stoneRailPreview :
+                stoneStairPreviews.TryGetValue(kind,out var stoneStair) ? stoneStair : null;
+            if (!wallPreview) return;
+            ShowRail(wallPreview,rail);
+            wallPreview.transform.SetPositionAndRotation(next.Point,next.Basis);
+            wallPreview.SetActive(true);
+            return;
+        }
+        wallPreview = next.Kind == SiteKind.Flag ? stoneFlagPreview : stoneFloorPreview;
+        if (!wallPreview) return;
         wallPreview.transform.SetPositionAndRotation(next.Point,next.Basis);
         wallPreview.SetActive(true);
     }
@@ -658,12 +1247,12 @@ sealed class WoodlandCampArt
         bool visible = model.Root.activeSelf;
         Object.Destroy(model.Root);
         if (model.Shadow) Object.Destroy(model.Shadow);
-        var cover = DeckShape(new SiteData { Opening = opening, Lane = data.Lane });
-        model.Root = Object.Instantiate(decks[cover],root);
+        model.Root = Object.Instantiate(DeckTemplate(data,opening),root);
         model.Root.transform.SetPositionAndRotation(data.Point,rotation);
         model.Root.SetActive(visible);
         foreach (var renderer in model.Root.GetComponentsInChildren<MeshRenderer>(true))
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+        var cover = DeckShape(new SiteData { Opening = opening, Lane = data.Lane });
         model.Shadow = Object.Instantiate(deckShadows[cover],data.Point,rotation,root);
         model.Shadow.SetActive(true);
     }

@@ -1,6 +1,6 @@
 # Survival Sandbox – Projektplan und Entscheidungsprotokoll
 
-Stand: 26.12.2026 · Etappe 1 offen. [Technischer Waldtest](waldtest.md) für Etappe 2, getrennt vom [lokalen Grafiktest](grafiktest.md). Noch keine Survival-Abnahme. Werkbank, Lagerfeuer mit Brennstoff, Tag und Nacht, Speer, Bogen mit fallenden Pfeilen und zugabhängiger Reichweite, Jagdpistole mit fliegender Kugel, Spielerkampf, Blut, die Rehjagd samt Wildschweinen und Hasen und ein Server-Weltspeicher sind im Waldtest spielbar.
+Stand: 26.12.2026 · Etappe 1 offen. [Technischer Waldtest](waldtest.md) für Etappe 2, getrennt vom [lokalen Grafiktest](grafiktest.md). Noch keine Survival-Abnahme. Werkbank, Lagerfeuer mit Brennstoff, Tag und Nacht, Speer, Bogen mit fallenden Pfeilen und zugabhängiger Reichweite, Jagdpistole mit fliegender Kugel, Spielerkampf, Blut, die Rehjagd samt Wildschweinen und Hasen, ein Server-Weltspeicher und die Steinaufrüstung fertiger Holzwände und Holzfundamente sind im Waldtest spielbar.
 
 ## Grundlage
 
@@ -57,7 +57,7 @@ Eigenständiges PvPvE-Survival in einer persistenten, aus einem Seed erzeugten W
 - **B** öffnet die Bauauswahl ohne Bauwerkzeug. Der Eigentümer sieht seine Baufläche nur im Baumodus. **F** zahlt alle passenden Materialien bis zum tatsächlichen Restbedarf ein. Teilmengen genügen.
 - Bei Abbruch des eigenen Plans oder einem verlorenen Flaggenkonflikt wird das komplette eingezahlte Material am Plan für alle aufhebbar abgelegt, unabhängig vom freien Inventarplatz.
 - Testwerte: 15 m Reichweite zum Setzen eines Bauplans, 5 m zum Bezahlen, Abbrechen und Benutzen, 45° Drehschritte, mindestens 1,6 m Abstand zwischen Bauplätzen. Der Mittelpunkt des Feuers entscheidet über die Zugehörigkeit zur quadratischen Baufläche mit 30 m Halbkante. Die Verbindungskennung bleibt über den Tod erhalten, ein neuer Spieler übernimmt keine Besitzrechte eines freigewordenen Testplatzes.
-- Eine Flagge darf weder in der eigenen noch in einer fremden fertigen Baufläche gesetzt werden. Steht beim Abschluss einer Flagge bereits ein anderer Plan in diesem Bereich, entfällt der Plan und das eingezahlte Material liegt am Bauplatz.
+- Eine Flagge darf weder in der eigenen noch in einer fremden fertigen Baufläche gesetzt werden. Steht beim Abschluss einer Flagge bereits ein anderer Plan in diesem Bereich, entfällt der Plan und das eingezahlte Material liegt am Bauplatz. Abstand und Anzahl der Fahnenfundamente: Beschluss vom 27.12.2026.
 
 ## Beschlüsse vom 20.12.2026 – Herstellung und Abbau
 
@@ -141,7 +141,42 @@ Testparameter, keine endgültigen Beschlüsse: Neigung 36°, Perspektive mit 28�
 - Die Weltzeit steht still, solange der Server aus ist. Nach einem Verbindungsabbruch oder Neustart erkennt der Server dieselbe Figur am Client-Token und gibt Inventar, Position, Besitz und Schlafsack zurück.
 - `-Play` speichert unter `Game\Builds\Woodland\Worlds\<Seed>-<Größe>`. Der automatisierte `-Check` nutzt einen eigenen Laufordner, lädt den Speicher nach dem Durchlauf und verbindet beide Clients erneut mit denselben Tokens.
 
+## Beschluss vom 26.12.2026 – Steinwand
+
+- Unter **B → Aufrüsten** wird eine fertige eigene Holzwand, Türwand oder Fensterwand für 4 Bruchstein zur Steinwand. Lage, Öffnung und Dach bleiben. Die Aufrüstung gilt nur einmal. Abreißen gibt die Hälfte des Holzes und 2 Bruchstein zurück.
+
+## Beschluss vom 26.12.2026 – Steinstufe und Fundament
+
+- Die zweite Baustufe ist Stein. Sichtbar sind große gesetzte Quader mit dunklen Fugen über die ganze Fläche von Wand, Türwand, Fensterwand, Eckpfosten, Fundament, Geschossdecke und Treppe. Tür- und Fensterwände behalten ihre Öffnung und die vorhandenen Einsätze.
+- Unter **B → Aufrüsten** werden auch fertige eigene Fahnenfundamente und Holzfundamente für 6 Bruchstein zum Steinfundament. Lage und Flagge bleiben. Die Geschossdecke darüber zeigt dieselben Quader und behält die Treppenöffnung. Abreißen gibt die Hälfte des Holzes und 3 Bruchstein zurück.
+- Unter **B → Aufrüsten** wird eine fertige eigene Ecktreppe, gerade Treppe oder Außentreppe für 5 Bruchstein zur Steintreppe. Lage, Lauf und Geländer bleiben. Abreißen gibt die Hälfte des Holzes und 2 Bruchstein zurück.
+
+## Beschluss vom 27.12.2026 – Ein Fahnenfundament und Bauzonenabstand
+
+- Jeder Spieler darf gleichzeitig nur ein Fahnenfundament besitzen, einschließlich unfertigem Plan. Nach Abbruch oder Abriss kann ein neues gesetzt werden.
+- Fertige Bauflächen dürfen sich nicht überschneiden und halten 10 m Abstand. Unfertige Pläne reservieren weiterhin kein Gebiet. Die erste fertige Flagge gewinnt. Zu nahe Pläne entfallen und geben das eingezahlte Material am Bauplatz frei.
+
 ## Prüfprotokoll
+
+27.12.2026: **Ein Fahnenfundament und 10 m Bauzonenabstand.** Jeder Spieler hält gleichzeitig nur ein Fahnenfundament, einschließlich unfertigem Plan. Fertige Bauflächen halten 10 m Abstand. 121/121 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief. Zweispielertest auf Seed 2031 und Port 7778 bestanden.
+
+27.12.2026: **Steindecke an der Treppe.** Die Steingeschossdecke an der Treppenöffnung zeigt dieselben grauen Quader wie Dach und Wand. Dedicated Server und Client gebaut, weil die Vorschaufassung noch lief.
+
+27.12.2026: **Lagerkiste für drei auf einem Fundament.** Die Lagerkiste ist so weit verkleinert, dass drei Stück nebeneinander auf ein 4 × 4 m Fundament passen. 120/120 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief. Zweispielertest auf Seed 2031 und Port 7778 bestanden.
+
+27.12.2026: **Steindecke mit Treppenloch.** Die Steingeschossdecke lässt dieselbe Treppenöffnung frei wie die Holzdecke. 119/119 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut.
+
+27.12.2026: **Helle Quader und Steintreppe.** Die Steinstufe ist etwas heller. Fertige Holztreppen rüsten für 5 Bruchstein zur Steintreppe auf. 119/119 Unity-EditMode-Tests bestanden. Vorschauserver und Vorschauclient gebaut, weil die Standardfassung noch lief.
+
+27.12.2026: **Quaderwand.** Die Steinstufe zeigt große gesetzte Quader mit dunklen Fugen über Wand, Türwand, Fensterwand, Eckpfosten, Fundament und Geschossdecke. 118/118 Unity-EditMode-Tests bestanden. Dedicated Server und Client gebaut, weil die Vorschaufassung noch lief.
+
+27.12.2026: **Steinmuster.** Die Steinstufe zeigt ein dunkles Steinmuster über Wand, Türwand, Fensterwand, Eckpfosten, Fundament und Geschossdecke. 118/118 Unity-EditMode-Tests bestanden. Dedicated Server und Vorschauclient gebaut, weil die Standardfassung noch lief.
+
+27.12.2026: **Quaderstein.** Die Steinstufe zeigt gesetzte Quader im POLY-Stil der Holzwände. Sichtbar sind `SM_Stone_Wall_Lvl_1` und `SM_Stone_Floor_Lvl_1`. 118/118 Unity-EditMode-Tests bestanden. Client und Vorschauserver gebaut, weil die vorherige Paarung noch lief.
+
+26.12.2026: **Steinstufe.** Fertige Holzwände und Holzfundamente rüsten auf gesetzte Feldsteine auf. Sichtbar sind `SM_Stone_Wall_Lvl_1` und `SM_Stone_Floor_Lvl_1`. 118/118 Unity-EditMode-Tests bestanden. Dedicated Server und Vorschauclient gebaut, weil die Standardfassung noch lief.
+
+26.12.2026: **Steinwand.** Unter **B → Aufrüsten** wird eine fertige eigene Holzwand, Türwand oder Fensterwand für 4 Bruchstein zur Steinwand. 117/117 Unity-EditMode-Tests bestanden. Dedicated Server und Vorschauclient gebaut, weil die Standardfassung noch lief.
 
 26.12.2026: **Leeres Pistolenmagazin.** Ein Trockenabzug ohne Patrone klickt und zeigt keine Fehlermeldung. Sind noch Patronen da, lädt das Magazin nach. 116/116 Unity-EditMode-Tests bestanden. Vorschauclient und Vorschauserver gebaut, weil die Standardfassung noch lief.
 

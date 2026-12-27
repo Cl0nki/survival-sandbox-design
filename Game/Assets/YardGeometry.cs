@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public sealed class YardGeometry
 {
     public static readonly string[] Packs = { "Construction", "Kit", "Tools", "Workshop", "Food" };
-    public static readonly string[] CatalogPacks = { "Construction", "Kit", "Tools", "Melee", "Food", "Medical", "Workshop", "Vehicle", "Weapons" };
+    public static readonly string[] CatalogPacks = { "Construction", "Kit", "Tools", "Melee", "Food", "Medical", "Workshop", "Vehicle", "Weapons", "Stone" };
     readonly Material surface = Resources.Load<Material>("YardSurface");
     readonly Material leaves = Resources.Load<Material>("YardLeaves");
     readonly Dictionary<int, Material> colors = new();

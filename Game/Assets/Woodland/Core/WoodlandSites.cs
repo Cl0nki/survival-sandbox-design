@@ -22,7 +22,7 @@ public enum WallState : byte { Solid, Doorway, Door, Window, Glass, Bars }
 public enum SiteAction : byte
 {
     Place, Pay, Cancel, Toggle, Use, CutDoor, CutWindow, FitDoor, FitGlass, FitBars, RemoveInsert, Repair,
-    Mark, Demolish
+    Mark, Demolish, Upgrade
 }
 public enum SiteResult : byte
 {
@@ -30,7 +30,8 @@ public enum SiteResult : byte
     TooFar, Moving, NotOwner, Gone, Refunded, NeedFloor, Opened, Closed,
     ChestOpened, BedSet, Obstructed, BedBlocked, NeedRoom, NeedLanding, NeedOutside, HeightLimit,
     WallChanged, Repaired, NeedSolid, NeedDoorway, NeedWindow, NeedInsert, NeedEmpty,
-    Marked, Unmarked, Demolished, NeedMark, HearthOpened, BenchOpened, Lit, Doused
+    Marked, Unmarked, Demolished, NeedMark, HearthOpened, BenchOpened, Lit, Doused,
+    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag
 }
 
 // Public world state. Ownership keys never leave the server.
@@ -46,7 +47,7 @@ public struct SiteData
     public byte Rotation, Wood, Other, Open, Level, OpeningRotation;
     // Straight stairs sit on one 1 m lane: -1, 0 or 1.
     public sbyte Lane;
-    public byte Mark;
+    public byte Mark, Grade;
     public bool Floor => Kind is SiteKind.Flag or SiteKind.Floor or SiteKind.Deck;
     public bool Stair => Kind is SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair;
     public bool Edge => WoodlandBuildCatalog.Wall(Kind);
@@ -88,6 +89,8 @@ public struct SiteData
     public int OtherCost => ListedOther;
     public int SalvageWood => ListedWood/2;
     public int SalvageOther => ListedOther/2;
+    public int SalvageStone => Stone ? WoodlandBuildCatalog.UpgradeStone(this)/2 : 0;
+    public bool Stone => Grade != 0 && (Edge || Stair || Kind is SiteKind.Flag or SiteKind.Floor);
     public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire => Item.Stone, _ => Item.None };
     public bool Complete => Kind == SiteKind.Deck || Kind != SiteKind.None &&
         Wood == WoodCost && Other == OtherCost;
@@ -106,7 +109,7 @@ public struct SiteData
 
 public sealed class WoodlandSites
 {
-    public const float Radius = 30, Reach = 5f, PlaceReach = 15f, Spacing = 1.6f;
+    public const float Radius = 30, Gap = 10, Reach = 5f, PlaceReach = 15f, Spacing = 1.6f;
     public sealed class Site
     {
         public int Owner;
@@ -171,10 +174,7 @@ public sealed class WoodlandSites
         return Mathf.Abs(local.x) <= Radius && Mathf.Abs(local.z) <= Radius;
     }
 
-    // A finished flag occupies its whole square. Neither pole may stand in the other claim.
-    public static bool FlagsShareGround(SiteData a, SiteData b) =>
-        InClaim(a,b.Point) || InClaim(b,a.Point);
-
+    // Finished claims keep Gap metres between their squares, including a shared edge.
     public static bool ClaimsOverlap(SiteData a, SiteData b)
     {
         var delta = b.Point-a.Point;
@@ -185,7 +185,7 @@ public sealed class WoodlandSites
     }
 
     static bool Separated(SiteData a, SiteData b, Vector3 delta, Vector3 axis) =>
-        Mathf.Abs(Vector3.Dot(delta,axis)) >= ClaimExtent(a,axis)+ClaimExtent(b,axis);
+        Mathf.Abs(Vector3.Dot(delta,axis)) >= ClaimExtent(a,axis)+ClaimExtent(b,axis)+Gap;
 
     static float ClaimExtent(SiteData flag, Vector3 axis) =>
         Radius*(Mathf.Abs(Vector3.Dot(flag.Basis*Vector3.right,axis))+
@@ -215,6 +215,17 @@ public sealed class WoodlandSites
             if (snap != SiteResult.Planned) return snap;
         }
         return Check(nearby,owner,plan);
+    }
+
+    static bool HoldsFlag(IEnumerable<Site> nearby, int owner, int ignore, bool heldPlans)
+    {
+        foreach (var site in nearby)
+        {
+            var data = site.Data;
+            if (data.Id == ignore || data.Kind != SiteKind.Flag || site.Owner != owner) continue;
+            if (heldPlans || data.Complete) return true;
+        }
+        return false;
     }
 
     public struct FenceMark
@@ -321,8 +332,10 @@ public sealed class WoodlandSites
         return wall;
     }
 
-    static SiteResult Check(IEnumerable<Site> nearby, int owner, SiteData plan)
+    static SiteResult Check(IEnumerable<Site> nearby, int owner, SiteData plan, bool heldPlans = true)
     {
+        if (plan.Kind == SiteKind.Flag && HoldsFlag(nearby,owner,plan.Id,heldPlans))
+            return SiteResult.HasFlag;
         bool claimed = false;
         Site replace = null;
         foreach (var site in nearby)
@@ -336,8 +349,7 @@ public sealed class WoodlandSites
             }
             if (data.Kind != SiteKind.Flag || !data.Complete) continue;
             if (owner == site.Owner && (plan.Grid == 0 || plan.Grid == data.Id) && InClaim(data,plan.Point)) claimed = true;
-            if (plan.Kind == SiteKind.Flag && (FlagsShareGround(plan,data) ||
-                owner != site.Owner && ClaimsOverlap(plan,data)))
+            if (plan.Kind == SiteKind.Flag && ClaimsOverlap(plan,data))
                 return SiteResult.Conflict;
         }
         if (replace != null)
@@ -407,6 +419,7 @@ public sealed class WoodlandSites
     {
         if (plan.SalvageWood > 0) drop(plan.Point+Vector3.left*.28f,new ItemStack(Item.Wood,plan.SalvageWood));
         if (plan.SalvageOther > 0) drop(plan.Point+Vector3.right*.28f,new ItemStack(plan.Material,plan.SalvageOther));
+        if (plan.SalvageStone > 0) drop(plan.Point+Vector3.forward*.28f,new ItemStack(Item.Stone,plan.SalvageStone));
     }
 
     void GiveSalvage(WoodlandInventory bag, SiteData plan)
@@ -419,6 +432,7 @@ public sealed class WoodlandSites
         }
         Give(Item.Wood,plan.SalvageWood,Vector3.left*.28f);
         Give(plan.Material,plan.SalvageOther,Vector3.right*.28f);
+        Give(Item.Stone,plan.SalvageStone,Vector3.forward*.28f);
     }
 
     void SpillChest(Site site)
@@ -530,10 +544,21 @@ public sealed class WoodlandSites
                 if (wall.Wall is not (WallState.Doorway or WallState.Window)) return SiteResult.NeedEmpty;
                 next.Wall = WallState.Solid;
                 return SiteResult.Repaired;
+            case SiteAction.Upgrade:
+                return EditUpgrade(wall,out next);
             default: return SiteResult.Gone;
         }
         next.Open = 0;
         return SiteResult.WallChanged;
+    }
+
+    public static SiteResult EditUpgrade(SiteData piece, out SiteData next)
+    {
+        next = piece;
+        if (!WoodlandBuildCatalog.Upgradeable(piece)) return SiteResult.NeedUpgrade;
+        if (piece.Grade != 0) return SiteResult.AlreadyUpgraded;
+        next.Grade = 1;
+        return SiteResult.Upgraded;
     }
 
     // The same volumes the demolish cursor uses. Walls keep their wide panel;
@@ -615,6 +640,21 @@ public sealed class WoodlandSites
             if (plan.Grid != 0) Settle(plan.Grid);
             return SiteResult.Demolished;
         }
+        if (action == SiteAction.Upgrade)
+        {
+            if (!plan.Complete) return SiteResult.NeedUpgrade;
+            if (!((player-plan.Point).sqrMagnitude <= Reach*Reach)) return SiteResult.TooFar;
+            var upgraded = EditUpgrade(plan,out var stone);
+            if (upgraded != SiteResult.Upgraded) return upgraded;
+            if (WoodlandBuildCatalog.ChargeMaterials)
+            {
+                int cost = WoodlandBuildCatalog.UpgradeStone(plan);
+                if (bag.Count(Item.Stone) < cost || Pay(bag,Item.Stone,cost) != cost) return SiteResult.Missing;
+            }
+            site.Data = stone;
+            site.Revision++;
+            return upgraded;
+        }
         if (plan.Complete && (plan.Edge || plan.Gate))
         {
             if (!((player-plan.Point).sqrMagnitude <= Reach*Reach)) return SiteResult.TooFar;
@@ -641,7 +681,7 @@ public sealed class WoodlandSites
             return SiteResult.Cancelled;
         }
         if (action != SiteAction.Pay) return SiteResult.Gone;
-        var valid = Check(All,owner,plan);
+        var valid = Check(All,owner,plan,false);
         if (valid != SiteResult.Planned) return valid;
         if (!WoodlandBuildCatalog.ChargeMaterials)
         {
@@ -736,8 +776,7 @@ public sealed class WoodlandSites
         var lost = new List<Site>();
         foreach (var site in sites.Values)
             if (site.Data.Id != winner.Data.Id && site.Data.Kind == SiteKind.Flag && !site.Data.Complete &&
-                (FlagsShareGround(site.Data,winner.Data) ||
-                    site.Owner != winner.Owner && ClaimsOverlap(site.Data,winner.Data)))
+                (site.Owner == winner.Owner || ClaimsOverlap(site.Data,winner.Data)))
                 lost.Add(site);
         foreach (var site in lost)
         {

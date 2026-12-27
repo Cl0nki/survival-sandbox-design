@@ -302,13 +302,9 @@
 .death-title { font-size: 36px; -unity-font-style: bold; }
 .respawn { margin-top: 14px; font-size: 17px; }
 .building .inventory, .dead .inventory { display: none; }
-.building .meters.compact, .building .craft-progress { bottom: 144px; }
+.building .meters.compact, .building .craft-progress { bottom: 116px; }
 .building .notice { top: 12px; translate: -50% 0; }
 .build-panel { background-color: rgba(16,18,21,0.96); }
-.build-panel .heading { height: 25px; margin: 0 6px 3px 6px; }
-.build-title, .build-hint { margin: 0; padding: 0; }
-.build-title { color: #ffce6b; font-size: 15px; -unity-font-style: bold; }
-.build-hint { color: #c2c7ce; font-size: 13px; }
 .build-stack {
     position: absolute;
     left: 50%;
