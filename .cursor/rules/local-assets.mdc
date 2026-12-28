@@ -12,6 +12,7 @@ Use the assets already bought for this project. Do not invent replacement art or
 - Nature, survival props, construction and the player figure come from the local Animpic POLY packs under `assets/`.
 - Imported meshes live in `Game/Assets/Resources/Animpic`. Reuse those meshes before adding new blockout shapes.
 - Keep the licensed source packs and exports local. They stay out of public repositories.
+- Packs that the current game does not use sit next to it in `assets offen/`. Move a pack into `assets/` when a later feature starts using it.
 
 ## Sound
 
@@ -19,7 +20,7 @@ Use the assets already bought for this project. Do not invent replacement art or
 - Playable copies live in `Game/Assets/Resources/WoodlandSound`. Refresh them with `tools/extract_ithappy_sound.ps1`.
 - Match a clip to the action: footsteps, tools, gathering, crafting, building, fire, animals, UI, later guns and Nexus machines.
 - Keep continuous background music out of the game. Forest beds, fire and footsteps are ambience, not a score.
-- Leave unused pack files in `assets/sound` until a later feature needs them.
+- Leave unused pack files in `assets offen/sound` until a later feature needs them.
 
 ## Future work
 

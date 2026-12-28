@@ -1,5 +1,6 @@
 # Keep licensed source assets and local exports out of public repositories.
 /assets/
+/assets offen/
 /Game/Assets/Kevin Iglesias/
 /Game/Assets/Kevin Iglesias.meta
 /Game/Assets/Resources/Animpic/
