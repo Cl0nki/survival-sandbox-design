@@ -10,7 +10,7 @@ Die Startlichtung liegt mitten im Wald, 10 % der Kantenlänge nördlich der Süd
 
 ## Start unter Windows
 
-Im Projektstamm `Start.cmd` öffnen. Der Launcher zeigt die drei Karten **Waldwelt**, **Schießstand** und **Tierweide**. Ein oder zwei Fenster lassen sich wählen; nur das aktive Fenster verarbeitet Eingaben. Für die Waldwelt gelten Seed und Größe, Standard 2031 und 2000 m. **Starten** öffnet den lokalen Server und das Spiel. Der Launcher verwendet denselben aktiven Client- und Serverbau wie die Startskripte.
+Im Projektstamm `Start.cmd` öffnen. Der Launcher zeigt die drei Karten **Waldwelt**, **Schießstand** und **Tierweide**. Ein oder zwei Fenster lassen sich wählen; nur das aktive Fenster verarbeitet Eingaben. Für die Waldwelt gelten Seed und Größe, Standard 2031 und 2000 m. **Bauen** erzeugt den gewählten Bau: **Vorschau** legt Client und Server in `PreviewClient` und `PreviewServer` ab, **Standard** in `Client` und `Server`. Nach erfolgreichem Bau ist dieses Paar aktiv. Vor dem Bauen den Unity-Editor und eine laufende Sitzung schließen. **Starten** öffnet den lokalen Server und das Spiel. Der Launcher verwendet denselben aktiven Client- und Serverbau wie die Startskripte.
 
 Dieselben Sitzungen starten weiter über PowerShell:
 

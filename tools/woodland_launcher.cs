@@ -22,10 +22,10 @@ static class WoodlandLauncher
 sealed class LauncherForm : Form
 {
     readonly MapCard wood, range, fauna;
-    readonly RadioButton onePlayer, twoPlayers;
+    readonly RadioButton onePlayer, twoPlayers, previewBuild, standardBuild;
     readonly TextBox seedBox, sizeBox;
     readonly Label seedLabel, sizeLabel, status, buildLabel;
-    readonly Button start;
+    readonly Button start, build;
     readonly string root;
     MapCard selected;
     bool busy;
@@ -37,14 +37,14 @@ sealed class LauncherForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(560, 620);
+        ClientSize = new Size(560, 760);
         BackColor = Color.FromArgb(28, 31, 34);
         ForeColor = Color.FromArgb(236, 239, 243);
         Font = new Font("Segoe UI", 10f);
         DoubleBuffered = true;
 
         var title = LabelAt("Nexus Woodland", 28, 22, 500, 36, 20f, FontStyle.Bold, Color.FromArgb(247, 247, 245));
-        var hint = LabelAt("Karte wählen und starten.", 28, 60, 500, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
+        var hint = LabelAt("Karte wählen, Code bauen und starten.", 28, 60, 500, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
         Controls.Add(title);
         Controls.Add(hint);
 
@@ -59,10 +59,12 @@ sealed class LauncherForm : Form
         Controls.Add(fauna);
 
         Controls.Add(LabelAt("Spieler", 28, 376, 80, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
-        onePlayer = RadioAt("1 Fenster", 110, 374, true);
-        twoPlayers = RadioAt("2 Fenster", 230, 374, false);
-        Controls.Add(onePlayer);
-        Controls.Add(twoPlayers);
+        var players = RadioGroup(110, 372, 280, 28);
+        onePlayer = RadioAt("1 Fenster", 0, 2, true);
+        twoPlayers = RadioAt("2 Fenster", 120, 2, false);
+        players.Controls.Add(onePlayer);
+        players.Controls.Add(twoPlayers);
+        Controls.Add(players);
 
         seedLabel = LabelAt("Seed", 28, 416, 50, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
         seedBox = FieldAt("2031", 80, 412, 100);
@@ -89,8 +91,31 @@ sealed class LauncherForm : Form
         start.Click += (_, __) => BeginSession();
         Controls.Add(start);
 
-        status = LabelAt("Bereit.", 28, 516, 504, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
-        buildLabel = LabelAt("", 28, 544, 504, 40, 9f, FontStyle.Regular, Color.FromArgb(142, 148, 158));
+        Controls.Add(LabelAt("Code bauen", 28, 520, 120, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
+        var builds = RadioGroup(150, 516, 250, 28);
+        previewBuild = RadioAt("Vorschau", 0, 2, true);
+        standardBuild = RadioAt("Standard", 120, 2, false);
+        builds.Controls.Add(previewBuild);
+        builds.Controls.Add(standardBuild);
+        Controls.Add(builds);
+
+        build = new Button
+        {
+            Text = "Bauen",
+            Location = new Point(28, 552),
+            Size = new Size(504, 40),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(58, 64, 72),
+            ForeColor = Color.FromArgb(236, 239, 243),
+            Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        build.FlatAppearance.BorderSize = 0;
+        build.Click += (_, __) => BeginBuild();
+        Controls.Add(build);
+
+        status = LabelAt("Bereit.", 28, 608, 504, 40, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
+        buildLabel = LabelAt("", 28, 652, 504, 48, 9f, FontStyle.Regular, Color.FromArgb(142, 148, 158));
         Controls.Add(status);
         Controls.Add(buildLabel);
 
@@ -121,7 +146,7 @@ sealed class LauncherForm : Form
         if (root == null) { buildLabel.Text = ""; return; }
         string client, server, note;
         if (!ResolveBuilds(out client, out server, out note))
-            buildLabel.Text = "Kein spielbarer Bau gefunden. Zuerst Client und Server bauen.";
+            buildLabel.Text = "Kein spielbarer Bau gefunden. Zuerst Vorschau oder Standard bauen.";
         else
             buildLabel.Text = note;
     }
@@ -138,7 +163,7 @@ sealed class LauncherForm : Form
         string client, server, note;
         if (!ResolveBuilds(out client, out server, out note))
         {
-            SetStatus("Client oder Server fehlt. Zuerst bauen.", true);
+            SetStatus("Client oder Server fehlt. Zuerst Code bauen.", true);
             RefreshBuildLabel();
             return;
         }
@@ -169,9 +194,87 @@ sealed class LauncherForm : Form
         int clients = twoPlayers.Checked ? 2 : 1;
         string map = selected == range ? "range" : selected == fauna ? "fauna" : "wood";
         busy = true;
-        start.Enabled = false;
+        SetBusy(true);
         SetStatus("Starte den lokalen Server …", false);
         ThreadPool.QueueUserWorkItem(_ => RunSession(client, server, map, seed, size, port, clients));
+    }
+
+    void BeginBuild()
+    {
+        if (busy) return;
+        if (root == null)
+        {
+            SetStatus("Projektordner nicht gefunden.", true);
+            return;
+        }
+        string unity = @"C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe";
+        if (!File.Exists(unity))
+        {
+            SetStatus("Unity 6000.7.1f1 fehlt. Editor installieren und erneut bauen.", true);
+            return;
+        }
+        if (File.Exists(Path.Combine(root, "Game", "Temp", "UnityLockfile")))
+        {
+            SetStatus("Unity hat das Projekt geöffnet. Editor schließen und erneut bauen.", true);
+            return;
+        }
+        if (Process.GetProcessesByName("Woodland").Length > 0 || Process.GetProcessesByName("WoodlandServer").Length > 0)
+        {
+            SetStatus("Eine Sitzung läuft noch. Spiel und Server schließen, dann bauen.", true);
+            return;
+        }
+
+        bool preview = previewBuild.Checked;
+        busy = true;
+        SetBusy(true);
+        SetStatus(preview ? "Baue Vorschauclient und Vorschauserver …" : "Baue Standardclient und Standardserver …", false);
+        ThreadPool.QueueUserWorkItem(_ => RunBuild(preview));
+    }
+
+    void RunBuild(bool preview)
+    {
+        try
+        {
+            string script = Path.Combine(root, "tools", "woodland.ps1");
+            var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + (preview ? "-BuildPreview" : "-Build"),
+                    WorkingDirectory = root,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
+            };
+            if (!process.Start()) throw new Exception("Der Bau konnte nicht gestartet werden.");
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                string log = preview ? "Game\\WoodlandPreviewServer.log" : "Game\\WoodlandServer.log";
+                throw new Exception("Bau fehlgeschlagen. Siehe " + log + " und Game\\WoodlandPreviewClient.log bzw. Game\\WoodlandClient.log.");
+            }
+            Ui(() => SetStatus(preview ? "Vorschau ist gebaut und aktiv." : "Standardbau ist gebaut und aktiv.", false));
+        }
+        catch (Exception ex)
+        {
+            Ui(() => SetStatus(ex.Message, true));
+        }
+        finally
+        {
+            Ui(() =>
+            {
+                busy = false;
+                SetBusy(false);
+                RefreshBuildLabel();
+            });
+        }
+    }
+
+    void SetBusy(bool value)
+    {
+        start.Enabled = !value;
+        build.Enabled = !value;
     }
 
     void RunSession(string client, string server, string map, int seed, int size, int port, int clients)
@@ -265,7 +368,7 @@ sealed class LauncherForm : Form
             Ui(() =>
             {
                 busy = false;
-                start.Enabled = true;
+                SetBusy(false);
                 RefreshBuildLabel();
             });
         }
@@ -361,6 +464,16 @@ sealed class LauncherForm : Form
             Size = new Size(w, h),
             Font = new Font("Segoe UI", size, style),
             ForeColor = color,
+            BackColor = Color.Transparent
+        };
+    }
+
+    Panel RadioGroup(int x, int y, int w, int h)
+    {
+        return new Panel
+        {
+            Location = new Point(x, y),
+            Size = new Size(w, h),
             BackColor = Color.Transparent
         };
     }
