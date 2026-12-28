@@ -777,8 +777,9 @@ public sealed class WoodlandServer
     {
         mark = player.Input.Mark;
         if (player.Input.Aimed == 0) return false;
-        var delta = mark-player.Body.transform.position;
-        return delta.sqrMagnitude >= .01f && delta.sqrMagnitude <= 220f*220f;
+        var feet = player.Body.transform.position;
+        var delta = mark-feet;
+        return WoodlandSight.FarMark(feet,mark) && delta.sqrMagnitude <= 220f*220f;
     }
 
     Vector3 ShotMuzzle(Player player, bool crouch)

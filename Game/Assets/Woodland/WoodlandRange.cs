@@ -191,7 +191,7 @@ public sealed class WoodlandRange
     void Place(Item kind, float x, float y, int count = 1)
     {
         var point = new Vector3(x,ground+y,HookZ);
-        bool vertical = WoodlandArms.Shown(kind) > FitWidth;
+        bool vertical = WoodlandArms.Grenade(kind) || WoodlandArms.Shown(kind) > FitWidth;
         Slots.Add((point,kind,count));
         hangs.Add((point,kind,vertical));
     }

@@ -230,7 +230,7 @@ public sealed class WoodlandSession : MonoBehaviour
             if (from == NetworkManager.ServerClientId)
             {
                 fauna?.Accept(msg);
-                WoodlandAudio.Current?.HearArrow(msg);
+                WoodlandAudio.Current?.HearArrow(msg,view != null ? view.Position : msg.Position);
             }
         });
         Listen<ShotState>(net, (from,msg) =>
@@ -238,7 +238,7 @@ public sealed class WoodlandSession : MonoBehaviour
             if (from == NetworkManager.ServerClientId)
             {
                 fauna?.Accept(msg);
-                WoodlandAudio.Current?.HearShot(msg);
+                WoodlandAudio.Current?.HearShot(msg,view != null ? view.Position : msg.From);
             }
         });
         Listen<BlastState>(net, (from,msg) =>

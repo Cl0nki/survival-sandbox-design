@@ -110,7 +110,7 @@ Lagerfeuer, großes Lagerfeuer und Grill brauchen Holz und Anzünden. Ein Holz b
 
 ## Kampf und Tiere
 
-Langsamer Nahkampf und erste Fernwaffen. Linksklick schlägt in Blickrichtung. Pfeil und Kugel fliegen auf den Cursorpunkt, außer etwas liegt im Weg. F bleibt für Aufheben und Stationen.
+Langsamer Nahkampf und erste Fernwaffen. Linksklick schlägt in Blickrichtung. Pfeil und Kugel fliegen auf den Cursorpunkt, außer etwas liegt im Weg. Ein Cursor auf der eigenen Figur zielt nach vorn. F bleibt für Aufheben und Stationen.
 
 Nahkampf: Reichweite 2,6 m, Speer 3,4 m, Abstand 0,65 s. Schaden: Axt 34 %, Speer 28 %, Spitzhacke 22 %, Steinwerkzeug 18 %, Fackel 12 %, sonst 10 %.
 

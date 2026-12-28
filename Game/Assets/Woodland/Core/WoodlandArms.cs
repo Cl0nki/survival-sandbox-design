@@ -192,6 +192,7 @@ public static class WoodlandArms
     public static bool Automatic(Item item) => specs.TryGetValue(item,out var spec) && spec.Automatic;
     public static bool Melee(Item item) => specs.TryGetValue(item,out var spec) && spec.Kind == ArmKind.Melee;
     public static bool Thrown(Item item) => specs.TryGetValue(item,out var spec) && spec.Kind is ArmKind.Thrown or ArmKind.Charge;
+    public static bool Grenade(Item item) => item is Item.FragGrenade or Item.SmokeGrenade or Item.StunGrenade;
     public static bool Mine(Item item) => specs.TryGetValue(item,out var spec) && spec.Kind == ArmKind.Mine;
     public static bool Combat(Item item) => item is Item.Bow || Known(item);
     public static bool RangeOnly(Item item) => item is not (Item.Pistol or Item.Rifle or Item.Bullet or Item.RifleRound or Item.Bow or Item.Arrow)

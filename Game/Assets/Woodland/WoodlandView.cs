@@ -403,6 +403,7 @@ public sealed class WoodlandView
                 var ray = camera.ScreenPointToRay(mouse.position.ReadValue());
                 if (!orbiting && AimPoint(pos,ray,out var point))
                 {
+                    point = WoodlandSight.ClearMark(pos,point,aim);
                     input.Mark = point;
                     input.Aimed = 1;
                     var dir = point - WoodlandSight.Eye(pos,aim,self.State.Lean,self.State.Crouch != 0);

@@ -7,7 +7,7 @@ public static class WoodlandSight
     public const float LampLight = 14, LampCone = 78, LampPitch = 16, LampSpill = 2.6f, LampHead = .34f;
     public const float LeanReach = .55f, LeanWalk = 1.25f, LeanIn = 16;
     public const float AimFov = 24, AimZoom = .86f, AimLead = 3.2f, DrawWalk = 1.85f;
-    public const float TurnRate = 210, FadeTime = .34f;
+    public const float MinMark = 1.35f, TurnRate = 210, FadeTime = .34f;
     const float Preload = 6; // Lean, item bounds and movement while updates are in flight.
 
     public static float NightRange(float dayRange, float night) =>
@@ -33,6 +33,25 @@ public static class WoodlandSight
 
     public static Vector3 Eye(Vector3 feet, float aim, float lean, bool crouch) =>
         feet + Vector3.up * EyeHeight(crouch) + LeanShift(aim, lean);
+
+    // A cursor on the figure hits the ground at the feet. Aim ahead at look height.
+    public static Vector3 ClearMark(Vector3 feet, Vector3 point, float aim)
+    {
+        var flat = point - feet;
+        flat.y = 0;
+        if (flat.sqrMagnitude >= MinMark * MinMark) return point;
+        var dir = flat.sqrMagnitude > 1e-4f ? flat.normalized : Quaternion.Euler(0, aim, 0) * Vector3.forward;
+        var pushed = feet + dir * MinMark;
+        pushed.y = point.y <= feet.y + .45f ? feet.y + EyeHeight(false) : point.y;
+        return pushed;
+    }
+
+    public static bool FarMark(Vector3 feet, Vector3 point)
+    {
+        var flat = point - feet;
+        flat.y = 0;
+        return flat.sqrMagnitude >= MinMark * MinMark;
+    }
 
     public static float Turn(float current, float want, float dt) =>
         Mathf.MoveTowardsAngle(current, want, TurnRate * Mathf.Max(0, dt));

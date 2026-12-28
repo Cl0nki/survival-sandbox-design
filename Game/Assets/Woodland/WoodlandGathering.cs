@@ -436,7 +436,10 @@ sealed class WoodlandGathering
         if (objects.ContainsKey(node.Id)) return;
         var model = Spawn(node.Yield.Kind,node.Dropped == 0 && node.Loot == 0,root);
         if (WoodlandRange.TryHang(node.Position,node.Yield.Kind,out bool vertical))
+        {
+            if (WoodlandArms.Grenade(node.Yield.Kind)) model.transform.localScale *= .5f;
             Hang(model,node.Position,vertical);
+        }
         else
         {
             float yaw = WoodlandArms.Known(node.Yield.Kind) ? 90f : node.Id*137.5f;

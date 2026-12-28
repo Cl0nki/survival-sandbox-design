@@ -249,7 +249,7 @@ sealed class WoodlandAudio
         animalMood[state.Id] = nextMood;
     }
 
-    public void HearArrow(ArrowState state)
+    public void HearArrow(ArrowState state, Vector3 listener)
     {
         if (state.Gone != 0)
         {
@@ -258,14 +258,21 @@ sealed class WoodlandAudio
             else PlayAt("ArrowHit",state.Position);
             return;
         }
-        if (arrows.Add(state.Id) && state.Kind == 0) PlayAt("BowShot",state.Position);
+        if (arrows.Add(state.Id) && state.Kind == 0) PlayShot("BowShot",state.Position,listener);
     }
 
-    public void HearShot(ShotState shot)
+    public void HearShot(ShotState shot, Vector3 listener)
     {
-        PlayAt(ShotCue(shot.Kind),shot.From);
-        if (shot.Mode == (byte)FireMode.Bolt) PlayAt("RifleBolt",shot.From);
-        if (shot.Mode == (byte)FireMode.Pump) PlayAt("ShotgunPump",shot.From);
+        PlayShot(ShotCue(shot.Kind),shot.From,listener);
+        if (shot.Mode == (byte)FireMode.Bolt) PlayShot("RifleBolt",shot.From,listener);
+        if (shot.Mode == (byte)FireMode.Pump) PlayShot("ShotgunPump",shot.From,listener);
+    }
+
+    void PlayShot(string name, Vector3 point, Vector3 listener)
+    {
+        // The listener sits on the orbit camera. Own shots stay full volume when zooming out.
+        if ((point-listener).sqrMagnitude < 16f) Play(name);
+        else PlayAt(name,point);
     }
 
     public void HearBlast(BlastState blast) =>
