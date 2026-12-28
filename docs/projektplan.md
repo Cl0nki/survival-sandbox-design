@@ -171,9 +171,9 @@ Zurückgestellte Meshes bleiben für spätere Deko und weitere Teile erhalten, d
 
 ## Was schon spielbar ist
 
-Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben startet mit `.\tools\range.ps1`. Die Tierweide startet mit `.\tools\fauna.ps1`.
+Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben und die Tierweide sind eigene lokale Karten. Start über `Start.cmd` mit Kartenwahl im Launcher, oder weiter mit `.\tools\range.ps1` und `.\tools\fauna.ps1`.
 
-Start: `.\tools\woodland.ps1 -Play`. Schießstand: `.\tools\range.ps1`. Tierweide: `.\tools\fauna.ps1`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
+Start: `Start.cmd`. Wald ohne Launcher: `.\tools\woodland.ps1 -Play`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
 
 ## Beschlossen, im Waldtest noch offen
 
