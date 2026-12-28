@@ -5,7 +5,7 @@ using UnityEngine;
 // First firearm: a hunting pistol. The round leaves the muzzle and flies until it hits.
 public static class WoodlandGun
 {
-    public const float Damage = .55f, Speed = 112, Gravity = 9.81f, Life = .52f;
+    public const float Damage = .55f, Speed = 112, Gravity = 0, Life = .52f;
     public const float Range = 58, FireInterval = .32f, ReloadSeconds = 1.55f;
     public const int Magazine = 8;
     public const float PlayerRadius = .34f, PlayerHeight = 1.72f, CrouchHeight = 1.12f;
@@ -20,6 +20,13 @@ public static class WoodlandGun
 
     public static Vector3 AimDir(float aim, float pitch) =>
         Quaternion.Euler(-pitch,aim,0)*Vector3.forward;
+
+    // Shot leaves the muzzle and flies to the cursor point.
+    public static Vector3 Toward(Vector3 from, Vector3 mark, float aim, float pitch)
+    {
+        var delta = mark-from;
+        return delta.sqrMagnitude > 1e-6f ? delta.normalized : AimDir(aim,pitch);
+    }
 
     public static bool HitsBody(Vector3 from, Vector3 to, Vector3 feet, float radius, float height) =>
         WoodlandVolley.Hits(from,to,feet,radius,height);

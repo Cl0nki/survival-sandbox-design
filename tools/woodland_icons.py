@@ -54,7 +54,9 @@ def stick(x, y, u, v, w, dark=False):
         brush.ellipse(((x-r)*4,(y-r)*4,(x+r)*4,(y+r)*4),"#"+c)
 
 
-for name in ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms"):
+ICONS = ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB","CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug")
+
+for name in ICONS:
     art = Image.new("RGBA",(400,400))
     brush = ImageDraw.Draw(art)
     if name == "Pebble":
@@ -155,6 +157,19 @@ for name in ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","St
         poly("6d7278",(38,34),(62,34),(60,78),(40,78))
         poly("d8c8a8",(44,38),(56,38),(54,70),(46,70))
         poly("3a3d42",(40,78),(60,78),(56,86),(44,86))
+    elif name == "Rifle":
+        poly("5c3a22",(14,58),(28,50),(46,52),(48,70),(30,78),(16,72))
+        poly("3a3d42",(28,46),(78,40),(90,46),(88,54),(46,58),(30,56))
+        poly("6a7078",(34,44),(76,40),(86,46),(74,50),(40,52))
+        poly("2a2d32",(78,42),(96,44),(96,50),(78,50))
+        poly("1c1e22",(48,56),(58,56),(56,72),(46,72))
+        line("c5c8cc",1.4,(40,46),(82,42))
+    elif name == "RifleRound":
+        poly("8a6a32",(40,14),(60,14),(64,32),(36,32))
+        poly("c4a05a",(42,16),(58,16),(60,30),(40,30))
+        poly("6d7278",(36,32),(64,32),(62,82),(38,82))
+        poly("d8c8a8",(44,36),(56,36),(54,74),(46,74))
+        poly("3a3d42",(38,82),(62,82),(58,90),(42,90))
     elif name == "Bandage":
         poly("d9c7a4",(18,28),(78,18),(86,42),(26,54))
         poly("f3ead6",(22,32),(74,24),(80,40),(28,50))
@@ -194,6 +209,45 @@ for name in ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","St
             for dx,dy,r,c in [(0,1,15,"54172b"),(0,-1,14,"962039"),(-2,-3,11,"cf3042"),
                                (-5,-6,6,"eb4e52"),(-7,-7,2,"ffc1a1"),(3,-6,2.5,"651528")]:
                 brush.ellipse(((x+dx-r)*4,(y+dy-r)*4,(x+dx+r)*4,(y+dy+r)*4),"#"+c)
+    elif name in ("Pistol","ArmyPistol","CivilianPistol","PolicePistol","Revolver"):
+        poly("2f3338",(18,58),(28,42),(62,38),(78,46),(74,58),(58,62),(30,64))
+        poly("5a4634",(30,62),(46,62),(50,86),(28,86))
+        poly("8a9096",(62,40),(86,44),(86,52),(64,50))
+        if name == "Revolver":
+            brush.ellipse((168,168,248,248),"#3a3d42")
+            brush.ellipse((184,184,232,232),"#6a7078")
+    elif name in ("Rifle","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","Lmg","Hmg","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","RocketLauncher","RocketLauncherB"):
+        long = name.endswith("Sniper") or name in ("Rifle","HeavySniper","PrecisionSniper","Lmg","Hmg","RocketLauncher","RocketLauncherB")
+        poly("2c3036",(8,52),(22,44),(78 if long else 70,42),(92,50),(88,60),(20,62))
+        poly("5a4634",(18,58),(34,58),(30,82),(12,80))
+        poly("8a9096",(70,44),(96,46),(96,54),(72,54))
+        if "Shotgun" in name or name == "PumpShotgun":
+            poly("6a4a32",(40,58),(62,58),(60,70),(38,70))
+        if name.startswith("Rocket"):
+            poly("6a3030",(78,40),(96,46),(96,56),(78,60))
+    elif name in ("CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB"):
+        stick(22,84,58,28,8)
+        poly("c5c2b8",(52,18),(78,28),(70,48),(48,36))
+        poly("8a9096",(52,18),(78,28),(64,32))
+    elif name in ("FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket"):
+        if name == "Molotov":
+            poly("6a8a4a",(40,28),(60,28),(64,78),(36,78))
+            poly("c45a28",(44,18),(56,18),(54,30),(46,30))
+        elif name == "C4":
+            poly("cfc6a0",(22,34),(78,34),(78,70),(22,70))
+            poly("3a3d42",(44,42),(56,42),(56,62),(44,62))
+        elif "Mine" in name:
+            brush.ellipse((80,140,320,280),"#3f4638")
+            brush.ellipse((120,168,280,252),"#6a7058")
+        elif name == "Rocket":
+            poly("6a3030",(28,42),(78,42),(88,50),(78,58),(28,58))
+        else:
+            brush.ellipse((120,100,280,280),"#3f4a38")
+            poly("8a9096",(46,22),(54,22),(56,40),(44,40))
+    elif name in ("Bullet","RifleRound","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug"):
+        poly("c4a05a",(42,28),(58,28),(62,78),(38,78))
+        poly("d8c48a",(44,22),(56,22),(58,32),(42,32))
+        poly("8a6a32",(40,70),(60,70),(58,82),(42,82))
     else:
         stick(18,83,73,13,10)
         if name == "Axe":

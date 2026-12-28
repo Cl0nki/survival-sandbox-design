@@ -20,6 +20,9 @@ public sealed class WoodlandServer
         public double NextSpike, NextGore;
         public byte Gore;
         public readonly WoodlandPistol Gun = new();
+        public readonly WoodlandCarbine Rifle = new();
+        public readonly WoodlandRack Rack = new();
+        public float Recoil, RecoilTime;
         public readonly WoodlandSurvival Life = new();
         public readonly WoodlandCraft Craft = new();
         public readonly WoodlandInventory Bag = new();
@@ -42,10 +45,12 @@ public sealed class WoodlandServer
     readonly Dictionary<ulong,HashSet<int>> seenDeer = new();
     readonly Dictionary<ulong,HashSet<int>> seenArrows = new();
     readonly List<(int slot, Vector3 feet, bool dead, bool crouch)> bodies = new();
-    int nextShot = 1;
+    int nextShot = 1, nextBlast = 1, nextHazard = 1;
+    readonly List<(int Id, Vector3 Point, Item Kind, int Owner, float Armed)> hazards = new();
+    readonly List<(int Slot, int Node, float Ready)> racks = new();
     readonly List<int> hidden = new();
     readonly NetworkManager net;
-    readonly bool smoke, local;
+    readonly bool smoke, local, range;
     readonly string saveFolder;
     readonly List<(Vector3 point, float radius, Vector3 forward, float cone)> lights = new();
     readonly Dictionary<ulong,Hello> pending = new();
@@ -59,18 +64,19 @@ public sealed class WoodlandServer
     float sentClock = -1;
     float savedAt = -999;
 
-    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder)
+    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false)
     {
         this.net = net;
         this.layout = layout;
         this.smoke = smoke;
         this.local = local;
+        this.range = range;
         this.saveFolder = saveFolder;
         WoodlandBuildCatalog.ChargeMaterials = true;
-        world = new WoodlandWorld(layout, true);
+        world = new WoodlandWorld(layout, true, range);
         structures = new WoodlandStructures(world);
-        var save = string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
-        resources = new WoodlandResources(world,layout,save == null);
+        var save = range || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
+        resources = new WoodlandResources(world,layout,save == null && !range,range);
         sites = new WoodlandSites(resources.Refund);
         herd = new WoodlandHerd(layout);
         sounder = new WoodlandSounder(layout);
@@ -88,6 +94,19 @@ public sealed class WoodlandServer
             structures.Remove(id);
             Physics.SyncTransforms();
         };
+        if (range)
+        {
+            if (world.Yard != null)
+                foreach (var crate in world.Yard.Crates)
+                {
+                    var point = crate.Point;
+                    point.y = world.Ground(point.x,point.z);
+                    var planted = sites.PlantAmmoCrate(point,crate.Rotation,crate.Ammo);
+                    structures.Build(planted.Data);
+                }
+            PlantRangeArms();
+            Physics.SyncTransforms();
+        }
         sites.LostClaim += owner =>
         {
             foreach (var (id,player) in players)
@@ -161,15 +180,15 @@ public sealed class WoodlandServer
             else if (msg.Action == BagAction.Shoot)
                 result = Release(player,pos);
             else if (msg.Action == BagAction.Reload)
-                result = player.Gun.Reload(player.Bag,Time.fixedTimeAsDouble);
+                result = ReloadHeld(player);
             else result = msg.Action switch {
                 BagAction.Craft => player.Craft.Start(player.Bag,RecipeFor(player,msg.Index),Time.fixedTimeAsDouble),
                 BagAction.Select => player.Life.Activate(player.Bag,msg.Hotkey,player.Input.Move.sqrMagnitude > .01f),
                 _ => resources.Interact(msg,player.Bag,player.Observer,
                     pos,player.Look,out received,out extra)
             };
-            if (msg.Action == BagAction.Select && player.Bag.Equipped == Item.Pistol && player.Gun.Loaded == 0)
-                player.Gun.Reload(player.Bag,Time.fixedTimeAsDouble);
+            if (msg.Action == BagAction.Select && WoodlandArms.Firearm(player.Bag.Equipped) && LoadedOf(player) == 0)
+                ReloadHeld(player);
             if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Shoot or BagAction.Swing or BagAction.Reload && result == BagResult.Busy) return;
             // Only the automated server advances the two starvation tests.
             if (smoke && result == BagResult.Ate && (player.Slot == 0 || sites.ActiveBed(player.Owner) != 0))
@@ -298,7 +317,15 @@ public sealed class WoodlandServer
             return SiteResult.Blocked;
         var result = sites.Interact(player.Owner,pos,request.Id,request.Action,player.Bag);
         if (result is SiteResult.ChestOpened or SiteResult.HearthOpened or SiteResult.FurnaceOpened or SiteResult.BenchOpened)
+        {
             player.Chest = site.Data.Id;
+            if (range && site.Chest != null && site.Chest.Empty)
+            {
+                var ammo = world.Yard?.AmmoAt(site.Data.Point);
+                if (ammo != null) site.Chest.FillAmmo(ammo);
+                else site.Chest.FillAmmo();
+            }
+        }
         if (result is SiteResult.Completed or SiteResult.WallChanged or SiteResult.Repaired or SiteResult.Upgraded)
         {
             structures.Build(site.Data);
@@ -419,6 +446,14 @@ public sealed class WoodlandServer
         var player = new Player { Body = body, Slot = slot, Owner = saved != null ? saved.Owner : ++nextOwner,
             TokenA = hello.TokenA, TokenB = hello.TokenB };
         if (saved != null) RestorePlayer(player,saved);
+        if (range && saved == null)
+        {
+            player.Bag.Armory();
+            player.Gun.Restore(WoodlandGun.Magazine);
+            player.Rifle.Restore(WoodlandRifle.Magazine);
+            player.Rack.Restore(Item.Pistol,WoodlandGun.Magazine);
+            player.Rack.Restore(Item.Rifle,WoodlandRifle.Magazine);
+        }
         if (dormant.TryGetValue(player.Owner,out var parked))
         {
             resources.ClaimLoot(parked,player.Observer);
@@ -433,7 +468,8 @@ public sealed class WoodlandServer
         if (smoke) player.Observer.ToolRadius = 32;
         started = true;
         Send(net,id,new Welcome {
-            Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature
+            Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature,
+            Range = (byte)(range ? 1 : 0)
         });
         Send(net,id,new Clock { Seconds = clock });
         SendCharge(id);
@@ -516,6 +552,22 @@ public sealed class WoodlandServer
         player.Gore = 0;
         player.Gun.Loaded = 0;
         player.Gun.ReloadUntil = 0;
+        player.Rifle.Loaded = 0;
+        player.Rifle.ReloadUntil = 0;
+        player.Rack.Restore(Item.Pistol,0);
+        player.Rack.Restore(Item.Rifle,0);
+        if (range)
+        {
+            player.Bag.Armory();
+            player.Gun.Restore(WoodlandGun.Magazine);
+            player.Rifle.Restore(WoodlandRifle.Magazine);
+            player.Rack.Restore(Item.Pistol,WoodlandGun.Magazine);
+            player.Rack.Restore(Item.Rifle,WoodlandRifle.Magazine);
+            player.Body.transform.position = ClearSpawn(world.Spawn(player.Slot));
+            player.Body.enabled = true;
+            SendBag(id,player,BagResult.Ok,default);
+            return;
+        }
         if (sites.TryBedSpawn(player.Owner,point =>
         {
             var active = sites.Get(sites.ActiveBed(player.Owner));
@@ -565,10 +617,18 @@ public sealed class WoodlandServer
         StreamCollision();
         resources.ExpireLoot();
         TickHearths();
-        TickDeer();
-        TickBoars();
-        TickBunnies();
+        if (!range)
+        {
+            TickDeer();
+            TickBoars();
+            TickBunnies();
+        }
         TickArrows();
+        if (range)
+        {
+            RestockRange();
+            TickHazards();
+        }
         int ready = 0;
         foreach (var player in players.Values)
         {
@@ -597,8 +657,9 @@ public sealed class WoodlandServer
             if (recipient.Chest != 0 && CurrentStation(recipient) == null)
                 SendBag(id,recipient,BagResult.TooFar,default);
             resources.Sync(net,id,recipient.Observer,recipient.Body.transform.position,night,Lit,
-                target => structures.OpenView(Eye(recipient),recipient.Body.transform.position,target+Vector3.up*.28f));
-            SyncDeer(id,recipient,night);
+                range ? null : target => structures.OpenView(Eye(recipient),recipient.Body.transform.position,target+Vector3.up*.28f));
+            if (!range) SyncDeer(id,recipient,night);
+            if (range) SyncHazards(id);
             SyncArrows(id,recipient,night);
             SyncSites(id,recipient);
             foreach (var p in players.Values)
@@ -609,14 +670,15 @@ public sealed class WoodlandServer
                 if (p.Slot != recipient.Slot &&
                     !Watched(recipient,pos+Vector3.up*(p.Input.Crouch != 0 ? .7f : 1.15f),night))
                     continue;
-                float swing = p.Bag.Equipped == Item.Pistol
-                    ? Mathf.Clamp01((float)(p.Gun.NextShot-Time.fixedTimeAsDouble)/WoodlandGun.FireInterval)
-                    : Mathf.Clamp01((float)(p.Bag.NextStrike-Time.fixedTimeAsDouble)/WoodlandInventory.StrikeInterval);
+                float swing = WoodlandArms.Firearm(p.Bag.Equipped)
+                    ? Mathf.Clamp01(p.Recoil)
+                    : Mathf.Clamp01((float)(p.Bag.NextStrike-Time.fixedTimeAsDouble)/WoodlandMelee.Interval(p.Bag.Equipped));
                 Send(net,id,new WoodlandWire.Pose {
                     Slot = p.Slot, Position = pos, Aim = p.Look, Pitch = p.LookPitch, Lean = p.Lean,
                     Crouch = p.Input.Crouch, Equipped = p.Bag.Equipped,
                     Draw = (byte)Mathf.RoundToInt(p.Draw*255), Nocked = (byte)(p.Nocked ? 1 : 0),
-                    Dead = (byte)(p.Life.Alive ? 0 : 1), Loaded = (byte)p.Gun.Loaded, Gore = p.Gore,
+                    Dead = (byte)(p.Life.Alive ? 0 : 1),
+                    Loaded = (byte)Mathf.Clamp(LoadedOf(p),0,255), Gore = p.Gore,
                     Swing = (byte)(255*swing)
                 },NetworkDelivery.UnreliableSequenced);
             }
@@ -695,16 +757,115 @@ public sealed class WoodlandServer
 
     BagResult Release(Player player, Vector3 pos)
     {
-        if (player.Bag.Equipped == Item.Pistol) return FireGun(player);
+        if (WoodlandArms.Firearm(player.Bag.Equipped)) return FireHeld(player);
+        if (WoodlandArms.Thrown(player.Bag.Equipped)) return ThrowHeld(player);
+        if (WoodlandArms.Mine(player.Bag.Equipped)) return PlaceHeld(player);
         if (!player.Nocked || player.Draw < WoodlandBow.MinDraw) return BagResult.Missing;
         var lean = WoodlandSight.LeanShift(player.Look,player.Lean);
+        bool aimed = AimedMark(player,out var mark);
         var result = volley.Fire(player.Bag,player.Slot,pos,player.Look,player.LookPitch,lean,
-            player.Input.Crouch != 0,player.Life.Sprinting,Time.fixedTimeAsDouble,player.Draw,out _);
+            player.Input.Crouch != 0,player.Life.Sprinting,Time.fixedTimeAsDouble,player.Draw,
+            mark,aimed,out _);
         if (result != BagResult.Ok) return result;
         player.Nocked = false;
         player.Draw = 0;
         player.NockAt = Time.fixedTimeAsDouble+WoodlandBow.NockDelay;
         return result;
+    }
+
+    bool AimedMark(Player player, out Vector3 mark)
+    {
+        mark = player.Input.Mark;
+        if (player.Input.Aimed == 0) return false;
+        var delta = mark-player.Body.transform.position;
+        return delta.sqrMagnitude >= .01f && delta.sqrMagnitude <= 220f*220f;
+    }
+
+    Vector3 ShotMuzzle(Player player, bool crouch)
+    {
+        var feet = player.Body.transform.position;
+        if (!AimedMark(player,out var mark))
+            return WoodlandGun.Muzzle(feet,player.Look,player.LookPitch,player.Lean,crouch);
+        var eye = WoodlandSight.Eye(feet,player.Look,player.Lean,crouch);
+        var dir = WoodlandGun.Toward(eye,mark,player.Look,player.LookPitch);
+        return eye+dir*.42f;
+    }
+
+    Vector3 ShotDir(Player player, Vector3 from) =>
+        AimedMark(player,out var mark)
+            ? WoodlandGun.Toward(from,mark,player.Look,player.LookPitch)
+            : WoodlandGun.AimDir(player.Look,player.LookPitch);
+
+    int LoadedOf(Player player)
+    {
+        var held = player.Bag.Equipped;
+        if (held == Item.Pistol) return range ? player.Rack.Loaded(held) : player.Gun.Loaded;
+        if (held == Item.Rifle) return range ? player.Rack.Loaded(held) : player.Rifle.Loaded;
+        return player.Rack.Loaded(held);
+    }
+
+    double NextShotOf(Player player)
+    {
+        var held = player.Bag.Equipped;
+        if (!range && held == Item.Pistol) return player.Gun.NextShot;
+        if (!range && held == Item.Rifle) return player.Rifle.NextShot;
+        return player.Rack.NextShot;
+    }
+
+    BagResult ReloadHeld(Player player)
+    {
+        double now = Time.fixedTimeAsDouble;
+        var held = player.Bag.Equipped;
+        if (held == Item.C4) return DetonateOwned(player);
+        if (!range && held == Item.Rifle) return player.Rifle.Reload(player.Bag,now);
+        if (!range && held == Item.Pistol) return player.Gun.Reload(player.Bag,now);
+        var result = player.Rack.Reload(player.Bag,now);
+        if (held == Item.Pistol) player.Gun.Restore(player.Rack.Loaded(held));
+        if (held == Item.Rifle) player.Rifle.Restore(player.Rack.Loaded(held));
+        return result;
+    }
+
+    BagResult FireHeld(Player player)
+    {
+        if (!range && player.Bag.Equipped == Item.Pistol) return FireGun(player);
+        if (!range && player.Bag.Equipped == Item.Rifle) return FireRifle(player);
+        if (!WoodlandArms.Try(player.Bag.Equipped,out var spec) || !spec.Firearm) return BagResult.Missing;
+        double now = Time.fixedTimeAsDouble;
+        int loaded = player.Rack.Loaded(spec.Weapon);
+        var result = player.Rack.Fire(player.Bag,player.Life.Sprinting,now);
+        if (result != BagResult.Ok) return result;
+        if (player.Rack.Loaded(spec.Weapon) >= loaded) return result;
+        if (spec.Weapon == Item.Pistol) player.Gun.Restore(player.Rack.Loaded(spec.Weapon));
+        if (spec.Weapon == Item.Rifle) player.Rifle.Restore(player.Rack.Loaded(spec.Weapon));
+        bool crouch = player.Input.Crouch != 0;
+        var from = ShotMuzzle(player,crouch);
+        var aim = ShotDir(player,from);
+        bool aiming = player.Input.Aiming != 0;
+        int pellets = Mathf.Max(1,spec.Pellets);
+        byte kind = WoodlandArms.Flight(spec);
+        bool rocket = spec.Fx == ShotFx.Rocket;
+        for (int i=0; i<pellets; i++)
+        {
+            var dir = WoodlandArms.Spread(aim,spec.Spread,aiming);
+            volley.Launch(player.Slot,from,dir,spec.Speed,spec.Damage,rocket ? 2.4f : spec.Gravity,spec.Life,
+                kind,spec.Blast,rocket,false,false,false);
+        }
+        Kick(player,spec);
+        Scare(from,spec.Fx is ShotFx.Bolt or ShotFx.Mg ? WoodlandRifle.ScareRange : WoodlandGun.ScareRange,
+            spec.Fx is ShotFx.Bolt or ShotFx.Mg ? WoodlandRifle.BoarHear : WoodlandGun.BoarHear);
+        var shot = new ShotState {
+            Id = nextShot++, From = from, To = from+aim*(spec.Fx == ShotFx.Pistol ? 1.15f : 1.55f),
+            Hit = 0, Kind = (byte)spec.Fx, Mode = (byte)spec.Mode
+        };
+        foreach (var (id,other) in players)
+            if (other.Ready) Send(net,id,shot);
+        return BagResult.Ok;
+    }
+
+    static void Kick(Player player, ArmSpec spec)
+    {
+        player.Recoil = 1;
+        player.RecoilTime = WoodlandArms.Recover(spec);
     }
 
     BagResult FireGun(Player player)
@@ -715,14 +876,80 @@ public sealed class WoodlandServer
         if (result != BagResult.Ok) return result;
         if (player.Gun.Loaded >= loaded) return result;
         bool crouch = player.Input.Crouch != 0;
-        var from = WoodlandGun.Muzzle(player.Body.transform.position,player.Look,player.LookPitch,player.Lean,crouch);
-        var dir = WoodlandGun.AimDir(player.Look,player.LookPitch);
+        var from = ShotMuzzle(player,crouch);
+        var dir = ShotDir(player,from);
         volley.Launch(player.Slot,from,dir);
-        Scare(from);
-        var shot = new ShotState { Id = nextShot++, From = from, To = from, Hit = 0 };
+        if (WoodlandArms.Try(Item.Pistol,out var pistol)) Kick(player,pistol);
+        Scare(from,WoodlandGun.ScareRange,WoodlandGun.BoarHear);
+        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*1.15f, Hit = 0, Kind = 0, Mode = (byte)FireMode.Semi };
         foreach (var (id,other) in players)
             if (other.Ready) Send(net,id,shot);
         return BagResult.Ok;
+    }
+
+    BagResult FireRifle(Player player)
+    {
+        double now = Time.fixedTimeAsDouble;
+        int loaded = player.Rifle.Loaded;
+        var result = player.Rifle.Fire(player.Bag,player.Life.Sprinting,now);
+        if (result != BagResult.Ok) return result;
+        if (player.Rifle.Loaded >= loaded) return result;
+        bool crouch = player.Input.Crouch != 0;
+        var from = ShotMuzzle(player,crouch);
+        var dir = ShotDir(player,from);
+        volley.Launch(player.Slot,from,dir,WoodlandRifle.Speed,WoodlandRifle.Damage,WoodlandRifle.Gravity,WoodlandRifle.Life,true);
+        if (WoodlandArms.Try(Item.Rifle,out var rifle)) Kick(player,rifle);
+        Scare(from,WoodlandRifle.ScareRange,WoodlandRifle.BoarHear);
+        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*1.6f, Hit = 0, Kind = 1, Mode = (byte)FireMode.Bolt };
+        foreach (var (id,other) in players)
+            if (other.Ready) Send(net,id,shot);
+        return BagResult.Ok;
+    }
+
+    BagResult ThrowHeld(Player player)
+    {
+        if (!range || !WoodlandArms.Try(player.Bag.Equipped,out var spec)) return BagResult.Missing;
+        if (player.Life.Sprinting) return BagResult.Busy;
+        double now = Time.fixedTimeAsDouble;
+        if (now < player.Rack.NextShot) return BagResult.Busy;
+        if (player.Bag.Consume(spec.Weapon,1) != BagResult.Ok) return BagResult.Missing;
+        player.Rack.NextShot = now+spec.Interval;
+        bool crouch = player.Input.Crouch != 0;
+        var from = ShotMuzzle(player,crouch);
+        var dir = ShotDir(player,from);
+        bool charge = spec.Kind == ArmKind.Charge;
+        volley.Launch(player.Slot,from,dir,spec.Speed,spec.Damage,spec.Gravity,spec.Life,
+            WoodlandArms.Flight(spec),spec.Blast,charge,spec.Weapon == Item.SmokeGrenade,
+            spec.Weapon == Item.StunGrenade,spec.Weapon == Item.Molotov);
+        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*.8f, Hit = 0, Kind = (byte)ShotFx.Throw, Mode = (byte)FireMode.Semi };
+        foreach (var (id,other) in players)
+            if (other.Ready) Send(net,id,shot);
+        return BagResult.Ok;
+    }
+
+    BagResult PlaceHeld(Player player)
+    {
+        if (!range || !WoodlandArms.Try(player.Bag.Equipped,out var spec)) return BagResult.Missing;
+        if (player.Bag.Consume(spec.Weapon,1) != BagResult.Ok) return BagResult.Missing;
+        var point = player.Body.transform.position+Quaternion.Euler(0,player.Look,0)*Vector3.forward*1.1f;
+        point.y = world.Ground(point.x,point.z)+.04f;
+        hazards.Add((nextHazard++,point,spec.Weapon,player.Slot,Time.fixedTime+(spec.Weapon == Item.C4 ? 0 : .8f)));
+        return BagResult.Ok;
+    }
+
+    BagResult DetonateOwned(Player player)
+    {
+        bool any = false;
+        for (int i=hazards.Count-1; i>=0; i--)
+        {
+            var hazard = hazards[i];
+            if (hazard.Kind != Item.C4 || hazard.Owner != player.Slot) continue;
+            Burst(hazard.Point,WoodlandArms.Try(Item.C4,out var spec) ? spec.Blast : 5f,1f,player.Slot,false,false,true);
+            ClearHazard(hazard.Id);
+            hazards.RemoveAt(i);
+            any = true;
+        }
+        return any ? BagResult.Ok : BagResult.Missing;
     }
 
     bool WoundPlayer(int owner, Vector3 from, Vector3 to, float damage)
@@ -738,25 +965,27 @@ public sealed class WoodlandServer
         return false;
     }
 
-    void Scare(Vector3 point)
+    void Scare(Vector3 point) => Scare(point,WoodlandGun.ScareRange,WoodlandGun.BoarHear);
+
+    void Scare(Vector3 point, float scareRange, float boarHear)
     {
         foreach (var deer in herd.Deer.Values)
         {
             if (deer.Dead || deer.Gone) continue;
-            if ((deer.Position-point).sqrMagnitude > WoodlandGun.ScareRange*WoodlandGun.ScareRange) continue;
+            if ((deer.Position-point).sqrMagnitude > scareRange*scareRange) continue;
             deer.FleeLeft = WoodlandDeer.FleeSeconds;
             deer.RestLeft = 0;
         }
         foreach (var boar in sounder.Boars.Values)
         {
             if (boar.Dead || boar.Gone) continue;
-            if ((boar.Position-point).sqrMagnitude > WoodlandGun.BoarHear*WoodlandGun.BoarHear) continue;
+            if ((boar.Position-point).sqrMagnitude > boarHear*boarHear) continue;
             boar.AggroLeft = WoodlandBoar.AggroSeconds;
         }
         foreach (var bunny in warren.Bunnies.Values)
         {
             if (bunny.Dead || bunny.Gone) continue;
-            if ((bunny.Position-point).sqrMagnitude > WoodlandGun.ScareRange*WoodlandGun.ScareRange) continue;
+            if ((bunny.Position-point).sqrMagnitude > scareRange*scareRange) continue;
             bunny.Scare();
         }
     }
@@ -765,7 +994,9 @@ public sealed class WoodlandServer
     {
         received = default;
         extra = default;
-        if (player.Bag.Equipped is Item.Bow or Item.Pistol) return BagResult.Missing;
+        if (player.Bag.Equipped == Item.Bow || WoodlandArms.Firearm(player.Bag.Equipped) ||
+            WoodlandArms.Thrown(player.Bag.Equipped) || WoodlandArms.Mine(player.Bag.Equipped))
+            return BagResult.Missing;
         var pos = player.Body.transform.position;
         float reach = WoodlandMelee.Hold(player.Bag.Equipped);
         Physics.SyncTransforms();
@@ -824,6 +1055,13 @@ public sealed class WoodlandServer
             }
         }
         hits.SetPlayerHits(false);
+        if (range && world.Yard != null)
+        {
+            var swing = player.Bag.Swing(now);
+            if (swing != BagResult.Ok) return swing;
+            world.Yard.Targets.Strike(pos,player.Look,reach);
+            return BagResult.Ok;
+        }
         return player.Bag.Swing(now);
     }
 
@@ -872,7 +1110,106 @@ public sealed class WoodlandServer
 
     void TickArrows()
     {
-        volley.Tick(Time.fixedDeltaTime,world.Ground,ArrowBlocked,herd,sounder,WoundPlayer,warren);
+        volley.Tick(Time.fixedDeltaTime,world.Ground,ArrowBlocked,herd,sounder,WoundPlayer,warren,
+            range && world.Yard != null ? world.Yard.Targets.Hit : null,Explode);
+        if (range && world.Yard != null)
+        {
+            world.Yard.Targets.Tick(Time.fixedTime);
+            foreach (var mark in world.Yard.Targets.All)
+            {
+                world.Yard.Apply(mark);
+                foreach (var (id,player) in players)
+                    if (player.Ready) Send(net,id,new TargetState {
+                        Id = mark.Id, Hits = mark.Hits, Down = (byte)(mark.Down ? 1 : 0), Dummy = (byte)(mark.Dummy ? 1 : 0)
+                    });
+            }
+        }
+    }
+
+    void Explode(WoodlandArrow arrow)
+    {
+        Burst(arrow.Position,arrow.Blast > 0 ? arrow.Blast : 3.2f,arrow.Damage,arrow.Owner,arrow.Smoke,arrow.Stun,arrow.Fire || arrow.Explosive);
+    }
+
+    void Burst(Vector3 point, float radius, float damage, int owner, bool smoke, bool stun, bool hurt)
+    {
+        if (range && world.Yard != null && !smoke) world.Yard.Targets.Splash(point,radius);
+        if (hurt && !smoke)
+        {
+            foreach (var other in players.Values)
+            {
+                if (!other.Ready || !other.Life.Alive) continue;
+                if ((other.Body.transform.position-point).sqrMagnitude > radius*radius) continue;
+                other.Life.Hurt(stun ? .08f : damage);
+            }
+        }
+        var blast = new BlastState { Id = nextBlast++, Point = point, Kind = (byte)(smoke ? 1 : stun ? 2 : 0) };
+        foreach (var (id,player) in players)
+            if (player.Ready) Send(net,id,blast);
+        Scare(point,radius+8,radius+6);
+    }
+
+    void PlantRangeArms()
+    {
+        if (world.Yard == null) return;
+        racks.Clear();
+        for (int i=0; i<world.Yard.Slots.Count; i++)
+        {
+            var slot = world.Yard.Slots[i];
+            int node = resources.Place(slot.Point,new ItemStack(slot.Kind,slot.Count));
+            racks.Add((i,node,0));
+        }
+    }
+
+    void RestockRange()
+    {
+        if (world.Yard == null) return;
+        float now = Time.fixedTime;
+        for (int i=0; i<racks.Count; i++)
+        {
+            var rack = racks[i];
+            if (resources.Present(rack.Node)) continue;
+            if (rack.Ready <= 0) { racks[i] = (rack.Slot,rack.Node,now+3.4f); continue; }
+            if (now < rack.Ready) continue;
+            var slot = world.Yard.Slots[rack.Slot];
+            int node = resources.Place(slot.Point,new ItemStack(slot.Kind,slot.Count));
+            racks[i] = (rack.Slot,node,0);
+        }
+    }
+
+    void TickHazards()
+    {
+        float now = Time.fixedTime;
+        for (int i=hazards.Count-1; i>=0; i--)
+        {
+            var hazard = hazards[i];
+            if (hazard.Kind == Item.C4 || now < hazard.Armed) continue;
+            bool trip = false;
+            foreach (var player in players.Values)
+            {
+                if (!player.Ready || !player.Life.Alive) continue;
+                float reach = hazard.Kind == Item.AntiTankMine ? 1.6f : 1.15f;
+                if ((player.Body.transform.position-hazard.Point).sqrMagnitude <= reach*reach) trip = true;
+            }
+            if (!trip) continue;
+            float blast = WoodlandArms.Try(hazard.Kind,out var spec) ? spec.Blast : 3f;
+            float damage = spec.Damage > 0 ? spec.Damage : .7f;
+            Burst(hazard.Point,blast,damage,hazard.Owner,false,false,true);
+            ClearHazard(hazard.Id);
+            hazards.RemoveAt(i);
+        }
+    }
+
+    void ClearHazard(int id)
+    {
+        foreach (var (client,player) in players)
+            if (player.Ready) Send(net,client,new HazardState { Id = id, Gone = 1 });
+    }
+
+    void SyncHazards(ulong id)
+    {
+        foreach (var hazard in hazards)
+            Send(net,id,new HazardState { Id = hazard.Id, Point = hazard.Point, Kind = hazard.Kind });
     }
 
     void TickDeer()
@@ -937,7 +1274,7 @@ public sealed class WoodlandServer
         player.Gore = 1;
         player.Craft.Cancel();
         CloseChest(player);
-        resources.LeaveLoot(player.Body.transform.position,player.Observer,player.Bag);
+        if (!range) resources.LeaveLoot(player.Body.transform.position,player.Observer,player.Bag);
         SendBag(id,player,BagResult.Ok,default);
     }
 
@@ -1002,7 +1339,7 @@ public sealed class WoodlandServer
             float pitch = -Mathf.Atan2(arrow.Velocity.y,Mathf.Max(.01f,horiz))*Mathf.Rad2Deg;
             Send(net,id,new ArrowState {
                 Id = arrow.Id, Position = arrow.Position, Yaw = yaw, Pitch = pitch,
-                Kind = (byte)(arrow.Bullet ? 1 : 0)
+                Kind = ShotKind(arrow)
             },NetworkDelivery.UnreliableSequenced);
         }
         foreach (int gone in known)
@@ -1011,7 +1348,7 @@ public sealed class WoodlandServer
                 if (volley.Spent.TryGetValue(gone,out var spent))
                     Send(net,id,new ArrowState {
                         Id = gone, Position = spent.Position, Gone = 1,
-                        Kind = (byte)(spent.Bullet ? 1 : 0),
+                        Kind = ShotKind(spent),
                         Hit = (byte)(spent.Flesh ? 1 : 0), Impact = 1
                     });
                 else Send(net,id,new ArrowState { Id = gone, Gone = 1 });
@@ -1019,6 +1356,9 @@ public sealed class WoodlandServer
         known.Clear();
         foreach (int shot in visible) known.Add(shot);
     }
+
+    static byte ShotKind(WoodlandArrow arrow) =>
+        arrow.Kind != 0 ? arrow.Kind : arrow.Bullet ? (byte)(arrow.Rifle ? 2 : 1) : (byte)0;
 
     void TickHearths()
     {
@@ -1044,18 +1384,20 @@ public sealed class WoodlandServer
     {
         float dt = Time.fixedDeltaTime;
         if (Time.realtimeSinceStartup - p.LastInput > .25f)
-            p.Input = new Intent { Aim = p.Input.Aim, Pitch = p.Input.Pitch };
+            p.Input = new Intent { Aim = p.Input.Aim, Pitch = p.Input.Pitch, Mark = p.Input.Mark, Aimed = p.Input.Aimed };
         var input = p.Input;
         bool crouch = input.Crouch != 0;
         bool swinging = p.Bag.NextStrike > Time.fixedTimeAsDouble;
         bool moving = input.Move.sqrMagnitude > .01f;
-        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0);
+        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,range);
         if (!p.Life.Alive) return;
         bool sprint = p.Life.Sprinting;
         p.Look = WoodlandSight.Turn(p.Look, input.Aim, dt);
         p.LookPitch = Mathf.MoveTowards(p.LookPitch, input.Pitch, WoodlandSight.TurnRate*dt);
         p.Lean = Mathf.MoveTowards(p.Lean, sprint ? 0 : input.Lean, dt*WoodlandSight.LeanIn);
         DrawBow(p,sprint,dt);
+        if (p.Recoil > 0)
+            p.Recoil = Mathf.MoveTowards(p.Recoil,0,dt/Mathf.Max(.05f,p.RecoilTime));
         var body = p.Body;
         float height = crouch ? 1.15f : 1.85f;
         if (body.height != height)
@@ -1063,7 +1405,9 @@ public sealed class WoodlandServer
             body.height = height;
             body.center = Vector3.up * (height*.5f);
         }
-        bool drawing = p.Draw > .2f || p.Bag.Equipped == Item.Pistol && p.Input.Aiming != 0;
+        bool drawing = p.Draw > .2f || WoodlandArms.Firearm(p.Bag.Equipped) && p.Input.Aiming != 0;
+        if (range && p.Input.Fire != 0 && WoodlandArms.Automatic(p.Bag.Equipped))
+            FireHeld(p);
         float speed = WoodlandSight.Pace(crouch,swinging,sprint,p.Lean,drawing);
         var move = Vector2.ClampMagnitude(input.Move,1) * speed;
         var step = new Vector3(move.x,0,move.y) * dt;
@@ -1097,7 +1441,7 @@ public sealed class WoodlandServer
 
     public void Persist()
     {
-        if (string.IsNullOrEmpty(saveFolder)) return;
+        if (range || string.IsNullOrEmpty(saveFolder)) return;
         WoodlandSave.Write(saveFolder,Capture());
         savedAt = Time.realtimeSinceStartup;
     }
@@ -1202,7 +1546,8 @@ public sealed class WoodlandServer
     {
         return new SavedPlayer {
             TokenA = player.TokenA, TokenB = player.TokenB, Slot = player.Slot, Owner = player.Owner,
-            Selected = player.Bag.Selected, Loaded = player.Gun.Loaded,
+            Selected = player.Bag.Selected, Loaded = player.Rack.Loaded(Item.Pistol) > 0 ? player.Rack.Loaded(Item.Pistol) : player.Gun.Loaded,
+            RifleLoaded = player.Rack.Loaded(Item.Rifle) > 0 ? player.Rack.Loaded(Item.Rifle) : player.Rifle.Loaded,
             Crafting = player.Craft.Current != null ? (int)player.Craft.Current.Output : 0,
             CraftLeft = player.Craft.Current != null ? (float)(player.Craft.Finish-Time.fixedTimeAsDouble) : 0,
             Position = player.Body.transform.position, Look = player.Look, Pitch = player.LookPitch, Lean = player.Lean,
@@ -1298,6 +1643,9 @@ public sealed class WoodlandServer
         player.Bag.Load(SavedStack.Unpack(saved.Bag),saved.Selected);
         player.Life.Restore(saved.Food,saved.Dead != 0 ? 0 : saved.Health,saved.Stamina,saved.Exhausted != 0);
         player.Gun.Restore(saved.Loaded);
+        player.Rifle.Restore(saved.RifleLoaded);
+        player.Rack.Restore(Item.Pistol,saved.Loaded);
+        player.Rack.Restore(Item.Rifle,saved.RifleLoaded);
         player.Look = saved.Look;
         player.LookPitch = saved.Pitch;
         player.Lean = saved.Lean;

@@ -7,7 +7,11 @@ public static class WoodlandMelee
 {
     public const float Reach = 2.6f, SpearReach = 3.4f, Arc = 70;
 
-    public static float Hold(Item item) => item == Item.Spear ? SpearReach : Reach;
+    public static float Hold(Item item) =>
+        item == Item.Spear ? SpearReach : WoodlandArms.Try(item,out var spec) && spec.Reach > 0 ? spec.Reach : Reach;
+
+    public static float Interval(Item item) =>
+        WoodlandArms.Try(item,out var spec) && spec.Kind == ArmKind.Melee ? spec.Interval : WoodlandInventory.StrikeInterval;
 
     public static float Damage(Item item) => item switch
     {
@@ -16,7 +20,7 @@ public static class WoodlandMelee
         Item.Pick => .22f,
         Item.StoneTool => .18f,
         Item.Torch => .12f,
-        _ => .1f
+        _ => WoodlandArms.Try(item,out var spec) && spec.Kind == ArmKind.Melee ? spec.Damage : .1f
     };
 
     public static bool Faces(Vector3 from, float aim, Vector3 target)

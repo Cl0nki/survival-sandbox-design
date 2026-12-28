@@ -53,15 +53,16 @@ public sealed class WoodlandSession : MonoBehaviour
         net = network.AddComponent<NetworkManager>();
         net.NetworkConfig = new NetworkConfig {
             NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 14, TickRate = 30
+            ProtocolVersion = 16, TickRate = 30
         };
         network.SetActive(true);
 #if UNITY_SERVER
-        string folder = Option("-woodlandSave", Path.Combine(Application.persistentDataPath,"WoodlandTest"));
+        bool range = Array.IndexOf(args,"-woodlandRange") >= 0;
+        string folder = Option("-woodlandSave", Path.Combine(Application.persistentDataPath,range ? "WoodlandRange" : "WoodlandTest"));
         string file = Path.Combine(folder,"layout.json");
         bool reload = File.Exists(file);
-        var layout = WoodlandLayout.Open(file,int.Parse(Option("-woodlandSeed","2031")),int.Parse(Option("-woodlandSize","2000")));
-        server = new WoodlandServer(net,layout,smoke,Array.IndexOf(args,"-localSession") >= 0,folder);
+        var layout = WoodlandLayout.Open(file,int.Parse(Option("-woodlandSeed","2031")),int.Parse(Option("-woodlandSize",range ? "1000" : "2000")));
+        server = new WoodlandServer(net,layout,smoke,Array.IndexOf(args,"-localSession") >= 0,range ? null : folder,range);
         Debug.Log(reload ? "LAYOUT loaded" : "LAYOUT created");
         if (Array.IndexOf(args,"-restartCheck") >= 0) Application.Quit(reload && server.Restored ? 0 : 1);
 #else
@@ -131,7 +132,7 @@ public sealed class WoodlandSession : MonoBehaviour
         {
             if (from != NetworkManager.ServerClientId || view != null) return;
             if (msg.Version != WoodlandLayout.Version) throw new InvalidDataException("Generator mismatch");
-            var world = new WoodlandWorld(new WoodlandLayout(msg.Seed,msg.Size),false);
+            var world = new WoodlandWorld(new WoodlandLayout(msg.Seed,msg.Size),false,msg.Range != 0);
             if (world.Signature != msg.Signature) throw new InvalidDataException("Terrain mismatch");
             clientWorld = world;
             gathering = new WoodlandGathering();
@@ -193,7 +194,10 @@ public sealed class WoodlandSession : MonoBehaviour
             if (from == NetworkManager.ServerClientId)
             {
                 bag?.Build.Accept(msg);
-                WoodlandAudio.Current?.HearBuild(msg.Result);
+                if (msg.Result == SiteResult.ChestOpened && clientWorld?.Range == true)
+                    WoodlandAudio.Current?.Play("AmmoCrateOpen");
+                else
+                    WoodlandAudio.Current?.HearBuild(msg.Result);
             }
         });
         Listen<Vitals>(net, (from,msg) =>
@@ -235,6 +239,31 @@ public sealed class WoodlandSession : MonoBehaviour
             {
                 fauna?.Accept(msg);
                 WoodlandAudio.Current?.HearShot(msg);
+            }
+        });
+        Listen<BlastState>(net, (from,msg) =>
+        {
+            if (from == NetworkManager.ServerClientId)
+            {
+                fauna?.Accept(msg);
+                WoodlandAudio.Current?.HearBlast(msg);
+            }
+        });
+        Listen<HazardState>(net, (from,msg) =>
+        {
+            if (from == NetworkManager.ServerClientId) fauna?.Accept(msg);
+        });
+        Listen<TargetState>(net, (from,msg) =>
+        {
+            if (from != NetworkManager.ServerClientId || clientWorld?.Yard == null) return;
+            foreach (var mark in clientWorld.Yard.Targets.All)
+            {
+                if (mark.Id != msg.Id) continue;
+                mark.Hits = msg.Hits;
+                mark.Down = msg.Down != 0;
+                mark.Dummy = msg.Dummy != 0;
+                clientWorld.Yard.Apply(mark);
+                break;
             }
         });
         Listen<ClearedObstacle>(net, (from,msg) =>

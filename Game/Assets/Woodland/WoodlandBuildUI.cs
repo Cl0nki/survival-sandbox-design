@@ -798,7 +798,7 @@ sealed class WoodlandBuildUI
         {
             bool chest = plan.Storage;
             bool active = bag.State.Bed == plan.Id;
-            string label = chest ? "<color=#FFC443>F</color>   Lager öffnen" :
+            string label = chest ? (world.Range ? "<color=#FFC443>F</color>   Munitionskiste öffnen" : "<color=#FFC443>F</color>   Lager öffnen") :
                 plan.Hearth ? "<color=#FFC443>F</color>   Feuer öffnen" :
                 plan.Furnace ? "<color=#FFC443>F</color>   Hochofen öffnen" :
                 plan.Workbench ? "<color=#FFC443>F</color>   Werkbank öffnen" :

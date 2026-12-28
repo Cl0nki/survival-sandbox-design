@@ -229,7 +229,13 @@ sealed class WoodlandGathering
                 art.Box(0,.08f,0,.08f,.12f,.28f,0x3a3d42);
                 art.Box(0,.02f,-.08f,.06f,.14f,.08f,0x5c3a22);
                 break;
+            case Item.Rifle:
+                art.Box(0,.08f,.08f,.07f,.1f,.72f,0x3a3d42);
+                art.Box(0,.04f,-.22f,.06f,.16f,.18f,0x5c3a22);
+                art.Box(0,.12f,.28f,.04f,.04f,.28f,0x2a2d32);
+                break;
             case Item.Bullet:
+            case Item.RifleRound:
                 art.Box(0,.04f,0,.04f,.04f,.1f,0xc4a05a);
                 break;
         }
@@ -264,10 +270,12 @@ sealed class WoodlandGathering
             Item.Arrow => Show("Kit","Arrow"),
             Item.Pistol => Show("Weapons","SM_Hunting_Pistol"),
             Item.Bullet => Show("Weapons","SM_MagazineFor_Hunting_Pistol") ?? Show("Weapons","SM_Bullet_9_ONE"),
+            Item.Rifle => Show("Weapons","SM_Hunting_Sniper_Rifle"),
+            Item.RifleRound => Show("Weapons","SM_Magazine_For_HuntingSniper_Rifle") ?? Show("Weapons","SM_Bullet_9_ONE"),
             Item.Meat or Item.CookedMeat => Show("Kit","Meat_01") ?? Show("Food","SM_Canned_Meat"),
             Item.Mushrooms or Item.CookedMushrooms when !wild => Show("Food","SM_Boletus_Raw"),
             Item.Bandage => Show("Medical","SM_Bandage") ?? Show("Kit","Bandage"),
-            _ => null
+            _ => WoodlandArms.Mesh(kind) is string mesh ? Show("Weapons",mesh) : null
         };
         if (!held) return false;
         float length = kind switch
@@ -277,7 +285,10 @@ sealed class WoodlandGathering
             Item.Axe or Item.Pick or Item.StoneTool or Item.Torch => .82f,
             Item.Arrow => .78f,
             Item.Pistol => .32f,
-            Item.Bullet => .16f,
+            Item.Rifle => 1.05f,
+            Item.Bullet or Item.RifleRound => .16f,
+            _ when WoodlandArms.Known(kind) => WoodlandArms.Held(kind) > .5f ? WoodlandArms.Held(kind) : .42f,
+            _ when WoodlandArms.Stack(kind) > 0 => .18f,
             Item.Meat or Item.CookedMeat => .34f,
             Item.Mushrooms or Item.CookedMushrooms => .28f,
             Item.Bandage => .18f,
@@ -285,14 +296,24 @@ sealed class WoodlandGathering
             _ => .4f
         };
         Fit(held,length);
-        if (kind == Item.Pistol)
+        if (WoodlandArms.Mag(kind) is string magazine)
         {
-            var mag = Show("Weapons","SM_MagazineFor_Hunting_Pistol");
+            var mag = Show("Weapons",magazine);
             if (mag)
             {
                 mag.transform.SetParent(held.transform,false);
                 mag.transform.localPosition = new Vector3(0,.02f,-.04f);
-                Fit(mag,.12f);
+                Fit(mag,kind == Item.Pistol || WoodlandArms.Held(kind) < .5f ? .12f : .16f);
+            }
+        }
+        if (WoodlandArms.Sight(kind) is string sight)
+        {
+            var scope = Show("Weapons",sight);
+            if (scope)
+            {
+                scope.transform.SetParent(held.transform,false);
+                scope.transform.localPosition = new Vector3(0,.06f,.02f);
+                Fit(scope,.22f);
             }
         }
         if (kind is Item.Meat or Item.CookedMeat)
@@ -341,7 +362,7 @@ sealed class WoodlandGathering
         if (kind == Item.None) return null;
         var go = Spawn(kind,false,hand);
         float length = kind is Item.Axe or Item.Pick or Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Bow or Item.Spear ? .72f
-            : kind == Item.Pistol ? .34f : .32f;
+            : WoodlandArms.Known(kind) ? Mathf.Max(.28f,WoodlandArms.Held(kind)) : .32f;
         Fit(go,length);
         go.transform.localScale *= 1/Mathf.Max(.001f,Mathf.Abs(hand.lossyScale.x));
         go.transform.localRotation = Hold(kind);
@@ -355,6 +376,10 @@ sealed class WoodlandGathering
         Item.Bow => Quaternion.Euler(-12,90,78),
         Item.Spear => Quaternion.Euler(8,0,82),
         Item.Pistol => Quaternion.Euler(-8,90,8),
+        Item.Rifle => Quaternion.Euler(-6,90,4),
+        _ when WoodlandArms.Firearm(kind) && WoodlandArms.Held(kind) < .5f => Quaternion.Euler(-8,90,8),
+        _ when WoodlandArms.Firearm(kind) => Quaternion.Euler(-6,90,4),
+        _ when WoodlandArms.Melee(kind) || WoodlandArms.Thrown(kind) => Quaternion.Euler(0,0,70),
         Item.Torch => Quaternion.Euler(0,0,70),
         _ => Quaternion.Euler(0,0,65)
     };
@@ -410,9 +435,36 @@ sealed class WoodlandGathering
         if (node.Tool != Item.None) return; // Already present in the shared tree/rock batches.
         if (objects.ContainsKey(node.Id)) return;
         var model = Spawn(node.Yield.Kind,node.Dropped == 0 && node.Loot == 0,root);
-        model.transform.SetPositionAndRotation(node.Position,Quaternion.Euler(0,node.Id*137.5f,0));
+        if (WoodlandRange.TryHang(node.Position,node.Yield.Kind,out bool vertical))
+            Hang(model,node.Position,vertical);
+        else
+        {
+            float yaw = WoodlandArms.Known(node.Yield.Kind) ? 90f : node.Id*137.5f;
+            model.transform.SetPositionAndRotation(node.Position,Quaternion.Euler(0,yaw,0));
+        }
         objects.Add(node.Id,model);
         fades.Add(node.Id,new WoodlandFade(model));
+    }
+
+    static void Hang(GameObject model, Vector3 hook, bool vertical)
+    {
+        model.transform.SetPositionAndRotation(hook,Quaternion.identity);
+        var bounds = WorldBounds(model);
+        if (bounds.size == Vector3.zero) return;
+        bool tall = bounds.size.y >= bounds.size.x && bounds.size.y >= bounds.size.z;
+        if (vertical != tall)
+            model.transform.rotation = Quaternion.Euler(0,0,vertical ? 90f : -90f);
+        bounds = WorldBounds(model);
+        model.transform.position += hook-bounds.center;
+    }
+
+    static Bounds WorldBounds(GameObject go)
+    {
+        var renderers = go.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) return new Bounds(go.transform.position,Vector3.zero);
+        var bounds = renderers[0].bounds;
+        for (int i=1; i<renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+        return bounds;
     }
 
     public void Animate()
@@ -482,8 +534,9 @@ sealed class WoodlandGathering
         if (target.Id != 0 && interactive && Application.isFocused &&
             Keyboard.current?.fKey.wasPressedThisFrame == true)
             ui.Request(BagAction.Take,target.Id);
-        if (equipped is Item.Bow or Item.Pistol || !harvesting || Time.unscaledTime < nextStrike) return;
-        nextStrike = Time.unscaledTime+WoodlandInventory.StrikeInterval+.05f;
+        if (equipped == Item.Bow || WoodlandArms.Firearm(equipped) || WoodlandArms.Thrown(equipped) ||
+            WoodlandArms.Mine(equipped) || !harvesting || Time.unscaledTime < nextStrike) return;
+        nextStrike = Time.unscaledTime+WoodlandMelee.Interval(equipped)+.05f;
         ui.Request(BagAction.Swing);
     }
 }

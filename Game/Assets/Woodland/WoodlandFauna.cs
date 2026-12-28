@@ -29,12 +29,14 @@ sealed class WoodlandFauna
     readonly Dictionary<int,Body> animals = new();
     readonly Dictionary<int,Flight> arrows = new();
     readonly Transform root = new GameObject("Fauna").transform;
-    GameObject deerLive, deerDead, deerHurt, boarLive, boarDead, boarHurt, bunnyLive, bunnyDead, bunnyHurt, arrowModel, bulletModel;
+    GameObject deerLive, deerDead, deerHurt, boarLive, boarDead, boarHurt, bunnyLive, bunnyDead, bunnyHurt, arrowModel;
+    readonly WoodlandShots shots;
 
     public WoodlandFauna()
     {
         foreach (var pack in new[] { "Kit", "Melee", "Weapons" })
             art.LoadSurvivalPack(pack);
+        shots = new WoodlandShots(art,root);
     }
 
     public IEnumerable<DeerState> Visible
@@ -286,28 +288,6 @@ sealed class WoodlandFauna
         return model;
     }
 
-    GameObject BulletTemplate()
-    {
-        var model = new GameObject("Bullet");
-        model.transform.SetParent(root,false);
-        var mesh = art.ShowSurvival(model.transform,"Weapons","SM_Bullet_9_ONE");
-        if (mesh) WoodlandGathering.FitLength(mesh,.22f);
-        else
-        {
-            art.Box(0,0,0,.035f,.035f,.16f,0xc4a05a);
-            art.Flush(model.transform,model.name);
-        }
-        var trail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Object.Destroy(trail.GetComponent<Collider>());
-        trail.name = "Trail";
-        trail.transform.SetParent(model.transform,false);
-        trail.transform.localPosition = new Vector3(0,0,-.38f);
-        trail.transform.localScale = new Vector3(.018f,.018f,.72f);
-        trail.GetComponent<MeshRenderer>().sharedMaterial = art.Paint(0xf0d48a);
-        model.SetActive(false);
-        return model;
-    }
-
     public void Accept(ArrowState state)
     {
         if (state.Gone != 0)
@@ -321,15 +301,24 @@ sealed class WoodlandFauna
                 WoodlandGore.Splash(art,splash);
                 Object.Destroy(splash.gameObject,2.4f);
             }
+            else if (state.Impact != 0 && state.Kind != 0)
+                shots.Impact(state.Position,false);
             return;
         }
         if (!arrows.TryGetValue(state.Id,out var flight))
         {
-            var template = state.Kind != 0 ? bulletModel ??= BulletTemplate() : arrowModel ??= ArrowTemplate();
-            flight = new Flight { Figure = Object.Instantiate(template,root,false).transform };
-            flight.Figure.gameObject.SetActive(true);
+            Transform figure;
+            if (state.Kind != 0) figure = shots.Bullet(state.Kind);
+            else
+            {
+                var template = arrowModel ??= ArrowTemplate();
+                figure = Object.Instantiate(template,root,false).transform;
+                figure.gameObject.SetActive(true);
+            }
+            flight = new Flight { Figure = figure };
             flight.Figure.position = state.Position;
-            flight.Fade = new WoodlandFade(flight.Figure.gameObject);
+            // Streaks stay fully lit. The find-fade would hide most of a short pistol flight.
+            flight.Fade = state.Kind != 0 ? null : new WoodlandFade(flight.Figure.gameObject);
             arrows.Add(state.Id,flight);
         }
         flight.State = state;
@@ -337,33 +326,66 @@ sealed class WoodlandFauna
         flight.Hidden = false;
     }
 
-    public void Accept(ShotState shot)
+    public void Accept(ShotState shot) => shots.Flash(shot);
+    public void Accept(BlastState blast) => shots.Blast(blast);
+
+    readonly Dictionary<int,Transform> hazards = new();
+    public void Accept(HazardState hazard)
     {
-        var flash = new GameObject("Muzzle").AddComponent<Light>();
-        flash.transform.SetParent(root,false);
-        flash.transform.position = shot.From;
-        flash.type = LightType.Point;
-        flash.color = new Color(1f,.78f,.42f);
-        flash.range = 4.5f;
-        flash.intensity = 6.5f;
-        Object.Destroy(flash.gameObject,.06f);
+        if (hazard.Gone != 0)
+        {
+            if (hazards.Remove(hazard.Id,out var gone) && gone) Object.Destroy(gone.gameObject);
+            return;
+        }
+        if (hazards.ContainsKey(hazard.Id)) return;
+        var go = new GameObject("Hazard "+hazard.Id).transform;
+        go.SetParent(root,false);
+        go.position = hazard.Point;
+        string mesh = WoodlandArms.Mesh(hazard.Kind);
+        if (mesh != null) shotsArt ??= new YardGeometry(natureOnly:true);
+        var art = shotsArt;
+        art?.LoadSurvivalPack("Weapons");
+        var shown = mesh != null && art != null ? art.ShowSurvival(go,"Weapons",mesh) : null;
+        if (shown) WoodlandGathering.FitLength(shown,.42f);
+        hazards[hazard.Id] = go;
     }
+
+    YardGeometry shotsArt;
 
     public void Animate()
     {
+        shots.Animate();
         foreach (var flight in arrows.Values)
         {
             bool visible = !flight.Hidden && Time.unscaledTime-flight.Received <= .45f;
-            flight.Fade.Set(WoodlandSight.Fade(flight.Fade.Alpha,visible,Time.deltaTime));
-            if (!visible && flight.Fade.Alpha <= 0)
+            if (flight.Fade != null)
+            {
+                flight.Fade.Set(WoodlandSight.Fade(flight.Fade.Alpha,visible,Time.deltaTime));
+                if (!visible && flight.Fade.Alpha <= 0)
+                {
+                    flight.Figure.gameObject.SetActive(false);
+                    continue;
+                }
+            }
+            else if (!visible)
             {
                 flight.Figure.gameObject.SetActive(false);
                 continue;
             }
             flight.Figure.gameObject.SetActive(true);
-            float follow = flight.State.Kind != 0 ? 36 : 22;
-            flight.Figure.position = Vector3.Lerp(flight.Figure.position,flight.State.Position,1-Mathf.Exp(-follow*Time.deltaTime));
-            flight.Figure.rotation = Quaternion.Euler(flight.State.Pitch,flight.State.Yaw,0);
+            var facing = Quaternion.Euler(flight.State.Pitch,flight.State.Yaw,0);
+            if (flight.State.Kind != 0)
+            {
+                float speed = WoodlandShots.Speed(flight.State.Kind);
+                float age = Mathf.Min(.08f,Time.unscaledTime-flight.Received);
+                flight.Figure.position = flight.State.Position+facing*Vector3.forward*speed*age;
+                flight.Figure.rotation = facing;
+            }
+            else
+            {
+                flight.Figure.position = Vector3.Lerp(flight.Figure.position,flight.State.Position,1-Mathf.Exp(-22*Time.deltaTime));
+                flight.Figure.rotation = facing;
+            }
         }
         foreach (var body in animals.Values)
         {

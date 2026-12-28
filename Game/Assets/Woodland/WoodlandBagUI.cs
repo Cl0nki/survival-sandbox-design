@@ -51,7 +51,9 @@ sealed class WoodlandBagUI
         Item.Bandage => "Verband", Item.Meat => "Rohes Fleisch", Item.CookedMeat => "Gebratenes Fleisch",
         Item.Bow => "Bogen", Item.Spear => "Speer", Item.Arrow => "Pfeil",
         Item.Pistol => "Jagdpistole", Item.Bullet => "Patrone",
-        Item.Mushrooms => "Steinpilze", Item.CookedMushrooms => "Gebratene Pilze", _ => ""
+        Item.Rifle => "Jagdgewehr", Item.RifleRound => "Gewehrpatrone",
+        Item.Mushrooms => "Steinpilze", Item.CookedMushrooms => "Gebratene Pilze",
+        _ => WoodlandArms.Title(item) ?? ""
     };
 
     internal static T Add<T>(VisualElement parent, string style) where T : VisualElement,new()

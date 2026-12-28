@@ -30,12 +30,14 @@ sealed class WoodlandResources
     readonly System.Random random = new();
     readonly WoodlandWorld world;
     readonly WoodlandLayout layout;
+    readonly bool range;
     int nextId;
 
-    public WoodlandResources(WoodlandWorld world, WoodlandLayout layout, bool plant = true)
+    public WoodlandResources(WoodlandWorld world, WoodlandLayout layout, bool plant = true, bool range = false)
     {
         this.world = world;
         this.layout = layout;
+        this.range = range;
         if (!plant) return;
         // Enough loose material to begin on either side of the starting clearing.
         foreach (int side in new[] { -1, 1 })
@@ -179,6 +181,19 @@ sealed class WoodlandResources
         patch.Nodes.Add(id,new ResourceNode {
             Id = id, Position = point, Yield = stack, Dropped = (byte)(dropped ? 1 : 0)
         });
+    }
+
+    public int Place(Vector3 point, ItemStack stack)
+    {
+        Add(point,stack,false);
+        return nextId;
+    }
+
+    public bool Present(int id)
+    {
+        foreach (var patch in patches.Values)
+            if (patch.Nodes.ContainsKey(id)) return true;
+        return false;
     }
 
     static float DropHeight(Vector3 point)
@@ -374,11 +389,14 @@ sealed class WoodlandResources
         {
             var key = new Vector2Int(x,z);
             var patch = PatchAt(key);
-            if (!patch.Generated) Scatter(key,patch);
-            else
+            if (!range)
             {
-                Forage(key,patch);
-                Stones(key,patch);
+                if (!patch.Generated) Scatter(key,patch);
+                else
+                {
+                    Forage(key,patch);
+                    Stones(key,patch);
+                }
             }
             foreach (var change in patch.Cleared)
                 if (observer.Cleared.Add(change.Id)) Send(net,client,change);

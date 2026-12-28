@@ -106,3 +106,24 @@ MonoBehaviour:
       Amount: 1
     - Kind: 3
       Amount: 1
+  - Output: 23
+    RequiredTool: 0
+    Seconds: 8
+    Costs:
+    - Kind: 6
+      Amount: 8
+    - Kind: 5
+      Amount: 4
+    - Kind: 10
+      Amount: 1
+    - Kind: 3
+      Amount: 3
+  - Output: 24
+    RequiredTool: 0
+    Seconds: 3
+    Amount: 3
+    Costs:
+    - Kind: 6
+      Amount: 2
+    - Kind: 3
+      Amount: 1

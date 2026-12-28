@@ -15,10 +15,10 @@ public sealed class WoodlandSurvival
     public bool Sprinting { get; private set; }
     bool exhausted;
 
-    public void Tick(double seconds, bool moving, bool wantsSprint)
+    public void Tick(double seconds, bool moving, bool wantsSprint, bool freezeFood = false)
     {
         if (!Alive) return;
-        if (moving)
+        if (moving && !freezeFood)
         {
             double hungry = Math.Max(0,seconds-Food);
             Food = Math.Max(0,Food-seconds);

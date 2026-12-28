@@ -12,7 +12,7 @@ class StartketteTests(unittest.TestCase):
 
     def test_eingerichtetes_lager(self):
         self.assertEqual(pruefen(ROUTE + EINRICHTUNG), {
-            "Stein": 11, "Ast": 2, "Faser": 12, "Holz": 29,
+            "Stein": 11, "Ast": 2, "Faser": 12, "Holz": 27,
         })
 
     def test_fahnenfundament_nur_einmal_und_dach_kostenlos(self):

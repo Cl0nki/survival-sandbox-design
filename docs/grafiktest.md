@@ -17,7 +17,7 @@ Die Belegung folgt [tastenbelegung.md](tastenbelegung.md). Im Grafiktest sind da
 
 Vom Feuerplatz über die Veranda durch den mittleren Türrahmen ins Forsthaus laufen. Beim Betreten werden das Flachdach und die kameraseitigen Wände ausgeblendet. Beim Verlassen erscheinen sie wieder. Die Kollisionen bleiben aktiv und die Bäume bleiben auch dann sichtbar, wenn sie die Figur verdecken. Am Holzschuppen alle vier Kameraseiten prüfen und mit **P** wiederholen. Bei Nacht prüfen, ob sich der Weg zur beleuchteten Veranda noch gut erkennen lässt.
 
-Der Forstposten ist ein lokaler Kameratest mit vereinfachten Kollisionen, kein vernetztes Spiel. Kein tatsächliches Sammeln, Bauen, Kochen, Schaden, Gegnerverhalten, Speichern oder serverseitiger Sichtfilter. Nacht und Feuer dienen nur der Lichtprobe. Der Waldboden ist eine feste Testfläche, keine prozedurale Insel. Sprint, Ducken und Lehnen sind Haltungsproben ohne Kampfregeln.
+Der Forstposten ist ein lokaler Kameratest mit vereinfachten Kollisionen, kein vernetztes Spiel. Kein tatsächliches Sammeln, Bauen, Kochen, Schaden, Gegnerverhalten, Speichern oder serverseitiger Sichtfilter. Nacht und Feuer dienen nur der Lichtprobe. Der Waldboden ist eine feste Testfläche, keine prozedurale Waldwelt. Sprint, Ducken und Lehnen sind Haltungsproben ohne Kampfregeln.
 
 ## Wiederholen
 

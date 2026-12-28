@@ -110,7 +110,8 @@ public sealed class WoodlandView
                 if (move.sqrMagnitude > .0001f) lastMove = move;
                 else if (travel > .35f) move = lastMove;
             }
-            bool melee = State.Equipped is not (Item.Bow or Item.Pistol);
+            bool melee = State.Equipped != Item.Bow && !WoodlandArms.Firearm(State.Equipped) &&
+                !WoodlandArms.Thrown(State.Equipped) && !WoodlandArms.Mine(State.Equipped);
             float swing = melee ? 1f - State.Swing/255f : 0f;
             if (!dead && motion != null) motion.Play(model, Time.time, travel, State.Crouch != 0, State.Swing > 8 ? swing : 0, melee, move, State.Aim);
             else if (idle && !dead) idle.SampleAnimation(model,Time.time % idle.length);
@@ -129,7 +130,8 @@ public sealed class WoodlandView
                 previous = State.Equipped;
                 fade = new WoodlandFade(Figure.gameObject,fade.Alpha);
             }
-            if (!dead && State.Swing > previousSwing+80)
+            if (!dead && State.Swing > previousSwing+80 && !WoodlandArms.Firearm(State.Equipped) &&
+                !WoodlandArms.Thrown(State.Equipped) && !WoodlandArms.Mine(State.Equipped))
                 gathering.Hit(State.Equipped,State.Position,Vector3.Distance(listener,State.Position));
             if (!dead && equipped && State.Equipped is Item.Axe or Item.Pick or Item.Spear)
             {
@@ -138,11 +140,12 @@ public sealed class WoodlandView
             }
             else if (!dead && equipped && State.Equipped == Item.Bow)
                 gathering.DrawBow(equipped,State.Draw/255f,State.Nocked != 0);
-            else if (!dead && equipped && State.Equipped == Item.Pistol)
+            else if (!dead && equipped && WoodlandArms.Try(State.Equipped,out var heldSpec) && heldSpec.Firearm)
             {
                 float kick = State.Swing/255f;
-                equipped.transform.localRotation = Quaternion.Euler(-8-14*kick,90,8);
-                equipped.transform.localPosition = new Vector3(0,0,-.04f*kick);
+                bool sidearm = heldSpec.Held < .5f;
+                equipped.transform.localRotation = Quaternion.Euler((sidearm ? -8 : -6)-heldSpec.Kick*16*kick,90,sidearm ? 8 : 4);
+                equipped.transform.localPosition = new Vector3(0,0,-.03f*heldSpec.Kick*kick);
             }
             if (own && previousDraw < 40 && State.Draw >= 40) WoodlandAudio.Current?.Play("BowDraw");
             previousDraw = State.Draw;
@@ -318,21 +321,19 @@ public sealed class WoodlandView
     internal void SetOrbit(float degrees, float zoom)
     {
         yaw = degrees;
-        distance = Mathf.Clamp(zoom,17,WoodlandSight.MaxZoom);
+        distance = Mathf.Clamp(zoom,WoodlandSight.MinZoom,WoodlandSight.MaxZoom);
     }
 
     internal void Follow(Vector3 pos)
     {
         world.Draw(pos);
-        float zoom = aiming ? distance*WoodlandSight.AimZoom : distance;
-        if (self.State.Dead != 0) zoom = Mathf.Min(zoom,16);
+        float zoom = distance;
+        if (self.State.Dead != 0) zoom = Mathf.Min(zoom,WoodlandSight.MinZoom);
         var target = pos + Vector3.up * (self.State.Crouch != 0 ? .72f : 1.05f)
             + self.Figure.right * (self.State.Lean * .55f);
-        if (aiming)
-            target += Quaternion.Euler(0,aim,0)*Vector3.forward*WoodlandSight.AimLead;
         var angle = Quaternion.Euler(WoodlandSight.Pitch,yaw,0);
         rig.transform.SetPositionAndRotation(target - angle*Vector3.forward*zoom,angle);
-        rig.Lens.FieldOfView = aiming ? WoodlandSight.AimFov : WoodlandSight.VerticalFov;
+        rig.Lens.FieldOfView = WoodlandSight.VerticalFov;
         clockAge += Time.deltaTime;
         ApplySky();
         float fog = Mathf.Lerp(WoodlandSight.FogBeyondTarget,WoodlandSight.FogBeyondTarget*WoodlandSight.NightFactor,Night);
@@ -387,7 +388,7 @@ public sealed class WoodlandView
         var mouse = Mouse.current;
         var input = new Intent { Aim = aim, Pitch = pitch };
         Item held = bag.State.Slots.Length > 0 ? bag.State.Slots[bag.State.Selected].Kind : Item.None;
-        bool combatReady = held is Item.Bow or Item.Pistol && !bag.Open && !bag.Build.Open && !bag.Hud.Dead;
+        bool combatReady = WoodlandArms.Combat(held) && !bag.Open && !bag.Build.Open && !bag.Hud.Dead;
         aiming = false;
         if (bag.Open || bag.Hud.Dead || !interactive) Drag.End();
         else if (Application.isFocused && key != null && interactive)
@@ -402,6 +403,8 @@ public sealed class WoodlandView
                 var ray = camera.ScreenPointToRay(mouse.position.ReadValue());
                 if (!orbiting && AimPoint(pos,ray,out var point))
                 {
+                    input.Mark = point;
+                    input.Aimed = 1;
                     var dir = point - WoodlandSight.Eye(pos,aim,self.State.Lean,self.State.Crouch != 0);
                     var flat = new Vector3(dir.x,0,dir.z);
                     if (flat.sqrMagnitude > .01f)
@@ -415,17 +418,19 @@ public sealed class WoodlandView
                     !bag.Overlay.BlocksPointer &&
                     self.State.Nocked != 0 && self.State.Draw >= WoodlandBow.MinDraw*255)
                     bag.Request(BagAction.Shoot);
-                if (held == Item.Pistol && combatReady && mouse.leftButton.wasPressedThisFrame &&
-                    !bag.Overlay.BlocksPointer)
+                if ((WoodlandArms.Firearm(held) || WoodlandArms.Thrown(held) || WoodlandArms.Mine(held)) &&
+                    combatReady && mouse.leftButton.wasPressedThisFrame && !bag.Overlay.BlocksPointer)
                 {
-                    if (self.State.Loaded == 0) WoodlandAudio.Current?.Play("EmptyClick");
-                    bag.Request(BagAction.Shoot);
+                    if (WoodlandArms.Firearm(held) && self.State.Loaded == 0) WoodlandAudio.Current?.Play("EmptyClick");
+                    if (!WoodlandArms.Automatic(held)) bag.Request(BagAction.Shoot);
                 }
-                if (held == Item.Pistol && key.rKey.wasPressedThisFrame && !bag.Build.Open)
+                if ((WoodlandArms.Firearm(held) || held == Item.C4) && key.rKey.wasPressedThisFrame && !bag.Build.Open)
                 {
-                    WoodlandAudio.Current?.Play("PistolReload");
+                    WoodlandAudio.Current?.Play(WoodlandArms.Held(held) < .5f ? "PistolReload" : "RifleReload");
                     bag.Request(BagAction.Reload);
                 }
+                input.Fire = (byte)(WoodlandArms.Automatic(held) && combatReady && mouse.leftButton.isPressed &&
+                    !bag.Overlay.BlocksPointer ? 1 : 0);
             }
             aim = WoodlandSight.Turn(aim,wantAim,Time.deltaTime);
             pitch = Mathf.MoveTowards(pitch,wantPitch,WoodlandSight.TurnRate*Time.deltaTime);

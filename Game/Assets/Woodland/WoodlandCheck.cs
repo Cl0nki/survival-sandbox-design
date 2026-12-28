@@ -574,7 +574,7 @@ public sealed class WoodlandCheck
             // Inspect corner joints from either side of a diagonal, at close zoom.
             foreach (int angle in new[] { 130, 135, 140, 225 })
             {
-                view.SetOrbit(angle,17);
+                view.SetOrbit(angle,WoodlandSight.MinZoom);
                 yield return null;
                 yield return Capture(shot+$".corner-{angle}.png");
             }
@@ -601,7 +601,7 @@ public sealed class WoodlandCheck
             Debug.Log("CHEST guest=looted door=blocked revoked=1");
             // Look along the outside of the stairwell with a second wall above it.
             yield return WalkTo(flag+new Vector2(-3.4f,3.2f));
-            view.SetOrbit(115,17);
+            view.SetOrbit(115,WoodlandSight.MinZoom);
             while (!build.Sites.ContainsKey(17) || !build.Sites[17].Data.Complete) yield return null;
             yield return Capture(shot+".stair-wall.png");
         }
@@ -759,7 +759,7 @@ public sealed class WoodlandCheck
             if (Count(bag.State,Item.Wood) != 22) throw new System.InvalidOperationException("Repair spent wood");
             yield return Expect(Place(SiteKind.WallDoor,flag+Vector2.up*2),SiteResult.WallChanged);
             while (build.Sites[10].Data.Wall != WallState.Doorway) yield return null;
-            view.SetOrbit(145,17);
+            view.SetOrbit(145,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.45f);
             yield return Capture(shot+".categories.png");
             // Walk both levels through the same slots as clicks and digit keys.
@@ -809,7 +809,7 @@ public sealed class WoodlandCheck
             while (!build.Sites.ContainsKey(16)) yield return null;
             yield return Expect(Pay(16),SiteResult.Completed);
             float ground = build.Sites[1].Data.Point.y;
-            view.SetOrbit(135,17);
+            view.SetOrbit(135,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.4f);
             yield return Capture(shot+".stairs.png");
             yield return WalkTo(flag+new Vector2(.08f,.49f));
@@ -836,7 +836,7 @@ public sealed class WoodlandCheck
             if (bag.State.Bed != 18 || Count(bag.State,Item.Wood) != 12)
                 throw new System.InvalidOperationException("Wrong furnishing balance or active bed");
             var spawn = build.Sites[18].Data.Point;
-            view.SetOrbit(15,17);
+            view.SetOrbit(15,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.4f);
             yield return Capture(shot+".upper.png");
             yield return WalkTo(flag+new Vector2(-.1f,1.45f));
@@ -850,7 +850,7 @@ public sealed class WoodlandCheck
             yield return WalkTo(flag+new Vector2(-2.4f,1.45f));
             yield return WalkTo(flag+new Vector2(-2.9f,.7f));
             yield return Expect(Pay(15),SiteResult.Completed);
-            view.SetOrbit(0,17);
+            view.SetOrbit(0,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.5f);
             yield return Capture(shot+".furnished.png");
             yield return Expect(Use(15),SiteResult.ChestOpened);

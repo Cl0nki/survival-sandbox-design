@@ -32,7 +32,7 @@ ROUTE = (
 )
 EINRICHTUNG = (
     Schritt("Truhenplan", {}, ("Anspruch",)),
-    Schritt("Holztruhe", {"Holz": 5, "Truhenplan": 1}, ("Anspruch",)),
+    Schritt("Lange Lagerkiste", {"Holz": 3, "Truhenplan": 1}, ("Anspruch",)),
     Schritt("Schlafsackplan", {}, ("Anspruch",)),
     Schritt("Schlafsack", {"Holz": 2, "Faser": 6, "Schlafsackplan": 1}, ("Anspruch",)),
 )
@@ -77,11 +77,11 @@ def pruefen(route=ROUTE):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spieler", type=int, default=2, help="Getrennte Lager (Standard: 2)")
-    parser.add_argument("--einrichtung", action="store_true", help="Mit Holztruhe und Schlafsack")
+    parser.add_argument("--einrichtung", action="store_true", help="Mit langer Lagerkiste und Schlafsack")
     args = parser.parse_args()
     if args.spieler < 1:
         parser.error("--spieler muss mindestens 1 sein")
     bedarf = pruefen(ROUTE + EINRICHTUNG if args.einrichtung else ROUTE)
-    print("Hütte auf Fahnenfundament mit Feuer" + (", Holztruhe und Schlafsack:" if args.einrichtung else ":"))
+    print("Hütte auf Fahnenfundament mit Feuer" + (", lange Lagerkiste und Schlafsack:" if args.einrichtung else ":"))
     for name, menge in bedarf.items():
         print(f"{name}: {menge} pro Person, {menge * args.spieler} für {args.spieler} Lager")

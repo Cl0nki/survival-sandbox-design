@@ -2,7 +2,7 @@ using UnityEngine;
 
 public static class WoodlandSight
 {
-    public const float MaxZoom = 62, Pitch = 36, VerticalFov = 28, FogBeyondTarget = 49;
+    public const float MinZoom = 11.3f, MaxZoom = 62, Pitch = 36, VerticalFov = 28, FogBeyondTarget = 49;
     public const float PlayerDayRange = 45, NightFactor = .5f, FireLight = 12, TorchLight = 8;
     public const float LampLight = 14, LampCone = 78, LampPitch = 16, LampSpill = 2.6f, LampHead = .34f;
     public const float LeanReach = .55f, LeanWalk = 1.25f, LeanIn = 16;

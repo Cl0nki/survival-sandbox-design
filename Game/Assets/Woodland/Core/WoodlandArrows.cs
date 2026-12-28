@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Bow shots are simulated arrows: they leave the bow on a shallow arc and fall.
-// Draw time sets launch speed, so a short hold drops the arrow sooner.
+// Bow shots fly straight along the aim. Draw time sets launch speed and range.
 public static class WoodlandBow
 {
-    public const float Damage = .5f, Speed = 38, MinSpeed = 14, Gravity = 9.81f, Loft = 2;
+    public const float Damage = .5f, Speed = 38, MinSpeed = 14, Gravity = 0, Loft = 0;
     public const float Life = 1.6f, SpawnHeight = 1.18f, CrouchHeight = .82f, Muzzle = .45f;
     public const float DrawTime = .48f, MinDraw = .2f, NockDelay = .32f;
     public const float DeerRadius = .5f, DeerHeight = 1.15f, BoarRadius = .58f, BoarHeight = 1.05f;
@@ -24,8 +23,9 @@ public sealed class WoodlandArrow
 {
     public int Id, Owner;
     public Vector3 Position, Velocity;
-    public float Age, Damage, Gravity, Life;
-    public bool Gone, Bullet, Impact, Flesh;
+    public float Age, Damage, Gravity, Life, Blast;
+    public bool Gone, Bullet, Rifle, Impact, Flesh, Explosive, Smoke, Stun, Fire;
+    public byte Kind;
 }
 
 public sealed class WoodlandVolley
@@ -46,7 +46,11 @@ public sealed class WoodlandVolley
         Fire(bag,owner,player,aim,pitch,lean,crouch,sprinting,now,1,out arrow);
 
     public BagResult Fire(WoodlandInventory bag, int owner, Vector3 player, float aim, float pitch, Vector3 lean,
-        bool crouch, bool sprinting, double now, float draw, out WoodlandArrow arrow)
+        bool crouch, bool sprinting, double now, float draw, out WoodlandArrow arrow) =>
+        Fire(bag,owner,player,aim,pitch,lean,crouch,sprinting,now,draw,default,false,out arrow);
+
+    public BagResult Fire(WoodlandInventory bag, int owner, Vector3 player, float aim, float pitch, Vector3 lean,
+        bool crouch, bool sprinting, double now, float draw, Vector3 mark, bool aimed, out WoodlandArrow arrow)
     {
         arrow = null;
         if (sprinting) return BagResult.Busy;
@@ -57,11 +61,14 @@ public sealed class WoodlandVolley
         if (swing != BagResult.Ok) return swing;
         var spentArrow = bag.Consume(Item.Arrow,1);
         if (spentArrow != BagResult.Ok) return spentArrow;
-        var dir = Quaternion.Euler(-pitch,aim,0)*Vector3.forward;
         float height = crouch ? WoodlandBow.CrouchHeight : WoodlandBow.SpawnHeight;
+        var origin = player+Vector3.up*height+lean;
+        var dir = aimed ? WoodlandGun.Toward(origin,mark,aim,pitch) : Quaternion.Euler(-pitch,aim,0)*Vector3.forward;
+        var from = origin+dir*WoodlandBow.Muzzle;
+        if (aimed) dir = WoodlandGun.Toward(from,mark,aim,pitch);
         arrow = new WoodlandArrow {
             Id = nextId++, Owner = owner,
-            Position = player+Vector3.up*height+dir*WoodlandBow.Muzzle+lean,
+            Position = from,
             Velocity = dir*WoodlandBow.LaunchSpeed(draw),
             Damage = WoodlandBow.Damage, Gravity = WoodlandBow.Gravity, Life = WoodlandBow.Life
         };
@@ -69,13 +76,22 @@ public sealed class WoodlandVolley
         return BagResult.Ok;
     }
 
-    public WoodlandArrow Launch(int owner, Vector3 from, Vector3 dir)
+    public WoodlandArrow Launch(int owner, Vector3 from, Vector3 dir) =>
+        Launch(owner,from,dir,WoodlandGun.Speed,WoodlandGun.Damage,WoodlandGun.Gravity,WoodlandGun.Life);
+
+    public WoodlandArrow Launch(int owner, Vector3 from, Vector3 dir, float speed, float damage, float gravity, float life, bool rifle = false) =>
+        Launch(owner,from,dir,speed,damage,gravity,life,rifle || speed >= WoodlandRifle.Speed-.1f ? (byte)2 : (byte)1,0,false,false,false,false);
+
+    public WoodlandArrow Launch(int owner, Vector3 from, Vector3 dir, float speed, float damage, float gravity, float life,
+        byte kind, float blast, bool explosive, bool smoke, bool stun, bool fire)
     {
         var shot = dir.sqrMagnitude > 1e-8f ? dir.normalized : Vector3.forward;
         var round = new WoodlandArrow {
-            Id = nextId++, Owner = owner, Bullet = true,
-            Position = from, Velocity = shot*WoodlandGun.Speed,
-            Damage = WoodlandGun.Damage, Gravity = WoodlandGun.Gravity, Life = WoodlandGun.Life
+            Id = nextId++, Owner = owner, Bullet = WoodlandArms.BulletFlight(kind),
+            Rifle = kind is WoodlandArms.FlightRifle or WoodlandArms.FlightAssault or WoodlandArms.FlightMg or WoodlandArms.FlightSlug,
+            Position = from, Velocity = shot*speed,
+            Damage = damage, Gravity = gravity, Life = life, Kind = kind,
+            Blast = blast, Explosive = explosive, Smoke = smoke, Stun = stun, Fire = fire
         };
         Flying[round.Id] = round;
         return round;
@@ -83,7 +99,8 @@ public sealed class WoodlandVolley
 
     public void Tick(float dt, Func<float,float,float> ground, Func<Vector3,Vector3,bool> blocked,
         WoodlandHerd herd, WoodlandSounder sounder, Func<int,Vector3,Vector3,float,bool> players = null,
-        WoodlandWarren warren = null)
+        WoodlandWarren warren = null, System.Func<Vector3,Vector3,float,bool> targets = null,
+        System.Action<WoodlandArrow> burst = null)
     {
         if (dt <= 0) return;
         Spent.Clear();
@@ -97,13 +114,16 @@ public sealed class WoodlandVolley
             if (blocked != null && blocked(arrow.Position,next))
             {
                 Finish(arrow,next,false);
+                if (arrow.Explosive) burst?.Invoke(arrow);
                 spent.Add(arrow.Id);
                 continue;
             }
             if (Hit(arrow,arrow.Position,next,herd,sounder,warren) ||
-                players != null && players(arrow.Owner,arrow.Position,next,arrow.Damage))
+                players != null && players(arrow.Owner,arrow.Position,next,arrow.Damage) ||
+                targets != null && targets(arrow.Position,next,arrow.Damage))
             {
                 Finish(arrow,next,true);
+                if (arrow.Explosive) burst?.Invoke(arrow);
                 spent.Add(arrow.Id);
                 continue;
             }
@@ -111,6 +131,7 @@ public sealed class WoodlandVolley
             if (next.y <= floor || arrow.Age >= arrow.Life)
             {
                 Finish(arrow,next,false);
+                if (arrow.Explosive) burst?.Invoke(arrow);
                 spent.Add(arrow.Id);
                 continue;
             }

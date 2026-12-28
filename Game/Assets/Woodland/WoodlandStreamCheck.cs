@@ -20,7 +20,7 @@ static class WoodlandStreamCheck
             System.IO.Directory.CreateDirectory(folder);
             var gathering = new WoodlandGathering();
             var pose = new WoodlandWire.Pose { Position = world.Spawn(0) };
-            view.SetOrbit(257,17);
+            view.SetOrbit(257,WoodlandSight.MinZoom);
             foreach (bool night in new[] { false, true })
             {
                 pose.Equipped = night ? Item.Torch : Item.None;

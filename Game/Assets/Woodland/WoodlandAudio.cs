@@ -154,7 +154,7 @@ sealed class WoodlandAudio
         {
             var equipped = state.Slots[state.Selected].Kind;
             if (lastSelected >= 0 && (state.Selected != lastSelected || equipped != lastEquip) && equipped != Item.None)
-                Play(equipped == Item.Pistol ? "WeaponDraw" : "Equip");
+                Play(WoodlandArms.Firearm(equipped) ? "WeaponDraw" : "Equip");
             lastSelected = state.Selected;
             lastEquip = equipped;
             bool lit = equipped == Item.Torch;
@@ -263,8 +263,25 @@ sealed class WoodlandAudio
 
     public void HearShot(ShotState shot)
     {
-        PlayAt("PistolShot",shot.From);
+        PlayAt(ShotCue(shot.Kind),shot.From);
+        if (shot.Mode == (byte)FireMode.Bolt) PlayAt("RifleBolt",shot.From);
+        if (shot.Mode == (byte)FireMode.Pump) PlayAt("ShotgunPump",shot.From);
     }
+
+    public void HearBlast(BlastState blast) =>
+        PlayAt(blast.Kind == 1 ? "SmokeBurst" : blast.Kind == 2 ? "StunBurst" : "Explosion",blast.Point);
+
+    static string ShotCue(byte kind) => ((ShotFx)kind) switch
+    {
+        ShotFx.Bolt => "RifleShot",
+        ShotFx.Shotgun => "ShotgunShot",
+        ShotFx.Smg => "SmgShot",
+        ShotFx.Assault => "AssaultShot",
+        ShotFx.Mg => "MgShot",
+        ShotFx.Rocket => "RocketShot",
+        ShotFx.Throw => "WeaponDraw",
+        _ => "PistolShot"
+    };
 
     public void HearVitals(Vitals state)
     {

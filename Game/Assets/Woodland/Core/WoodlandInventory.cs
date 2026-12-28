@@ -1,6 +1,6 @@
 using System;
 
-public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms }
+public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug }
 public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload }
 public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed }
 
@@ -16,9 +16,11 @@ public readonly struct ItemStack
     }
 
     public static int Limit(Item kind) => kind switch {
-        Item.Axe or Item.Pick or Item.StoneTool or Item.Bow or Item.Spear or Item.Pistol => 1,
+        Item.Axe or Item.Pick or Item.StoneTool or Item.Bow or Item.Spear => 1,
         Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow => 20,
         Item.Bullet => 24,
+        Item.RifleRound => 15,
+        _ when WoodlandArms.Stack(kind) > 0 => WoodlandArms.Stack(kind),
         Item.Torch or Item.Bandage => 5,
         Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle => 50,
         Item.Pebble => 50,
@@ -47,6 +49,49 @@ public sealed class WoodlandChest
         Array.Clear(Slots,0,Slots.Length);
         if (saved == null) return;
         Array.Copy(saved,Slots,Math.Min(saved.Length,Slots.Length));
+    }
+
+    public bool Empty
+    {
+        get
+        {
+            for (int i=0; i<Size; i++)
+                if (Slots[i].Count > 0) return false;
+            return true;
+        }
+    }
+
+    // Range crate: full stacks of arrows, pistol rounds and rifle rounds.
+    public void FillAmmo()
+    {
+        Array.Clear(Slots,0,Slots.Length);
+        int slot = 0;
+        void Put(Item kind, int stacks)
+        {
+            for (int n=0; n<stacks && slot<Size; n++)
+                Slots[slot++] = new ItemStack(kind,ItemStack.Limit(kind));
+        }
+        foreach (var kind in WoodlandArms.RangeAmmo)
+            Put(kind,1);
+        Put(Item.Bullet,2);
+        Put(Item.Arrow,2);
+    }
+
+    public void FillAmmo(Item[] kinds)
+    {
+        if (kinds == null || kinds.Length == 0)
+        {
+            FillAmmo();
+            return;
+        }
+        Array.Clear(Slots,0,Slots.Length);
+        int slot = 0;
+        void Put(Item kind)
+        {
+            if (slot < Size) Slots[slot++] = new ItemStack(kind,ItemStack.Limit(kind));
+        }
+        foreach (var kind in kinds) Put(kind);
+        for (int i=0; slot<Size; i++) Put(kinds[i%kinds.Length]);
     }
 }
 
@@ -81,7 +126,7 @@ public sealed class WoodlandInventory
     public BagResult Swing(double now)
     {
         if (now < NextStrike) return BagResult.Busy;
-        NextStrike = now+StrikeInterval;
+        NextStrike = now+WoodlandMelee.Interval(Equipped);
         return BagResult.Ok;
     }
 
@@ -185,7 +230,9 @@ public sealed class WoodlandInventory
             new ItemStack(Item.Spear,1), new ItemStack(Item.Bow,1),
             new ItemStack(Item.Arrow,ItemStack.Limit(Item.Arrow)),
             new ItemStack(Item.Pistol,1),
-            new ItemStack(Item.Bullet,ItemStack.Limit(Item.Bullet))
+            new ItemStack(Item.Bullet,ItemStack.Limit(Item.Bullet)),
+            new ItemStack(Item.Rifle,1),
+            new ItemStack(Item.RifleRound,ItemStack.Limit(Item.RifleRound))
         })
         {
             int missing = stack.Count-staged.Count(stack.Kind);

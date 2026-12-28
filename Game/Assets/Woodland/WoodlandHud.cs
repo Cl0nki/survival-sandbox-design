@@ -94,7 +94,10 @@ sealed class WoodlandHud
                 return total;
             }
             if (held == Item.Bow) text = $"Pfeile  {Count(Item.Arrow)}";
-            else if (held == Item.Pistol) text = $"Pistole  {pose.Loaded}/{WoodlandGun.Magazine}  ·  {Count(Item.Bullet)}";
+            else if (WoodlandArms.Try(held,out var spec) && spec.Firearm)
+                text = $"{spec.Title}  {pose.Loaded}/{spec.Magazine}  ·  {Count(spec.Ammo)}";
+            else if (WoodlandArms.Try(held,out spec) && spec.Kind is ArmKind.Thrown or ArmKind.Charge or ArmKind.Mine)
+                text = $"{spec.Title}  {Count(held)}";
         }
         if (text == lastAmmo) return;
         lastAmmo = text;

@@ -21,17 +21,21 @@ public sealed class WoodlandWorld
     readonly Dictionary<Collider,int> obstacleColliders = new();
     readonly Dictionary<Vector2Int,List<int>> obstacleIds = new();
     public readonly uint Signature;
+    public readonly bool Range;
+    public WoodlandRange Yard { get; private set; }
     public WoodlandLayout Layout => layout;
 
-    public WoodlandWorld(WoodlandLayout layout, bool server)
+    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false)
     {
         this.layout = layout;
+        Range = range;
         root = new GameObject("Woodland").transform;
         data = new TerrainData {
             heightmapResolution = WoodlandLayout.Resolution,
             size = new Vector3(layout.TerrainSize, WoodlandLayout.Height, layout.TerrainSize)
         };
         data.SetHeights(0, 0, layout.Heights(out Signature));
+        if (range) Signature ^= 0x52414E47;
         var origin = new Vector3(-layout.TerrainSize * .5f, 0, -layout.TerrainSize * .5f);
         if (server)
         {
@@ -49,18 +53,26 @@ public sealed class WoodlandWorld
                 end.center = new Vector3(0,WoodlandLayout.Height*.5f,edge);
                 end.size = new Vector3(layout.TerrainSize,WoodlandLayout.Height,2);
             }
+            if (range) Yard = new WoodlandRange(false, Ground(0,0));
             Physics.SyncTransforms();
+            return;
+        }
+        var terrain = Terrain.CreateTerrainGameObject(data).GetComponent<Terrain>();
+        terrain.transform.position = origin;
+        terrain.materialTemplate = Resources.Load<Material>("WoodlandGround");
+        terrain.heightmapPixelError = 1;
+        terrain.shadowCastingMode = ShadowCastingMode.Off;
+        if (range)
+        {
+            PaintRangeGround();
+            Yard = new WoodlandRange(true, Ground(0,0));
+            DrawBoundary();
             return;
         }
         foliage = new WoodlandFoliage(Populate);
         art = new YardGeometry(natureOnly: true, emitInstance: foliage.Add);
         habitat = new WoodlandHabitat(layout,data,art,foliage,Ground);
-        var terrain = Terrain.CreateTerrainGameObject(data).GetComponent<Terrain>();
-        terrain.transform.position = origin;
-        terrain.materialTemplate = Resources.Load<Material>("WoodlandGround");
-        terrain.heightmapPixelError = 1;
         habitat.Paint();
-        terrain.shadowCastingMode = ShadowCastingMode.Off;
         DrawBoundary();
     }
 
@@ -83,6 +95,33 @@ public sealed class WoodlandWorld
             new Vector3(-edge,-edge,0), new Vector3(-edge,edge,0),
             new Vector3(edge,edge,0), new Vector3(edge,-edge,0)
         });
+    }
+
+    void PaintRangeGround()
+    {
+        const int n = 64;
+        var texture = new Texture2D(n,n,TextureFormat.RGB24,true);
+        var pixels = new Color32[n*n];
+        var dirt = new Color32(126,124,118,255);
+        var fleck = new Color32(112,110,106,255);
+        for (int i=0; i<pixels.Length; i++)
+            pixels[i] = (i*17+i/n*13)%7 == 0 ? fleck : dirt;
+        texture.SetPixels32(pixels);
+        texture.Apply(true,true);
+        data.terrainLayers = new[] {
+            new TerrainLayer {
+                diffuseTexture = texture,
+                tileSize = new Vector2(4.2f,4.2f),
+                smoothness = 0,
+                metallic = 0
+            }
+        };
+        data.alphamapResolution = 32;
+        var weights = new float[32,32,1];
+        for (int z=0; z<32; z++)
+        for (int x=0; x<32; x++)
+            weights[z,x,0] = 1;
+        data.SetAlphamaps(0,0,weights);
     }
 
     public float Ground(float x, float z) => data.GetInterpolatedHeight(.5f + x/layout.TerrainSize, .5f + z/layout.TerrainSize);
@@ -174,6 +213,12 @@ public sealed class WoodlandWorld
 
     public Vector3 Spawn(int slot)
     {
+        if (Range)
+        {
+            var spawn = WoodlandRange.Spawn(slot);
+            spawn.y = Ground(spawn.x,spawn.z)+.08f;
+            return spawn;
+        }
         float x = slot == 0 ? -1.5f : 1.5f;
         return new Vector3(x, Ground(x,layout.ClearingZ) + .08f, layout.ClearingZ);
     }
@@ -191,7 +236,7 @@ public sealed class WoodlandWorld
         foliage?.Rebuild(change.Cell);
     }
 
-    public void Draw(Vector3 pos) => foliage.Draw(CellAt(pos));
+    public void Draw(Vector3 pos) => foliage?.Draw(CellAt(pos));
 
     // Server collision must be complete before moving either player, independent of rendering.
     public void Include(Vector3 pos)
@@ -250,6 +295,7 @@ public sealed class WoodlandWorld
             collision.Add(key,group);
             obstacleIds.Add(key,new List<int>());
         }
+        if (Range) return;
         // Keep the original scatter and fill the woods with a jittered second
         // layer. One candidate per ~5 m square avoids bunching all the new trunks.
         const int original = 100, grid = 6;

@@ -296,6 +296,26 @@
       "path": "Military_Sound_FX/Weapons/Weapon_Actions/Empty_Magazine_Click_v1.wav"
     },
     {
+      "id": "RifleShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Sniper_Rifle_v1.wav"
+    },
+    {
+      "id": "RifleShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Sniper_Rifle_v2.wav"
+    },
+    {
+      "id": "RifleReload",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Weapon_Actions/Assault_Rifle_Reload_v1.wav"
+    },
+    {
+      "id": "RifleBolt",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Weapon_Actions/Bolt_Pull_v1.wav"
+    },
+    {
       "id": "WeaponDraw",
       "pack": "Military_Sound_FX.zip",
       "path": "Military_Sound_FX/Weapons/Weapon_Actions/Weapon_Draw_v1.wav"
@@ -364,6 +384,101 @@
       "id": "CraftingStartv2",
       "pack": "Survival_Sound_FX.zip",
       "path": "Survival_Sound_FX/Crafting/Crafting_Start_v2.wav"
+    },
+    {
+      "id": "ShotgunShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Shotgun_Shot_v1.wav"
+    },
+    {
+      "id": "ShotgunShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Shotgun_Shot_v2.wav"
+    },
+    {
+      "id": "ShotgunShot3",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Shotgun_Shot_v3.wav"
+    },
+    {
+      "id": "ShotgunPump",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Weapon_Actions/Shotgun_Reload_v1.wav"
+    },
+    {
+      "id": "SmgShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/SMG_One_Shot_v1.wav"
+    },
+    {
+      "id": "SmgShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/SMG_One_Shot_v3.wav"
+    },
+    {
+      "id": "SmgShot3",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/SMG_One_Shot_v4.wav"
+    },
+    {
+      "id": "AssaultShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Assault_Rifle_One_Shot_v1.wav"
+    },
+    {
+      "id": "AssaultShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Assault_Rifle_One_Shot_v2.wav"
+    },
+    {
+      "id": "AssaultShot3",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Assault_Rifle_One_Shot_v3.wav"
+    },
+    {
+      "id": "MgShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Machine_Gun_Burst_Shot_short_v1.wav"
+    },
+    {
+      "id": "MgShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Machine_Gun_Burst_Shot_short_v3.wav"
+    },
+    {
+      "id": "RocketShot",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Rocket_Launcher_Shot_v1.wav"
+    },
+    {
+      "id": "RocketShot2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Rocket_Launcher_Shot_v2.wav"
+    },
+    {
+      "id": "PistolShot3",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Pistol_Shot_v3.wav"
+    },
+    {
+      "id": "PistolShot4",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Pistol_Shot_v4.wav"
+    },
+    {
+      "id": "RifleShot3",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Weapons/Gunshots/Sniper_Rifle_v3.wav"
+    },
+    {
+      "id": "ExplosionClip",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Ambience/Distant_Artillery_one-shot_v1.wav"
+    },
+    {
+      "id": "ExplosionClip2",
+      "pack": "Military_Sound_FX.zip",
+      "path": "Military_Sound_FX/Ambience/Distant_Artillery_one-shot_v2.wav"
     }
   ],
   "cues": [
@@ -967,7 +1082,9 @@
       "search": "pistol shot gun",
       "clips": [
         "PistolShot",
-        "PistolShot2"
+        "PistolShot2",
+        "PistolShot3",
+        "PistolShot4"
       ],
       "volume": 0.82,
       "pitch": 1.0,
@@ -1015,6 +1132,65 @@
       "length": 0,
       "spatial": false,
       "range": 12.0,
+      "loop": false
+    },
+    {
+      "id": "RifleShot",
+      "title": "Gewehrschuss",
+      "group": "Kampf",
+      "hint": "Jagdgewehr feuert",
+      "search": "rifle shot sniper",
+      "clips": [
+        "RifleShot",
+        "RifleShot2",
+        "RifleShot3"
+      ],
+      "volume": 0.88,
+      "pitch": 1.0,
+      "pitchSpread": 0.02,
+      "volumeSpread": 0.03,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 64.0,
+      "loop": false
+    },
+    {
+      "id": "RifleReload",
+      "title": "Gewehr nachladen",
+      "group": "Kampf",
+      "hint": "Magazin des Jagdgewehrs wird gewechselt",
+      "search": "rifle reload magazine",
+      "clips": [
+        "RifleReload"
+      ],
+      "volume": 0.64,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 18.0,
+      "loop": false
+    },
+    {
+      "id": "RifleBolt",
+      "title": "Gewehr repetieren",
+      "group": "Kampf",
+      "hint": "Verschluss des Jagdgewehrs",
+      "search": "bolt pull rifle",
+      "clips": [
+        "RifleBolt"
+      ],
+      "volume": 0.52,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 16.0,
       "loop": false
     },
     {
@@ -1525,6 +1701,25 @@
       "loop": false
     },
     {
+      "id": "AmmoCrateOpen",
+      "title": "Munitionskiste öffnen",
+      "group": "Bauen",
+      "hint": "Munitionskiste auf dem Schießstand geht auf",
+      "search": "ammo crate box open",
+      "clips": [
+        "AmmoBoxOpenv1"
+      ],
+      "volume": 0.62,
+      "pitch": 1.0,
+      "pitchSpread": 0,
+      "volumeSpread": 0,
+      "start": 0,
+      "length": 0,
+      "spatial": false,
+      "range": 32.0,
+      "loop": false
+    },
+    {
       "id": "ChestClose",
       "title": "Truhe schließen",
       "group": "Bauen",
@@ -1805,6 +2000,186 @@
       "length": 0,
       "spatial": false,
       "range": 32.0,
+      "loop": false
+    },
+    {
+      "id": "ShotgunShot",
+      "title": "Schrotschuss",
+      "group": "Kampf",
+      "hint": "Schrotflinte feuert",
+      "search": "shotgunshot",
+      "clips": [
+        "ShotgunShot",
+        "ShotgunShot2",
+        "ShotgunShot3"
+      ],
+      "volume": 0.9,
+      "pitch": 0.96,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 56,
+      "loop": false
+    },
+    {
+      "id": "ShotgunPump",
+      "title": "Schrot repetieren",
+      "group": "Kampf",
+      "hint": "Vorderschaft der Schrotflinte",
+      "search": "shotgunpump",
+      "clips": [
+        "ShotgunPump"
+      ],
+      "volume": 0.5,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 16,
+      "loop": false
+    },
+    {
+      "id": "SmgShot",
+      "title": "MP-Schuss",
+      "group": "Kampf",
+      "hint": "Maschinenpistole feuert",
+      "search": "smgshot",
+      "clips": [
+        "SmgShot",
+        "SmgShot2",
+        "SmgShot3"
+      ],
+      "volume": 0.78,
+      "pitch": 1.06,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 46,
+      "loop": false
+    },
+    {
+      "id": "AssaultShot",
+      "title": "Sturmgewehrschuss",
+      "group": "Kampf",
+      "hint": "Sturmgewehr feuert",
+      "search": "assaultshot",
+      "clips": [
+        "AssaultShot",
+        "AssaultShot2",
+        "AssaultShot3"
+      ],
+      "volume": 0.84,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 58,
+      "loop": false
+    },
+    {
+      "id": "MgShot",
+      "title": "MG-Schuss",
+      "group": "Kampf",
+      "hint": "Maschinengewehr feuert",
+      "search": "mgshot",
+      "clips": [
+        "MgShot",
+        "MgShot2"
+      ],
+      "volume": 0.88,
+      "pitch": 0.94,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 64,
+      "loop": false
+    },
+    {
+      "id": "RocketShot",
+      "title": "Raketenstart",
+      "group": "Kampf",
+      "hint": "Raketenwerfer feuert",
+      "search": "rocketshot",
+      "clips": [
+        "RocketShot",
+        "RocketShot2"
+      ],
+      "volume": 0.92,
+      "pitch": 0.98,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 72,
+      "loop": false
+    },
+    {
+      "id": "Explosion",
+      "title": "Explosion",
+      "group": "Kampf",
+      "hint": "Granate, Mine oder Rakete detoniert",
+      "search": "explosion",
+      "clips": [
+        "ExplosionClip",
+        "ExplosionClip2"
+      ],
+      "volume": 0.9,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 70,
+      "loop": false
+    },
+    {
+      "id": "SmokeBurst",
+      "title": "Rauchgranate",
+      "group": "Kampf",
+      "hint": "Rauch breitet sich aus",
+      "search": "smokeburst",
+      "clips": [
+        "ExplosionClip2"
+      ],
+      "volume": 0.45,
+      "pitch": 1.2,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 36,
+      "loop": false
+    },
+    {
+      "id": "StunBurst",
+      "title": "Blendgranate",
+      "group": "Kampf",
+      "hint": "Blendgranate knallt",
+      "search": "stunburst",
+      "clips": [
+        "PistolShot4"
+      ],
+      "volume": 0.7,
+      "pitch": 1.3,
+      "pitchSpread": 0.03,
+      "volumeSpread": 0.04,
+      "start": 0,
+      "length": 0,
+      "spatial": true,
+      "range": 40,
       "loop": false
     }
   ]

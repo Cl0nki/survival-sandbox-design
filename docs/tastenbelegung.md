@@ -15,12 +15,12 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 
 | Taste | Aktion |
 | --- | --- |
-| **Linksklick** | In Blickrichtung schlagen. Der Schlag trifft, was die Werkzeug- oder Waffenbewegung berührt: Felsen mit der Spitzhacke, Bäume, Wurzeln und kleine Bäume mit der Axt, Rehe, Wildschweine, Hasen und andere Spieler im Nahkampf, Kadaver mit dem Steinwerkzeug. Halten wiederholt den Schlag. Mit gezogenem Bogen den Pfeil lösen; kürzer halten schießt kürzer. Mit der Jagdpistole feuern. Weitere Aktionen je nach Ausrüstung: reparieren, aufrüsten, platzieren |
-| **Rechte Maustaste** | Mit ausgerüstetem Bogen zielen und die Sehne ziehen. Länger halten gibt dem Pfeil mehr Reichweite. Mit der Jagdpistole zielen. Beim Bauen abbrechen; im Inventar halben Stapel / ein Stück |
-| **R** | Jagdpistole nachladen. Beim Bauen drehen |
-| **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer, Grill oder Hochofen öffnen, eigenen Schlafsack als Startpunkt wählen, Tür. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
-| **1–0** | Hotbar-Slot wählen; bei Waldbeeren oder Fleisch essen, bei einem Verband im Stillstand heilen. Eine Fackel leuchtet nur im gewählten Platz |
-| **Enter** | Nach dem Tod am aktiven Schlafsack neu starten, sonst nahe der Startlichtung |
+| **Linksklick** | In Blickrichtung schlagen. Der Schlag trifft, was die Werkzeug- oder Waffenbewegung berührt: Felsen mit der Spitzhacke, Bäume, Wurzeln und kleine Bäume mit der Axt, Rehe, Wildschweine, Hasen und andere Spieler im Nahkampf, Kadaver mit dem Steinwerkzeug. Halten wiederholt den Schlag. Mit gezogenem Bogen den Pfeil lösen; kürzer halten schießt kürzer. Mit einer Feuerwaffe auf den Cursorpunkt feuern; automatische Waffen feuern, solange der Klick gehalten wird. Granaten und Wurfmesser fliegen auf den Cursorpunkt. Minen und C4 liegen vor der Figur. Im Baumodus Plan setzen, fertiges eigenes Teil markieren |
+| **Rechte Maustaste** | Mit ausgerüstetem Bogen zielen und die Sehne ziehen. Länger halten gibt dem Pfeil mehr Reichweite. Mit einer Feuerwaffe zielen. Beim Bauen abbrechen; im Inventar halben Stapel / ein Stück |
+| **R** | Ausgerüstete Feuerwaffe nachladen. Gelegtes C4 zünden. Beim Bauen drehen |
+| **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer, Grill oder Hochofen öffnen, eigene Schlafstelle als Startpunkt wählen, Tür. Am markierten eigenen Teil abreißen. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
+| **1–0** | Hotbar-Slot wählen; bei Waldbeeren, Pilzen oder Fleisch essen, bei einem Verband im Stillstand heilen. Eine Fackel leuchtet nur im gewählten Platz |
+| **Enter** | Nach dem Tod an der aktiven Schlafstelle neu starten, sonst nahe der Startlichtung |
 
 ## Kamera
 
@@ -36,8 +36,7 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 | --- | --- |
 | **Tab** | Inventar mit Handrezepten darüber öffnen / schließen, einschließlich Fackel. WASD bleibt aktiv |
 | **Linksklick auf Rezept** | Ein Stück herstellen. Der Auftrag läuft beim Gehen und Schließen weiter |
-| **Esc** | Inventar, Kiste oder Tech-Baum schließen. Danach öffnet Esc das Menü |
-| **H** | Tech-Baum |
+| **Esc** | Inventar oder Kiste schließen. Danach öffnet Esc das Menü |
 | **G** | Ein Item droppen |
 | **Strg+G** | Ganzen Stapel droppen |
 | **Linksklick** | Stapel nehmen / legen |
@@ -53,12 +52,13 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 | Taste | Aktion |
 | --- | --- |
 | **B** | Bauauswahl öffnen / schließen, eigene Bauflächen anzeigen. Ohne eigenes Fahnenfundament steht dort nur die Flagge. Mit Flagge, auch als unfertigem Plan, fehlt sie in der Auswahl. Jeder Spieler hat gleichzeitig nur ein Fahnenfundament. Fertige Bauflächen halten 10 m Abstand. **Aufrüsten** rüstet eine fertige Holzwand für 4 Stein zur Steinwand, ein fertiges Fundament für 6 Stein zum Steinfundament, eine fertige Holztreppe für 5 Stein zur Steintreppe und einen fertigen Zaun für 3 Holz zur Palisade auf |
-| **Linksklick** | Bauteil auswählen und Plan setzen. Fundament im Fahnenraster, Wand an einer Bodenkante. Zaun und Wehrgang: halten und ziehen legt eine Reihe |
-| **B → Wände**, dann **Linksklick** | Aktion wählen und an fertiger eigener Wand bestätigen: Öffnung ausschneiden, Tür, Scheibe oder Gitter einsetzen, Einsatz ausbauen oder leere Öffnung für 1 Holz verschließen |
+| **Linksklick** | Bauteil auswählen und Plan setzen. Fundament im Fahnenraster, Wand an einer Bodenkante. Zaun und Wehrgang: halten und ziehen legt eine Reihe. Fertiges eigenes Teil markieren oder Markierung lösen |
+| **B → Rohbau** | Holzwand, Wand mit Türaussparung oder Wand mit Fensteraussparung wählen und setzen oder eine fertige Wand ersetzen |
+| **B → Türen & Fenster** | Tür, Glasscheibe oder Fenstergitter einsetzen oder Einsatz entfernen |
 | **Rechtsklick** | Vorschau abbrechen, ohne Vorschau Baumodus schließen |
-| **R** / **Shift+R** | Fahnenfundament, Feuer, Truhe oder Schlafsack um 45° drehen / rückwärts drehen, Treppen um 90° im Hausraster. Am Wehrgang wechselt **R** die Laufrichtung der Treppe |
+| **R** / **Shift+R** | Fahnenfundament, Feuer, Lager, Schlafstelle oder Baustrahler um 45° drehen / rückwärts drehen, Treppen um 90° im Hausraster. Am Wehrgang wechselt **R** die Laufrichtung der Treppe |
 | **WASD** / **Pfeile** | Treppen normal hinauf- und hinuntergehen. Die Ansicht wechselt das Geschoss automatisch |
-| **F** | Am eigenen Plan alle passenden Materialien bis zum Restbedarf einzahlen; fertige eigene Tür öffnen oder schließen |
+| **F** | Am eigenen Plan alle passenden Materialien bis zum Restbedarf einzahlen; fertige eigene Tür öffnen oder schließen; markiertes eigenes Teil abreißen |
 | **X** | Eigenen unfertigen Plan abbrechen; Material bleibt am Bauplatz |
 | **Esc** | Baumodus verlassen. Danach öffnet Esc das Menü |
 
@@ -76,4 +76,5 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 | Taste | Aktion |
 | --- | --- |
 | **F1** | Debug-Anzeige: Position, Weltzeit, Kameraausrichtung und Weltkarte unten rechts. In einer lokalen Sitzung zusätzlich Tag/Nacht und Bauressourcen an oder aus |
+| **F2** | In einer lokalen Sitzung Axt, Steinwerkzeug, Speer, Bogen, 20 Pfeile, Jagdpistole, 24 Patronen, Jagdgewehr und 15 Gewehrpatronen nachlegen, soweit sie fehlen |
 | **F11** | Fenster und Vollbild wechseln |

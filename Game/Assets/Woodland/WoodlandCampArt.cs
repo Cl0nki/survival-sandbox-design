@@ -1375,6 +1375,9 @@ sealed class WoodlandCampArt
             }
         }
         if (data.Complete && data.Mark != 0) Colorize(go,marked);
+        if (world.Range && data.Kind == SiteKind.WoodCrate)
+            foreach (var renderer in go.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
         go.SetActive(true);
         if (data.Stone && data.Kind is SiteKind.Flag or SiteKind.Floor) RefreshDeckAbove(data);
     }

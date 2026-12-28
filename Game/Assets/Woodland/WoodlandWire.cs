@@ -9,6 +9,7 @@ public static class WoodlandWire
     {
         public int Version, Seed, Size, Slot;
         public uint Signature;
+        public byte Range;
     }
 
     public struct Ready : INetworkSerializeByMemcpy { public uint Signature; }
@@ -39,12 +40,14 @@ public static class WoodlandWire
     {
         public Vector2 Move;
         public float Aim, Pitch, Lean;
-        public byte Crouch, Sprint, Aiming;
+        public Vector3 Mark;
+        public byte Crouch, Sprint, Aiming, Aimed, Fire;
 
         public bool Valid => float.IsFinite(Aim) && Mathf.Abs(Aim) <= 360 &&
             float.IsFinite(Pitch) && Mathf.Abs(Pitch) <= 80 &&
             Mathf.Abs(Lean) <= 1 && Move.sqrMagnitude <= 1.001f &&
-            Crouch <= 1 && Sprint <= 1 && Aiming <= 1;
+            Crouch <= 1 && Sprint <= 1 && Aiming <= 1 && Aimed <= 1 && Fire <= 1 &&
+            float.IsFinite(Mark.x) && float.IsFinite(Mark.y) && float.IsFinite(Mark.z);
     }
 
     public struct Pose : INetworkSerializeByMemcpy
@@ -108,7 +111,28 @@ public static class WoodlandWire
     {
         public int Id;
         public Vector3 From, To;
-        public byte Hit;
+        public byte Hit, Kind, Mode;
+    }
+
+    public struct TargetState : INetworkSerializeByMemcpy
+    {
+        public int Id, Hits;
+        public byte Down, Dummy;
+    }
+
+    public struct BlastState : INetworkSerializeByMemcpy
+    {
+        public int Id;
+        public Vector3 Point;
+        public byte Kind;
+    }
+
+    public struct HazardState : INetworkSerializeByMemcpy
+    {
+        public int Id;
+        public Vector3 Point;
+        public Item Kind;
+        public byte Gone;
     }
 
     public struct ResourceNode : INetworkSerializeByMemcpy

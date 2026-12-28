@@ -117,7 +117,7 @@ public sealed class SavedBunny
 public sealed class SavedPlayer
 {
     public ulong TokenA, TokenB;
-    public int Slot, Owner, Selected, Loaded, Crafting;
+    public int Slot, Owner, Selected, Loaded, RifleLoaded, Crafting;
     public Vector3 Position;
     public float Look, Pitch, Lean, Food, Health, Stamina, CraftLeft;
     public byte Dead, Crouch, Gore, Exhausted;

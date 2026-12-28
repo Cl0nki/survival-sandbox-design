@@ -176,6 +176,23 @@ public sealed class WoodlandSites
 
     public void RestoreBed(int owner, int bed) => beds[owner] = bed;
 
+    // Range fixture: a finished crate that neither player owns, filled with ammo.
+    public Site PlantAmmoCrate(Vector3 point, byte rotation = 0, Item[] ammo = null)
+    {
+        int id = ++nextId;
+        var data = new SiteData {
+            Id = id, Kind = SiteKind.WoodCrate, Point = point, Rotation = rotation
+        };
+        data.Wood = (byte)data.WoodCost;
+        data.Other = (byte)data.OtherCost;
+        var chest = new WoodlandChest();
+        if (ammo == null) chest.FillAmmo();
+        else chest.FillAmmo(ammo);
+        var site = new Site { Owner = 0, Revision = 1, Data = data, Chest = chest };
+        sites[id] = site;
+        return site;
+    }
+
     // Saved walk stairs used to stamp their lane onto the house deck above the flag.
     public void RepairDeckOpenings()
     {
