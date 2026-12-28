@@ -2698,6 +2698,51 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void ReloadReturnsTheEmptyMagazine()
+    {
+        var hands = new WoodlandInventory();
+        hands.Receive(new ItemStack(Item.Pistol,1));
+        hands.Receive(WoodlandArms.Packed(Item.MagPistol,2));
+        hands.Receive(WoodlandArms.Packed(Item.MagPistol,2));
+        hands.Edit(BagAction.Swap,Slot(hands,Item.Pistol),0);
+        var gun = new WoodlandPistol();
+        Assert.AreEqual(BagResult.Ok,gun.Reload(hands,1));
+        Assert.AreEqual(2,gun.Loaded);
+        Assert.IsTrue(gun.Seated);
+        Assert.AreEqual(1,hands.Holds(Item.MagPistol));
+        gun.ReloadUntil = 0;
+        Assert.AreEqual(BagResult.Ok,gun.Fire(hands,false,3));
+        gun.NextShot = 0;
+        Assert.AreEqual(BagResult.Ok,gun.Fire(hands,false,4));
+        Assert.AreEqual(0,gun.Loaded);
+        Assert.IsTrue(gun.Seated);
+        gun.ReloadUntil = 0;
+        Assert.AreEqual(BagResult.Ok,gun.Reload(hands,5));
+        Assert.AreEqual(2,gun.Loaded);
+        Assert.AreEqual(1,hands.Holds(Item.MagPistol));
+        Assert.AreEqual(0,hands[Slot(hands,Item.MagPistol)].Fill);
+
+        var bag = new WoodlandInventory();
+        bag.Receive(new ItemStack(Item.ArmySmg,1));
+        bag.Receive(WoodlandArms.Packed(Item.MagArmySmg,1));
+        bag.Receive(WoodlandArms.Packed(Item.MagArmySmg,1));
+        bag.Edit(BagAction.Swap,Slot(bag,Item.ArmySmg),0);
+        var rack = new WoodlandRack();
+        Assert.AreEqual(BagResult.Ok,rack.Reload(bag,1));
+        Assert.AreEqual(1,rack.Loaded(Item.ArmySmg));
+        Assert.IsTrue(rack.Seated(Item.ArmySmg));
+        rack.ReloadUntil = 0;
+        rack.NextShot = 0;
+        Assert.AreEqual(BagResult.Ok,rack.Fire(bag,false,3));
+        Assert.AreEqual(0,rack.Loaded(Item.ArmySmg));
+        rack.ReloadUntil = 0;
+        Assert.AreEqual(BagResult.Ok,rack.Reload(bag,4));
+        Assert.AreEqual(1,rack.Loaded(Item.ArmySmg));
+        Assert.AreEqual(1,bag.Holds(Item.MagArmySmg));
+        Assert.AreEqual(0,bag[Slot(bag,Item.MagArmySmg)].Fill);
+    }
+
+    [Test]
     public void WorkbenchCraftsRifleAndRounds()
     {
         var recipes = WoodlandRecipes.Load();
@@ -2913,6 +2958,26 @@ public sealed class WoodlandTests
         foreach (var mag in WoodlandArms.RangeMags)
             Assert.IsTrue(seen.Contains(mag),mag.ToString());
         Assert.AreEqual(WoodlandArms.RangeWeapons.Length+WoodlandArms.RangeMags.Length,seen.Count);
+    }
+
+    [Test]
+    public void RangeCratesStandInTwoReachableSideRows()
+    {
+        Assert.AreEqual(16,WoodlandArms.RangeAmmo.Length);
+        int innerCount = 0, outerCount = 0;
+        for (int i=0; i<WoodlandArms.RangeAmmo.Length; i++)
+        {
+            var point = WoodlandArms.RangeCratePoint(i);
+            Assert.Less(point.x,-15f);
+            if (Mathf.Abs(point.x-WoodlandArms.RangeCrateInner) < .01f) innerCount++;
+            if (Mathf.Abs(point.x-WoodlandArms.RangeCrateOuter) < .01f) outerCount++;
+            for (int j=i+1; j<WoodlandArms.RangeAmmo.Length; j++)
+                Assert.Greater((point-WoodlandArms.RangeCratePoint(j)).sqrMagnitude,1.8f*1.8f);
+        }
+        Assert.AreEqual(8,innerCount);
+        Assert.AreEqual(8,outerCount);
+        Assert.Greater(WoodlandArms.RangeCrateInner-WoodlandArms.RangeCrateOuter,2.4f);
+        Assert.AreEqual(2,WoodlandArms.RangeCrateTurn);
     }
 
     [Test]

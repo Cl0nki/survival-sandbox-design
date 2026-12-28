@@ -248,6 +248,17 @@
     color: #ffffff;
     -unity-font-style: bold;
 }
+.item-tip {
+    position: absolute;
+    background-color: rgba(13,16,19,0.93);
+    border-radius: 6px;
+    padding: 5px 10px;
+    -unity-text-align: middle-center;
+    translate: -50% -100%;
+    color: #ffffff;
+    -unity-font-style: bold;
+    font-size: 14px;
+}
 .meters, .loot-marker {
     position: absolute;
     background-color: rgba(16,18,21,0.93);

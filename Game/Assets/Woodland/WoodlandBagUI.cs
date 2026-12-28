@@ -31,7 +31,7 @@ sealed class WoodlandBagUI
     readonly VisualElement[] kilnCells = new VisualElement[WoodlandFurnace.Size];
     readonly Image[] kilnIcons = new Image[WoodlandFurnace.Size];
     readonly Label[] kilnCounts = new Label[WoodlandFurnace.Size];
-    readonly Label capacity, prompt, chestTitle, chestCapacity, fireStatus, fireToggle, cookFill;
+    readonly Label capacity, prompt, chestTitle, chestCapacity, fireStatus, fireToggle, cookFill, hoverName;
     readonly WoodlandWorld world;
     readonly System.Action<SiteRequest> build;
     readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
@@ -164,9 +164,11 @@ sealed class WoodlandBagUI
         craft = new WoodlandCraftUI(layer,inventory,pictures);
         Build = new WoodlandBuildUI(world,this,layer,build);
         prompt = Add<Label>(layer,"prompt");
+        hoverName = Add<Label>(layer,"item-tip");
         Hud = new WoodlandHud(layer);
         Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge);
         Show(prompt,false);
+        Show(hoverName,false);
         Show(cells[Cursor],false);
         Show(contents,false);
     }
@@ -190,6 +192,7 @@ sealed class WoodlandBagUI
         Show(hearth,open && fire);
         Show(furnace,open && kiln);
         Show(prompt,false);
+        Show(hoverName,false);
         PaintHover(hovered,false);
         hovered = drag = previous = -1;
         WoodlandAudio.Current?.HearBagOpen(open);
@@ -249,6 +252,7 @@ sealed class WoodlandBagUI
             cookFill.text = state.CookLeft > 0 ? $"Garen {Mathf.Clamp01(state.CookLeft/WoodlandHearth.CookSeconds)*100:0} %" : "";
         }
         Show(cells[Cursor],Open && state.Slots[Cursor].Count > 0);
+        PaintHoverName();
     }
 
     Vector2 PanelPoint(Vector2 screen) =>
@@ -346,6 +350,7 @@ sealed class WoodlandBagUI
             PaintHover(over,true);
             hovered = over;
         }
+        PaintHoverName();
         var held = State.Slots[Cursor];
         if (!input || Build.Open || !Open && keyboard.bKey.wasPressedThisFrame) { drag = -1; return; }
         int slot = PressedSlot(keyboard);
@@ -398,5 +403,30 @@ sealed class WoodlandBagUI
         else if (WoodlandBuildCatalog.Furnace(State.Station) && (uint)slot < WoodlandFurnace.Size)
             kilnCells[slot].EnableInClassList("hovered",on);
         else if (index < cells.Length) cells[index].EnableInClassList("hovered",on);
+    }
+
+    VisualElement HoverCell(int index)
+    {
+        if (index < 0) return null;
+        int slot = index-WoodlandChest.Start;
+        if (WoodlandBuildCatalog.Hearth(State.Station) && (uint)slot < WoodlandHearth.Size)
+            return fireCells[slot];
+        if (WoodlandBuildCatalog.Furnace(State.Station) && (uint)slot < WoodlandFurnace.Size)
+            return kilnCells[slot];
+        return index < cells.Length ? cells[index] : null;
+    }
+
+    void PaintHoverName()
+    {
+        var cell = HoverCell(hovered);
+        bool filled = hovered >= 0 && hovered < State.Slots.Length && State.Slots[hovered].Count > 0;
+        string title = filled ? Name(State.Slots[hovered].Kind) : "";
+        bool visible = Open && cell != null && title.Length > 0;
+        Show(hoverName,visible);
+        if (!visible) return;
+        hoverName.text = title;
+        var bound = cell.worldBound;
+        hoverName.style.left = Mathf.Clamp(bound.center.x,80,layer.resolvedStyle.width-80);
+        hoverName.style.top = Mathf.Max(28,bound.yMin-6);
     }
 }

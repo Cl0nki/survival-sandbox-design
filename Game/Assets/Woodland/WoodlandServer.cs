@@ -554,12 +554,10 @@ public sealed class WoodlandServer
     void Respawn(ulong id, Player player)
     {
         player.Gore = 0;
-        player.Gun.Loaded = 0;
-        player.Gun.ReloadUntil = 0;
-        player.Rifle.Loaded = 0;
-        player.Rifle.ReloadUntil = 0;
-        player.Rack.Restore(Item.Pistol,0);
-        player.Rack.Restore(Item.Rifle,0);
+        player.Gun.Clear();
+        player.Rifle.Clear();
+        player.Rack.Clear(Item.Pistol);
+        player.Rack.Clear(Item.Rifle);
         if (Trial)
         {
             player.Bag.Armory();
@@ -1578,6 +1576,8 @@ public sealed class WoodlandServer
             TokenA = player.TokenA, TokenB = player.TokenB, Slot = player.Slot, Owner = player.Owner,
             Selected = player.Bag.Selected, Loaded = player.Rack.Loaded(Item.Pistol) > 0 ? player.Rack.Loaded(Item.Pistol) : player.Gun.Loaded,
             RifleLoaded = player.Rack.Loaded(Item.Rifle) > 0 ? player.Rack.Loaded(Item.Rifle) : player.Rifle.Loaded,
+            MagSeated = (byte)((range ? player.Rack.Seated(Item.Pistol) : player.Gun.Seated) ? 1 : 0),
+            RifleSeated = (byte)((range ? player.Rack.Seated(Item.Rifle) : player.Rifle.Seated) ? 1 : 0),
             Crafting = player.Craft.Current != null ? (int)player.Craft.Current.Output : 0,
             CraftLeft = player.Craft.Current != null ? (float)(player.Craft.Finish-Time.fixedTimeAsDouble) : 0,
             Position = player.Body.transform.position, Look = player.Look, Pitch = player.LookPitch, Lean = player.Lean,
@@ -1675,10 +1675,10 @@ public sealed class WoodlandServer
     {
         player.Bag.Load(SavedStack.Unpack(saved.Bag),saved.Selected);
         player.Life.Restore(saved.Food,saved.Dead != 0 ? 0 : saved.Health,saved.Stamina,saved.Exhausted != 0);
-        player.Gun.Restore(saved.Loaded);
-        player.Rifle.Restore(saved.RifleLoaded);
-        player.Rack.Restore(Item.Pistol,saved.Loaded);
-        player.Rack.Restore(Item.Rifle,saved.RifleLoaded);
+        player.Gun.Restore(saved.Loaded,saved.MagSeated != 0);
+        player.Rifle.Restore(saved.RifleLoaded,saved.RifleSeated != 0);
+        player.Rack.Restore(Item.Pistol,saved.Loaded,saved.MagSeated != 0);
+        player.Rack.Restore(Item.Rifle,saved.RifleLoaded,saved.RifleSeated != 0);
         player.Look = saved.Look;
         player.LookPitch = saved.Pitch;
         player.Lean = saved.Lean;

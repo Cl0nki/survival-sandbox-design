@@ -116,11 +116,11 @@ Nahkampf: Reichweite 2,6 m, Speer 3,4 m, Abstand 0,65 s. Schaden: Axt 34 %, Spee
 
 Bogen: Zug 0,48 s, Schuss ab etwa einem Fünftel. Abschuss 14 bis 38 m/s, gerader Flug ohne Fall, 50 % Schaden, ein Pfeil je Schuss.
 
-Jagdpistole: Magazin 8, helle Leuchtspur mit 112 m/s, ohne Fall, 55 % Schaden, Mündungsfeuer und Rauch am Lauf. **R** wechselt ein Magazin. Leeres Magazin klickt.
+Jagdpistole: Magazin 8, helle Leuchtspur mit 112 m/s, ohne Fall, 55 % Schaden, Mündungsfeuer und Rauch am Lauf. **R** wechselt ein Magazin. Das entnommene Magazin bleibt im Inventar, auch leer. Leeres Magazin klickt.
 
-Jagdgewehr: Magazin 5, Repetierer, längere helle Leuchtspur mit 240 m/s, ohne Fall, 92 % Schaden, 1,15 s zwischen den Schüssen, größeres Mündungsfeuer und Rauch. **R** wechselt ein Magazin. Leeres Magazin klickt.
+Jagdgewehr: Magazin 5, Repetierer, längere helle Leuchtspur mit 240 m/s, ohne Fall, 92 % Schaden, 1,15 s zwischen den Schüssen, größeres Mündungsfeuer und Rauch. **R** wechselt ein Magazin. Das entnommene Magazin bleibt im Inventar, auch leer. Leeres Magazin klickt.
 
-Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, einer Reihe Lochwände mit je zwei oder drei Waffen in realer Länge, Magazinen als eigenen Wandstücken und einer vollen Kiste je Munitionstyp samt Magazinen. Die Kisten tragen den Namen ihres Kalibers. Start mit `.\tools\range.ps1`. Hunger steht still. Dieselbe Kamera wie im Wald. Die zusätzlichen Waffen aus dem lokalen Paket hängen nur dort und sind noch nicht herstellbar.
+Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, einer Reihe Lochwände mit je zwei oder drei Waffen in realer Länge, Magazinen als eigenen Wandstücken und einer vollen Kiste je Munitionstyp samt Magazinen. Die Kisten stehen in zwei Reihen an der linken Seite, mit einem Gang dazwischen. Die Kisten tragen den Namen ihres Kalibers. Start mit `.\tools\range.ps1`. Hunger steht still. Dieselbe Kamera wie im Wald. Die zusätzlichen Waffen aus dem lokalen Paket hängen nur dort und sind noch nicht herstellbar.
 
 Tierweide: eigene lokale Karte zum Prüfen von Reh, Wildschwein und Hase. Start mit `.\tools\fauna.ps1`. Offenes Gras, drei Tiere je Art in Blickrichtung, Hunger steht still, kein Weltspeicher. Dieselbe Kamera und dieselbe Jagd wie im Wald.
 
