@@ -1,6 +1,6 @@
 using System;
 
-public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug }
+public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper }
 public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload }
 public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed }
 
@@ -18,8 +18,6 @@ public readonly struct ItemStack
     public static int Limit(Item kind) => kind switch {
         Item.Axe or Item.Pick or Item.StoneTool or Item.Bow or Item.Spear => 1,
         Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow => 20,
-        Item.Bullet => 24,
-        Item.RifleRound => 15,
         _ when WoodlandArms.Stack(kind) > 0 => WoodlandArms.Stack(kind),
         Item.Torch or Item.Bandage => 5,
         Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle => 50,
@@ -27,7 +25,11 @@ public readonly struct ItemStack
         _ => 0
     };
 
-    public int Space(Item kind) => Kind == Item.None || Kind == kind ? Limit(kind) - Count : 0;
+    public int Fill => WoodlandArms.MagItem(Kind) ? System.Math.Max(0,Count-1) : Count;
+    public bool Whole => WoodlandArms.MagItem(Kind) || Limit(Kind) <= 1;
+    public int Space(Item kind) => WoodlandArms.MagItem(kind)
+        ? (Kind == Item.None ? Limit(kind) : 0)
+        : Kind == Item.None || Kind == kind ? Limit(kind) - Count : 0;
     public ItemStack Less(int count) => new(Kind,Count-count);
 }
 
@@ -206,6 +208,34 @@ public sealed class WoodlandInventory
         return total;
     }
 
+    public int Holds(Item kind)
+    {
+        int total = 0;
+        for (int i=0; i<Size; i++)
+            if (slots[i].Kind == kind) total++;
+        return total;
+    }
+
+    public int Rounds(Item mag)
+    {
+        int total = 0;
+        for (int i=0; i<Size; i++)
+            if (slots[i].Kind == mag) total += slots[i].Fill;
+        return total;
+    }
+
+    internal void Replace(int index, ItemStack stack)
+    {
+        if ((uint)index < Size) slots[index] = stack;
+    }
+
+    public BagResult Stow(ItemStack stack)
+    {
+        if (Free(stack.Kind) < stack.Count) return BagResult.Full;
+        Store(ref stack,slots,0,Size);
+        return BagResult.Ok;
+    }
+
     public BagResult Consume(Item kind, int count)
     {
         if (count <= 0 || Count(kind) < count) return BagResult.Missing;
@@ -230,11 +260,22 @@ public sealed class WoodlandInventory
             new ItemStack(Item.Spear,1), new ItemStack(Item.Bow,1),
             new ItemStack(Item.Arrow,ItemStack.Limit(Item.Arrow)),
             new ItemStack(Item.Pistol,1),
+            WoodlandArms.Packed(Item.MagPistol,WoodlandArms.Capacity(Item.MagPistol)),
+            WoodlandArms.Packed(Item.MagPistol,WoodlandArms.Capacity(Item.MagPistol)),
             new ItemStack(Item.Bullet,ItemStack.Limit(Item.Bullet)),
             new ItemStack(Item.Rifle,1),
+            WoodlandArms.Packed(Item.MagRifle,WoodlandArms.Capacity(Item.MagRifle)),
+            WoodlandArms.Packed(Item.MagRifle,WoodlandArms.Capacity(Item.MagRifle)),
             new ItemStack(Item.RifleRound,ItemStack.Limit(Item.RifleRound))
         })
         {
+            if (WoodlandArms.MagItem(stack.Kind))
+            {
+                if (staged.Holds(stack.Kind) >= 2) continue;
+                var given = staged.Stow(stack);
+                if (given != BagResult.Ok) return given;
+                continue;
+            }
             int missing = stack.Count-staged.Count(stack.Kind);
             if (missing <= 0) continue;
             var result = staged.Receive(new ItemStack(stack.Kind,missing));
@@ -273,7 +314,7 @@ public sealed class WoodlandInventory
     {
         if ((uint)index > Cursor || slots[index].Count == 0) return default;
         var value = slots[index];
-        int amount = whole ? value.Count : 1;
+        int amount = whole || value.Whole ? value.Count : 1;
         slots[index] = value.Less(amount);
         return new ItemStack(value.Kind,amount);
     }
@@ -440,13 +481,15 @@ public sealed class WoodlandInventory
             case BagAction.Click:
             case BagAction.Split:
                 bool half = action == BagAction.Split;
+                if (held.Count > 0 && WoodlandArms.Load(ref slot,ref held)) break;
+                if (held.Count > 0 && WoodlandArms.Load(ref held,ref slot)) break;
                 if (held.Count == 0)
                 {
                     origin = index;
-                    Move(ref slot,ref held,half ? (slot.Count+1)/2 : slot.Count);
+                    Move(ref slot,ref held,half && !slot.Whole ? (slot.Count+1)/2 : slot.Count);
                 }
                 else if (slot.Count == 0 || slot.Kind == held.Kind || half)
-                    Move(ref held,ref slot,half ? 1 : held.Count);
+                    Move(ref held,ref slot,half && !held.Whole ? 1 : held.Count);
                 else
                 {
                     (held,slot) = (slot,held);

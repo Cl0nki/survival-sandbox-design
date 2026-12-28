@@ -66,6 +66,17 @@ public sealed class SavedNode
 public sealed class SavedClear
 {
     public int Id, X, Z;
+    public float Left;
+}
+
+[Serializable]
+public sealed class SavedSpent
+{
+    public int Id, X, Z;
+    public Vector3 Position;
+    public SavedStack Yield;
+    public byte Tool;
+    public float Left;
 }
 
 [Serializable]
@@ -75,6 +86,7 @@ public sealed class SavedPatch
     public byte Generated, Foraged, Pebbled, Stoned;
     public SavedNode[] Nodes;
     public SavedClear[] Cleared;
+    public SavedSpent[] Spent;
 }
 
 [Serializable]
@@ -91,7 +103,8 @@ public sealed class SavedDeer
 {
     public int Id, MeatLeft;
     public Vector3 Position;
-    public float Yaw, Health, FleeLeft, RestLeft, WanderLeft;
+    public float Yaw, Health, FleeLeft, RestLeft, WanderLeft, RestockLeft;
+    public long Home;
     public byte Harvested;
 }
 
@@ -100,7 +113,8 @@ public sealed class SavedBoar
 {
     public int Id, MeatLeft;
     public Vector3 Position, ChargeDir;
-    public float Yaw, Health, WanderLeft, AggroLeft, WindupLeft, ChargeLeft, RecoverLeft;
+    public float Yaw, Health, WanderLeft, AggroLeft, WindupLeft, ChargeLeft, RecoverLeft, RestockLeft;
+    public long Home;
     public byte Harvested;
 }
 
@@ -109,7 +123,8 @@ public sealed class SavedBunny
 {
     public int Id, MeatLeft, SprintsLeft;
     public Vector3 Position;
-    public float Yaw, Health, SprintLeft, RestLeft, FleeLeft, WanderLeft;
+    public float Yaw, Health, SprintLeft, RestLeft, FleeLeft, WanderLeft, RestockLeft;
+    public long Home;
     public byte Harvested;
 }
 

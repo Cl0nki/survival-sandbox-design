@@ -50,7 +50,8 @@ public sealed class WoodlandServer
     readonly List<(int Slot, int Node, float Ready)> racks = new();
     readonly List<int> hidden = new();
     readonly NetworkManager net;
-    readonly bool smoke, local, range;
+    readonly bool smoke, local, range, fauna;
+    bool Trial => range || fauna;
     readonly string saveFolder;
     readonly List<(Vector3 point, float radius, Vector3 forward, float cone)> lights = new();
     readonly Dictionary<ulong,Hello> pending = new();
@@ -64,19 +65,20 @@ public sealed class WoodlandServer
     float sentClock = -1;
     float savedAt = -999;
 
-    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false)
+    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false)
     {
         this.net = net;
         this.layout = layout;
         this.smoke = smoke;
         this.local = local;
         this.range = range;
+        this.fauna = fauna;
         this.saveFolder = saveFolder;
         WoodlandBuildCatalog.ChargeMaterials = true;
-        world = new WoodlandWorld(layout, true, range);
+        world = new WoodlandWorld(layout, true, range, fauna);
         structures = new WoodlandStructures(world);
-        var save = range || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
-        resources = new WoodlandResources(world,layout,save == null && !range,range);
+        var save = Trial || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
+        resources = new WoodlandResources(world,layout,save == null && !Trial,Trial);
         sites = new WoodlandSites(resources.Refund);
         herd = new WoodlandHerd(layout);
         sounder = new WoodlandSounder(layout);
@@ -88,6 +90,7 @@ public sealed class WoodlandServer
                 if (site.Data.Complete && site.Data.Covers(point)) return true;
             return false;
         });
+        resources.WatchClaims(sites.Claimed);
         sites.DeckChanged += structures.Deck;
         sites.Removed += id =>
         {
@@ -107,6 +110,7 @@ public sealed class WoodlandServer
             PlantRangeArms();
             Physics.SyncTransforms();
         }
+        if (fauna) WoodlandFaunaYard.Plant(herd,sounder,warren,world.Ground);
         sites.LostClaim += owner =>
         {
             foreach (var (id,player) in players)
@@ -446,7 +450,7 @@ public sealed class WoodlandServer
         var player = new Player { Body = body, Slot = slot, Owner = saved != null ? saved.Owner : ++nextOwner,
             TokenA = hello.TokenA, TokenB = hello.TokenB };
         if (saved != null) RestorePlayer(player,saved);
-        if (range && saved == null)
+        if (Trial && saved == null)
         {
             player.Bag.Armory();
             player.Gun.Restore(WoodlandGun.Magazine);
@@ -469,7 +473,7 @@ public sealed class WoodlandServer
         started = true;
         Send(net,id,new Welcome {
             Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature,
-            Range = (byte)(range ? 1 : 0)
+            Range = (byte)(range ? 1 : fauna ? 2 : 0)
         });
         Send(net,id,new Clock { Seconds = clock });
         SendCharge(id);
@@ -556,7 +560,7 @@ public sealed class WoodlandServer
         player.Rifle.ReloadUntil = 0;
         player.Rack.Restore(Item.Pistol,0);
         player.Rack.Restore(Item.Rifle,0);
-        if (range)
+        if (Trial)
         {
             player.Bag.Armory();
             player.Gun.Restore(WoodlandGun.Magazine);
@@ -619,6 +623,7 @@ public sealed class WoodlandServer
         TickHearths();
         if (!range)
         {
+            if (!fauna) RestockWilds();
             TickDeer();
             TickBoars();
             TickBunnies();
@@ -818,6 +823,7 @@ public sealed class WoodlandServer
         double now = Time.fixedTimeAsDouble;
         var held = player.Bag.Equipped;
         if (held == Item.C4) return DetonateOwned(player);
+        if (WoodlandArms.MagItem(held)) return player.Rack.Reload(player.Bag,now);
         if (!range && held == Item.Rifle) return player.Rifle.Reload(player.Bag,now);
         if (!range && held == Item.Pistol) return player.Gun.Reload(player.Bag,now);
         var result = player.Rack.Reload(player.Bag,now);
@@ -1213,6 +1219,23 @@ public sealed class WoodlandServer
             Send(net,id,new HazardState { Id = hazard.Id, Point = hazard.Point, Kind = hazard.Kind });
     }
 
+    void RestockWilds()
+    {
+        float dt = Time.fixedDeltaTime;
+        herd.Restock(dt,sites.Claimed);
+        sounder.Restock(dt,sites.Claimed);
+        warren.Restock(dt,sites.Claimed);
+        foreach (var change in resources.Restock(dt))
+        {
+            foreach (var (id,player) in players)
+            {
+                if (!player.Ready) continue;
+                player.Observer.Cleared.Remove(change.Id);
+                Send(net,id,new RestoredObstacle { Id = change.Id, Cell = change.Cell });
+            }
+        }
+    }
+
     void TickDeer()
     {
         threats.Clear();
@@ -1223,8 +1246,9 @@ public sealed class WoodlandServer
                 threats.Add((player.Body.transform.position,player.Input.Crouch != 0));
         }
         int before = herd.Deer.Count;
-        foreach (var player in players.Values)
-            if (player.Ready) herd.Reveal(player.Body.transform.position,world.Ground,Occupied);
+        if (!fauna)
+            foreach (var player in players.Values)
+                if (player.Ready) herd.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (herd.Deer.Count != before) StreamCollision();
         herd.Tick(Time.fixedDeltaTime,threats,world.Ground,Blocked,Sees);
     }
@@ -1232,8 +1256,9 @@ public sealed class WoodlandServer
     void TickBoars()
     {
         int before = sounder.Boars.Count;
-        foreach (var player in players.Values)
-            if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,Occupied);
+        if (!fauna)
+            foreach (var player in players.Values)
+                if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (sounder.Boars.Count != before) StreamCollision();
         sounder.Tick(Time.fixedDeltaTime,threats,world.Ground,Blocked,Sees);
     }
@@ -1241,8 +1266,9 @@ public sealed class WoodlandServer
     void TickBunnies()
     {
         int before = warren.Bunnies.Count;
-        foreach (var player in players.Values)
-            if (player.Ready) warren.Reveal(player.Body.transform.position,world.Ground,Occupied);
+        if (!fauna)
+            foreach (var player in players.Values)
+                if (player.Ready) warren.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (warren.Bunnies.Count != before) StreamCollision();
         warren.Tick(Time.fixedDeltaTime,threats,world.Ground,Blocked,SeesBunny);
     }
@@ -1275,7 +1301,7 @@ public sealed class WoodlandServer
         player.Gore = 1;
         player.Craft.Cancel();
         CloseChest(player);
-        if (!range) resources.LeaveLoot(player.Body.transform.position,player.Observer,player.Bag);
+        if (!Trial) resources.LeaveLoot(player.Body.transform.position,player.Observer,player.Bag);
         SendBag(id,player,BagResult.Ok,default);
     }
 
@@ -1390,7 +1416,7 @@ public sealed class WoodlandServer
         bool crouch = input.Crouch != 0;
         bool swinging = p.Bag.NextStrike > Time.fixedTimeAsDouble;
         bool moving = input.Move.sqrMagnitude > .01f;
-        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,range);
+        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,Trial);
         if (!p.Life.Alive) return;
         bool sprint = p.Life.Sprinting;
         p.Look = WoodlandSight.Turn(p.Look, input.Aim, dt);
@@ -1442,7 +1468,7 @@ public sealed class WoodlandServer
 
     public void Persist()
     {
-        if (range || string.IsNullOrEmpty(saveFolder)) return;
+        if (Trial || string.IsNullOrEmpty(saveFolder)) return;
         WoodlandSave.Write(saveFolder,Capture());
         savedAt = Time.realtimeSinceStartup;
     }
@@ -1474,6 +1500,7 @@ public sealed class WoodlandServer
             deer.Add(new SavedDeer {
                 Id = animal.Id, Position = animal.Position, Yaw = animal.Yaw, Health = animal.Health,
                 FleeLeft = animal.FleeLeft, RestLeft = animal.RestLeft, WanderLeft = animal.WanderLeft,
+                RestockLeft = animal.RestockLeft, Home = animal.Home,
                 MeatLeft = animal.MeatLeft, Harvested = (byte)(animal.Harvested ? 1 : 0)
             });
         var boars = new List<SavedBoar>();
@@ -1482,6 +1509,7 @@ public sealed class WoodlandServer
                 Id = animal.Id, Position = animal.Position, ChargeDir = animal.ChargeDir, Yaw = animal.Yaw,
                 Health = animal.Health, WanderLeft = animal.WanderLeft, AggroLeft = animal.AggroLeft,
                 WindupLeft = animal.WindupLeft, ChargeLeft = animal.ChargeLeft, RecoverLeft = animal.RecoverLeft,
+                RestockLeft = animal.RestockLeft, Home = animal.Home,
                 MeatLeft = animal.MeatLeft, Harvested = (byte)(animal.Harvested ? 1 : 0)
             });
         var bunnies = new List<SavedBunny>();
@@ -1489,7 +1517,8 @@ public sealed class WoodlandServer
             bunnies.Add(new SavedBunny {
                 Id = animal.Id, Position = animal.Position, Yaw = animal.Yaw, Health = animal.Health,
                 SprintLeft = animal.SprintLeft, RestLeft = animal.RestLeft, FleeLeft = animal.FleeLeft,
-                WanderLeft = animal.WanderLeft, MeatLeft = animal.MeatLeft, SprintsLeft = animal.SprintsLeft,
+                WanderLeft = animal.WanderLeft, RestockLeft = animal.RestockLeft, Home = animal.Home,
+                MeatLeft = animal.MeatLeft, SprintsLeft = animal.SprintsLeft,
                 Harvested = (byte)(animal.Harvested ? 1 : 0)
             });
         var people = new List<SavedPlayer>();
@@ -1604,6 +1633,7 @@ public sealed class WoodlandServer
             deer.Add(new WoodlandDeer {
                 Id = saved.Id, Position = saved.Position, Yaw = saved.Yaw, Health = saved.Health,
                 FleeLeft = saved.FleeLeft, RestLeft = saved.RestLeft, WanderLeft = saved.WanderLeft,
+                RestockLeft = saved.RestockLeft, Home = saved.Home,
                 MeatLeft = saved.MeatLeft, Harvested = saved.Harvested != 0
             });
         herd.Restore(deer,save.DeerCells,save.nextDeer,save.deerStarter != 0);
@@ -1613,6 +1643,7 @@ public sealed class WoodlandServer
                 Id = saved.Id, Position = saved.Position, ChargeDir = saved.ChargeDir, Yaw = saved.Yaw,
                 Health = saved.Health, WanderLeft = saved.WanderLeft, AggroLeft = saved.AggroLeft,
                 WindupLeft = saved.WindupLeft, ChargeLeft = saved.ChargeLeft, RecoverLeft = saved.RecoverLeft,
+                RestockLeft = saved.RestockLeft, Home = saved.Home,
                 MeatLeft = saved.MeatLeft, Harvested = saved.Harvested != 0
             });
         sounder.Restore(boars,save.BoarCells,save.nextBoar,save.boarStarter != 0);
@@ -1621,7 +1652,8 @@ public sealed class WoodlandServer
             bunnies.Add(new WoodlandBunny {
                 Id = saved.Id, Position = saved.Position, Yaw = saved.Yaw, Health = saved.Health,
                 SprintLeft = saved.SprintLeft, RestLeft = saved.RestLeft, FleeLeft = saved.FleeLeft,
-                WanderLeft = saved.WanderLeft, MeatLeft = saved.MeatLeft, SprintsLeft = saved.SprintsLeft,
+                WanderLeft = saved.WanderLeft, RestockLeft = saved.RestockLeft, Home = saved.Home,
+                MeatLeft = saved.MeatLeft, SprintsLeft = saved.SprintsLeft,
                 Harvested = saved.Harvested != 0
             });
         warren.Restore(bunnies,save.BunnyCells,save.nextBunny,save.bunnyStarter != 0);

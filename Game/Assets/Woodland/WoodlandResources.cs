@@ -21,6 +21,15 @@ sealed class WoodlandResources
         public bool Generated, Foraged, Culled, Pebbled, Stoned;
         public readonly Dictionary<int,ResourceNode> Nodes = new();
         public readonly List<ClearedObstacle> Cleared = new();
+        public readonly List<Spent> Spent = new();
+    }
+
+    sealed class Spent
+    {
+        public ResourceNode Node;
+        public Vector2Int Cell;
+        public float Left;
+        public bool Obstacle;
     }
 
     readonly Dictionary<Vector2Int,Patch> patches = new();
@@ -73,13 +82,27 @@ sealed class WoodlandResources
             }
             var cleared = new SavedClear[patch.Cleared.Count];
             for (int i=0; i<patch.Cleared.Count; i++)
-                cleared[i] = new SavedClear { Id = patch.Cleared[i].Id, X = patch.Cleared[i].Cell.x, Z = patch.Cleared[i].Cell.y };
+            {
+                var change = patch.Cleared[i];
+                cleared[i] = new SavedClear {
+                    Id = change.Id, X = change.Cell.x, Z = change.Cell.y, Left = LeftOf(patch,change.Id)
+                };
+            }
+            var spent = new List<SavedSpent>();
+            foreach (var item in patch.Spent)
+            {
+                if (item.Obstacle) continue;
+                spent.Add(new SavedSpent {
+                    Id = item.Node.Id, X = item.Cell.x, Z = item.Cell.y, Position = item.Node.Position,
+                    Yield = SavedStack.From(item.Node.Yield), Tool = (byte)item.Node.Tool, Left = item.Left
+                });
+            }
             saved.Add(new SavedPatch {
                 X = key.x, Z = key.y, Generated = (byte)(patch.Generated ? 1 : 0),
                 Foraged = (byte)(patch.Foraged ? 1 : 0),
                 Pebbled = (byte)(patch.Pebbled ? 1 : 0),
                 Stoned = (byte)(patch.Stoned ? 1 : 0),
-                Nodes = nodes.ToArray(), Cleared = cleared
+                Nodes = nodes.ToArray(), Cleared = cleared, Spent = spent.ToArray()
             });
         }
         return saved.ToArray();
@@ -124,11 +147,32 @@ sealed class WoodlandResources
                 };
                 if (node.Id > nextId) nextId = node.Id;
             }
+            if (patchSave.Spent != null)
+            foreach (var item in patchSave.Spent)
+            {
+                patch.Spent.Add(new Spent {
+                    Node = new ResourceNode {
+                        Id = item.Id, Position = item.Position, Yield = item.Yield.ToStack(),
+                        Tool = (Item)item.Tool
+                    },
+                    Cell = new Vector2Int(item.X,item.Z),
+                    Left = item.Left > 0 ? item.Left : WoodlandRegrowth.Delay(item.Id,(Item)item.Tool,item.Yield.ToStack().Kind)
+                });
+                if (item.Id > nextId) nextId = item.Id;
+            }
             if (patchSave.Cleared == null) continue;
+            var recovered = new Dictionary<int,ResourceNode>();
+            world.Populate(key,recovered);
             foreach (var change in patchSave.Cleared)
             {
                 var cleared = new ClearedObstacle { Id = change.Id, Cell = new Vector2Int(change.X,change.Z) };
                 patch.Cleared.Add(cleared);
+                if (recovered.TryGetValue(change.Id,out var node))
+                    patch.Spent.Add(new Spent {
+                        Node = node, Cell = key, Obstacle = true,
+                        Left = change.Left > 0 ? change.Left :
+                            WoodlandRegrowth.Delay(node.Id,node.Tool,node.Yield.Kind)
+                    });
                 world.ClearObstacle(cleared);
             }
         }
@@ -211,9 +255,61 @@ sealed class WoodlandResources
         Add(point,stack,true);
     }
 
-    System.Func<Vector3,bool> covered;
+    System.Func<Vector3,bool> covered, claimed;
 
     public void WatchBuildings(System.Func<Vector3,bool> covers) => covered = covers;
+
+    public void WatchClaims(System.Func<Vector3,bool> inside) => claimed = inside;
+
+    static float LeftOf(Patch patch, int id)
+    {
+        foreach (var item in patch.Spent)
+            if (item.Node.Id == id) return item.Left;
+        return 0;
+    }
+
+    void Remember(Patch patch, Vector2Int key, ResourceNode node, bool obstacle)
+    {
+        if (range || node.Dropped != 0 || node.Loot != 0) return;
+        patch.Spent.Add(new Spent {
+            Node = node, Cell = key, Obstacle = obstacle,
+            Left = WoodlandRegrowth.Delay(node.Id,node.Tool,node.Yield.Kind)
+        });
+    }
+
+    public List<ClearedObstacle> Restock(float dt)
+    {
+        restored.Clear();
+        if (range || dt <= 0) return restored;
+        foreach (var patch in patches.Values)
+        {
+            for (int i=patch.Spent.Count-1; i>=0; i--)
+            {
+                var item = patch.Spent[i];
+                item.Left = Mathf.Max(0,item.Left-dt);
+                if (item.Left > 0) continue;
+                var point = item.Node.Position;
+                if (claimed != null && claimed(point)) continue;
+                if (covered != null && covered(point)) continue;
+                if (item.Obstacle && world.HidesRoot(point)) continue;
+                if (!item.Obstacle && Crowded(patch,point)) continue;
+                if (patch.Nodes.ContainsKey(item.Node.Id)) { patch.Spent.RemoveAt(i); continue; }
+                var node = item.Node;
+                node.Yield = WoodlandRegrowth.FullYield(node.Id,node.Tool,node.Yield);
+                patch.Nodes[node.Id] = node;
+                patch.Spent.RemoveAt(i);
+                if (!item.Obstacle) continue;
+                for (int c=patch.Cleared.Count-1; c>=0; c--)
+                    if (patch.Cleared[c].Id == node.Id) patch.Cleared.RemoveAt(c);
+                var change = new ClearedObstacle { Id = node.Id, Cell = item.Cell };
+                world.RestoreObstacle(new RestoredObstacle { Id = node.Id, Cell = item.Cell });
+                restored.Add(change);
+            }
+        }
+        return restored;
+    }
+
+    readonly List<ClearedObstacle> restored = new();
 
     // Finished buildings destroy loose finds and drops on their footprint.
     // Roots vanish with the same floor clearance that already hid their mesh.
@@ -259,6 +355,7 @@ sealed class WoodlandResources
                 continue;
             }
             patch.Nodes.Remove(id);
+            Remember(patch,key,node,GroundGrowth(id) || node.Tool != Item.None);
             if (GroundGrowth(id))
             {
                 var change = new ClearedObstacle { Id = id, Cell = key };
@@ -483,6 +580,7 @@ sealed class WoodlandResources
                 if (result != BagResult.Ok) return result;
                 received = node.Yield;
             }
+            Remember(patch,key,node,false);
             patch.Nodes.Remove(node.Id);
             return BagResult.Ok;
         }
@@ -531,6 +629,9 @@ sealed class WoodlandResources
         var change = new ClearedObstacle { Id = node.Id, Cell = key };
         patch.Cleared.Add(change);
         world.ClearObstacle(change);
+        var spent = node;
+        spent.Yield = WoodlandRegrowth.FullYield(node.Id,node.Tool,node.Yield);
+        Remember(patch,key,spent,true);
         patch.Nodes.Remove(node.Id);
         return BagResult.Ok;
     }

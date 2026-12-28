@@ -26,14 +26,11 @@ public sealed class WoodlandCarbine
     {
         if (bag.Equipped != Item.Rifle) return BagResult.Missing;
         if (Reloading(now)) return BagResult.Busy;
-        if (Loaded >= WoodlandRifle.Magazine) return BagResult.Ok;
-        int need = WoodlandRifle.Magazine-Loaded;
-        int have = bag.Count(Item.RifleRound);
-        if (have <= 0) return BagResult.Missing;
-        int take = Math.Min(need,have);
-        var spent = bag.Consume(Item.RifleRound,take);
-        if (spent != BagResult.Ok) return spent;
-        Loaded += take;
+        int next = Loaded;
+        var swapped = WoodlandArms.Swap(bag,Item.Rifle,ref next);
+        if (swapped != BagResult.Ok) return swapped;
+        if (next == Loaded && Loaded >= WoodlandRifle.Magazine) return BagResult.Ok;
+        Loaded = next;
         ReloadUntil = now+WoodlandRifle.ReloadSeconds;
         return BagResult.Ok;
     }
@@ -45,7 +42,7 @@ public sealed class WoodlandCarbine
         if (Reloading(now) || now < NextShot) return BagResult.Busy;
         if (Loaded <= 0)
         {
-            if (bag.Count(Item.RifleRound) > 0) return Reload(bag,now);
+            if (bag.Rounds(Item.MagRifle) > 0) return Reload(bag,now);
             NextShot = now+WoodlandRifle.FireInterval;
             return BagResult.Busy;
         }

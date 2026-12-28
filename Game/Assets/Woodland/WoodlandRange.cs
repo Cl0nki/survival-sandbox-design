@@ -2,13 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Local gunplay yard: three firing lanes with plates. Same camera and weapons as the woodland.
+// Pegboards stand in one row; each board holds two or three pieces.
 public sealed class WoodlandRange
 {
     public static readonly Vector3 Origin = Vector3.zero;
     public readonly WoodlandTargets Targets = new();
     public readonly List<(Vector3 Point, Item Kind, int Count)> Slots = new();
     public readonly List<(Vector3 Point, byte Rotation, string Mesh, Item[] Ammo)> Crates = new();
-    readonly List<(Vector3 Point, Item Kind, bool Vertical)> hangs = new();
+    readonly List<(Vector3 Point, Item Kind, bool Vertical, float Yaw)> hangs = new();
     readonly Transform root;
     readonly bool visuals;
     readonly float ground;
@@ -41,10 +42,11 @@ public sealed class WoodlandRange
         return new Vector3(x,.08f,-7.2f);
     }
 
-    public static bool TryHang(Vector3 point, Item kind, out bool vertical)
+    public static bool TryHang(Vector3 point, Item kind, out bool vertical, out float yaw)
     {
         vertical = false;
-        return active != null && active.FindHang(point,kind,out vertical);
+        yaw = 0;
+        return active != null && active.FindHang(point,kind,out vertical,out yaw);
     }
 
     public Item[] AmmoAt(Vector3 point)
@@ -54,15 +56,17 @@ public sealed class WoodlandRange
         return null;
     }
 
-    bool FindHang(Vector3 point, Item kind, out bool vertical)
+    bool FindHang(Vector3 point, Item kind, out bool vertical, out float yaw)
     {
         foreach (var hang in hangs)
         {
             if (hang.Kind != kind || (hang.Point-point).sqrMagnitude > .0004f) continue;
             vertical = hang.Vertical;
+            yaw = hang.Yaw;
             return true;
         }
         vertical = false;
+        yaw = 0;
         return false;
     }
 
@@ -114,86 +118,65 @@ public sealed class WoodlandRange
 
     void Armory()
     {
-        // Tall pegboards face the firing line. A weapon hangs across the board when
-        // its shown length fits; otherwise it hangs upright.
-        float[] boards = { -4.86f,-3.78f,-2.70f,-1.62f,-.54f,.54f,1.62f,2.70f,3.78f,4.86f };
-        foreach (float x in boards) Prop("SM_Weapon_Stand_01",At(x,BoardZ),0);
-        Prop("SM_Gun_Cabinet",At(-6.30f,-13.35f),0);
-        Prop("SM_Weapon_Stand_03",At(6.30f,-13.15f),0);
+        // One row of pegboards. Each board holds two or three pieces. Magazines
+        // hang as their own meshes, apart from the guns.
+        var boards = WoodlandArms.RangeBoards;
+        const float pitch = 1.08f;
+        float start = -(boards.Length-1)*pitch*.5f;
+        for (int i=0; i<boards.Length; i++)
+        {
+            float x = start+i*pitch;
+            Prop("SM_Weapon_Stand_01",At(x,BoardZ),0);
+            HangBoard(x,boards[i]);
+        }
+        Prop("SM_Gun_Cabinet",At(start-1.22f,BoardZ+.20f),0);
+        Prop("SM_Weapon_Stand_03",At(start+(boards.Length-1)*pitch+1.22f,BoardZ+.40f),0);
 
-        Row(boards[0],1.58f,Item.Pistol,Item.ArmyPistol);
-        Row(boards[0],1.22f,Item.CivilianPistol,Item.PolicePistol);
-        Row(boards[0],.86f,Item.Revolver,Item.CombatKnife);
-        Row(boards[0],.52f,Item.FlickKnife,Item.Karambit);
-
-        Row(boards[1],1.62f,Item.ArmySmg);
-        Row(boards[1],1.30f,Item.CivilianSmg);
-        Row(boards[1],.98f,Item.PoliceSmg);
-        Row(boards[1],.66f,Item.SpecialSmg);
-        Row(boards[1],.40f,Item.TacticalSmg);
-
-        Column(boards[2],Item.ArmyShotgun,Item.PoliceShotgun,Item.PumpShotgun,Item.AssaultShotgun);
-        Row(boards[3],1.62f,Item.Bullpup);
-        Column(boards[3],Item.Rifle545,Item.Rifle556,Item.Rifle556Proto,Item.Rifle939, y: .92f);
-
-        Column(boards[4],Item.Rifle,Item.ArmySniper,Item.PoliceSniper);
-        Column(boards[5],Item.PrecisionSniper,Item.HeavySniper);
-        Column(boards[6],Item.Lmg,Item.Hmg);
-        Column(boards[7],Item.RocketLauncher,Item.RocketLauncherB);
-
-        Row(boards[8],1.58f,Item.Kukri,Item.Machete);
-        Row(boards[8],1.18f,Item.CombatAxe,Item.Bayonet545);
-        Place(Item.Bayonet556,boards[8]-.21f,.78f);
-        Place(Item.ThrowingKnife,boards[8]+.21f,.78f,5);
-        Row(boards[8],.42f,Item.SapperShovel,Item.SapperShovelB);
-
-        Row(boards[9],1.52f,Item.FragGrenade,Item.SmokeGrenade, count: 3);
-        Row(boards[9],1.12f,Item.StunGrenade,Item.Molotov, count: 3);
-        Row(boards[9],.72f,Item.C4,Item.AntiTankMine, count: 2);
-        Row(boards[9],.40f,Item.InfantryMine, count: 2);
-
-        // One crate per caliber, all the same ammo-box mesh. Two rows keep the
-        // WoodCrate colliders apart in front of the pegboards.
+        // One crate per caliber, spaced so the 1.61 m boxes stay apart.
         for (int i=0; i<WoodlandArms.RangeAmmo.Length; i++)
         {
-            int row = i/8, col = i%8;
-            float x = -7.70f+col*2.20f;
-            float z = row == 0 ? -11.55f : -10.30f;
-            Crate(At(x,z),0,"SM_Ammo_Box_Open",new[] { WoodlandArms.RangeAmmo[i] });
+            int row = i/4, col = i%4;
+            float x = -2.79f+col*1.86f;
+            float z = -12.18f+row*.74f;
+            var ammo = WoodlandArms.RangeAmmo[i];
+            Crate(At(x,z),0,"SM_Ammo_Box_Open",WoodlandArms.CrateKit(ammo));
         }
     }
 
-    void Row(float boardX, float y, Item a, Item b = Item.None, Item c = Item.None, int count = 1)
+    void HangBoard(float boardX, Item[] items)
     {
-        int n = c != Item.None ? 3 : b != Item.None ? 2 : 1;
-        float span = .84f;
-        void Seat(Item kind, int index)
+        bool column = false;
+        foreach (var item in items)
+            if (WoodlandArms.MagItem(item) || WoodlandArms.Shown(item) > FitWidth) column = true;
+        if (column)
         {
-            float x = n == 1 ? boardX : boardX-span*.5f+span*(index+.5f)/n;
-            Place(kind,x,y,count);
+            float gap = items.Length >= 3 ? .28f : .36f;
+            float left = boardX-(items.Length-1)*gap*.5f;
+            float y = WoodlandArms.MagItem(items[0]) ? 1.36f : 1.12f;
+            for (int i=0; i<items.Length; i++)
+                Place(items[i],left+i*gap,y,RackCount(items[i]),true);
+            return;
         }
-        Seat(a,0);
-        if (n > 1) Seat(b,1);
-        if (n > 2) Seat(c,2);
+        float top = items.Length >= 3 ? 1.52f : 1.42f;
+        float step = items.Length >= 3 ? .40f : .48f;
+        for (int i=0; i<items.Length; i++)
+            Place(items[i],boardX,top-i*step,RackCount(items[i]),false);
     }
 
-    void Column(float boardX, Item a, Item b, Item c = Item.None, Item d = Item.None, float y = 1.12f)
-    {
-        int n = d != Item.None ? 4 : c != Item.None ? 3 : 2;
-        float gap = n >= 4 ? .22f : .28f;
-        float start = boardX-(n-1)*gap*.5f;
-        Place(a,start,y);
-        Place(b,start+gap,y);
-        if (n > 2) Place(c,start+gap*2,y);
-        if (n > 3) Place(d,start+gap*3,y);
-    }
+    static int RackCount(Item kind) =>
+        WoodlandArms.MagItem(kind) ? WoodlandArms.Packed(kind,WoodlandArms.Capacity(kind)).Count
+        : kind == Item.ThrowingKnife ? 5
+        : WoodlandArms.Grenade(kind) || kind == Item.Molotov ? 3
+        : WoodlandArms.Mine(kind) ? 2
+        : 1;
 
-    void Place(Item kind, float x, float y, int count = 1)
+    void Place(Item kind, float x, float y, int count, bool column)
     {
         var point = new Vector3(x,ground+y,HookZ);
-        bool vertical = WoodlandArms.Grenade(kind) || WoodlandArms.Shown(kind) > FitWidth;
+        bool vertical = column || WoodlandArms.Grenade(kind) || WoodlandArms.MagItem(kind)
+            || WoodlandArms.Shown(kind) > FitWidth;
         Slots.Add((point,kind,count));
-        hangs.Add((point,kind,vertical));
+        hangs.Add((point,kind,vertical,0));
     }
 
     void Crate(Vector3 point, byte rotation, string mesh, Item[] ammo)

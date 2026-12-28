@@ -269,9 +269,9 @@ sealed class WoodlandGathering
             Item.Spear => Show("Kit","SM_Primitive_Spear") ?? Show("Kit","SM_Spear"),
             Item.Arrow => Show("Kit","Arrow"),
             Item.Pistol => Show("Weapons","SM_Hunting_Pistol"),
-            Item.Bullet => Show("Weapons","SM_MagazineFor_Hunting_Pistol") ?? Show("Weapons","SM_Bullet_9_ONE"),
+            Item.Bullet => Show("Weapons","SM_Bullet_9_ONE"),
             Item.Rifle => Show("Weapons","SM_Hunting_Sniper_Rifle"),
-            Item.RifleRound => Show("Weapons","SM_Magazine_For_HuntingSniper_Rifle") ?? Show("Weapons","SM_Bullet_9_ONE"),
+            Item.RifleRound => Show("Weapons","SM_Bullet_7_62_54_FMG_ONE") ?? Show("Weapons","SM_Bullet_9_ONE"),
             Item.Meat or Item.CookedMeat => Show("Kit","Meat_01") ?? Show("Food","SM_Canned_Meat"),
             Item.Mushrooms or Item.CookedMushrooms when !wild => Show("Food","SM_Boletus_Raw"),
             Item.Bandage => Show("Medical","SM_Bandage") ?? Show("Kit","Bandage"),
@@ -284,11 +284,12 @@ sealed class WoodlandGathering
             Item.Bow => .95f,
             Item.Axe or Item.Pick or Item.StoneTool or Item.Torch => .82f,
             Item.Arrow => .78f,
-            Item.Pistol => .32f,
-            Item.Rifle => 1.05f,
-            Item.Bullet or Item.RifleRound => .16f,
-            _ when WoodlandArms.Known(kind) => WoodlandArms.Held(kind) > .5f ? WoodlandArms.Held(kind) : .42f,
-            _ when WoodlandArms.Stack(kind) > 0 => .18f,
+            Item.Pistol => WoodlandArms.Held(Item.Pistol),
+            Item.Rifle => WoodlandArms.Held(Item.Rifle),
+            Item.Bullet or Item.RifleRound => .09f,
+            _ when WoodlandArms.MagItem(kind) => WoodlandArms.Held(kind),
+            _ when WoodlandArms.Known(kind) => WoodlandArms.Held(kind),
+            _ when WoodlandArms.Stack(kind) > 0 => .09f,
             Item.Meat or Item.CookedMeat => .34f,
             Item.Mushrooms or Item.CookedMushrooms => .28f,
             Item.Bandage => .18f,
@@ -296,24 +297,13 @@ sealed class WoodlandGathering
             _ => .4f
         };
         Fit(held,length);
-        if (WoodlandArms.Mag(kind) is string magazine)
-        {
-            var mag = Show("Weapons",magazine);
-            if (mag)
-            {
-                mag.transform.SetParent(held.transform,false);
-                mag.transform.localPosition = new Vector3(0,.02f,-.04f);
-                Fit(mag,kind == Item.Pistol || WoodlandArms.Held(kind) < .5f ? .12f : .16f);
-            }
-        }
         if (WoodlandArms.Sight(kind) is string sight)
         {
             var scope = Show("Weapons",sight);
             if (scope)
             {
                 scope.transform.SetParent(held.transform,false);
-                scope.transform.localPosition = new Vector3(0,.06f,.02f);
-                Fit(scope,.22f);
+                Seat(held,scope);
             }
         }
         if (kind is Item.Meat or Item.CookedMeat)
@@ -362,8 +352,9 @@ sealed class WoodlandGathering
         if (kind == Item.None) return null;
         var go = Spawn(kind,false,hand);
         float length = kind is Item.Axe or Item.Pick or Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Bow or Item.Spear ? .72f
-            : WoodlandArms.Known(kind) ? Mathf.Max(.28f,WoodlandArms.Held(kind)) : .32f;
-        Fit(go,length);
+            : WoodlandArms.Known(kind) || WoodlandArms.MagItem(kind) ? WoodlandArms.Held(kind) : .32f;
+        var held = go.transform.childCount > 0 ? go.transform.GetChild(0).gameObject : go;
+        Fit(held,length);
         go.transform.localScale *= 1/Mathf.Max(.001f,Mathf.Abs(hand.lossyScale.x));
         go.transform.localRotation = Hold(kind);
         go.transform.localPosition = Vector3.zero;
@@ -435,10 +426,10 @@ sealed class WoodlandGathering
         if (node.Tool != Item.None) return; // Already present in the shared tree/rock batches.
         if (objects.ContainsKey(node.Id)) return;
         var model = Spawn(node.Yield.Kind,node.Dropped == 0 && node.Loot == 0,root);
-        if (WoodlandRange.TryHang(node.Position,node.Yield.Kind,out bool vertical))
+        if (WoodlandRange.TryHang(node.Position,node.Yield.Kind,out bool vertical,out float hangYaw))
         {
             if (WoodlandArms.Grenade(node.Yield.Kind)) model.transform.localScale *= .5f;
-            Hang(model,node.Position,vertical);
+            Hang(model,node.Position,vertical,hangYaw);
         }
         else
         {
@@ -449,25 +440,101 @@ sealed class WoodlandGathering
         fades.Add(node.Id,new WoodlandFade(model));
     }
 
-    static void Hang(GameObject model, Vector3 hook, bool vertical)
+    static void Seat(GameObject gun, GameObject part)
     {
+        part.transform.localPosition = Vector3.zero;
+        part.transform.localRotation = Quaternion.identity;
+        part.transform.localScale = Vector3.one;
+        var gunBounds = BodyBounds(gun);
+        var partBounds = BodyBounds(part);
+        if (gunBounds.size == Vector3.zero || partBounds.size == Vector3.zero) return;
+        int gunLong = Longest(gunBounds.size), gunThick = Shortest(gunBounds.size);
+        int gunHigh = 3-gunLong-gunThick;
+        part.transform.localRotation = Quaternion.FromToRotation(Axis(Longest(partBounds.size)),Axis(gunLong));
+        partBounds = BodyBounds(part);
+        gunBounds = BodyBounds(gun);
+        var seat = gunBounds.center+Axis(gunHigh)*(gunBounds.extents[gunHigh]*.72f);
+        part.transform.position += seat-partBounds.center;
+    }
+
+    static void Hang(GameObject model, Vector3 hook, bool vertical, float yaw)
+    {
+        var gun = model.transform.childCount > 0 ? model.transform.GetChild(0).gameObject : model;
         model.transform.SetPositionAndRotation(hook,Quaternion.identity);
-        var bounds = WorldBounds(model);
+        var bounds = BodyBounds(gun);
         if (bounds.size == Vector3.zero) return;
-        bool tall = bounds.size.y >= bounds.size.x && bounds.size.y >= bounds.size.z;
-        if (vertical != tall)
-            model.transform.rotation = Quaternion.Euler(0,0,vertical ? 90f : -90f);
-        bounds = WorldBounds(model);
+        int length = Longest(bounds.size), thick = Shortest(bounds.size), high = 3-length-thick;
+        Vector3 len = Axis(length)*MuzzleSign(gun,length);
+        Vector3 up = Axis(high);
+        Vector3 side = Vector3.Cross(len,up);
+        if (side.sqrMagnitude < 1e-6f) side = Axis(thick);
+        side.Normalize();
+        up = Vector3.Cross(side,len).normalized;
+        Quaternion wall = Quaternion.Euler(0,yaw,0);
+        Vector3 wantLen = vertical ? Vector3.up : wall*Vector3.right;
+        Vector3 wantUp = vertical ? wall*Vector3.right : Vector3.up;
+        Vector3 wantSide = wall*Vector3.forward;
+        if (Vector3.Dot(Vector3.Cross(wantLen,wantUp),wantSide) < 0) wantSide = -wantSide;
+        model.transform.rotation = Align(side,up,wantSide,wantUp);
+        bounds = BodyBounds(gun);
         model.transform.position += hook-bounds.center;
     }
 
-    static Bounds WorldBounds(GameObject go)
+    static Quaternion Align(Vector3 fromForward, Vector3 fromUp, Vector3 toForward, Vector3 toUp) =>
+        Quaternion.LookRotation(toForward,toUp)*Quaternion.Inverse(Quaternion.LookRotation(fromForward,fromUp));
+
+    static Vector3 Axis(int axis) => axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward;
+
+    static int Longest(Vector3 size) => size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+
+    static int Shortest(Vector3 size) => size.x <= size.y && size.x <= size.z ? 0 : size.y <= size.z ? 1 : 2;
+
+    static float MuzzleSign(GameObject body, int axis)
     {
-        var renderers = go.GetComponentsInChildren<Renderer>();
-        if (renderers.Length == 0) return new Bounds(go.transform.position,Vector3.zero);
-        var bounds = renderers[0].bounds;
-        for (int i=1; i<renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-        return bounds;
+        var mesh = body.transform.Find("Mesh");
+        var filter = mesh ? mesh.GetComponent<MeshFilter>() : body.GetComponentInChildren<MeshFilter>();
+        if (!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable) return -1;
+        var verts = filter.sharedMesh.vertices;
+        if (verts.Length == 0) return -1;
+        float lo = float.MaxValue, hi = float.MinValue;
+        for (int i=0; i<verts.Length; i++)
+        {
+            float v = verts[i][axis];
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        }
+        float span = Mathf.Max(hi-lo,.001f);
+        float Radius(bool positive)
+        {
+            Vector3 sum = Vector3.zero;
+            int n = 0;
+            for (int i=0; i<verts.Length; i++)
+            {
+                float v = verts[i][axis];
+                if (positive ? hi-v > span*.12f : v-lo > span*.12f) continue;
+                sum += verts[i];
+                n++;
+            }
+            if (n == 0) return 0;
+            Vector3 center = sum/n;
+            float radius = 0;
+            for (int i=0; i<verts.Length; i++)
+            {
+                float v = verts[i][axis];
+                if (positive ? hi-v > span*.12f : v-lo > span*.12f) continue;
+                radius += (verts[i]-center).magnitude;
+            }
+            return radius/n;
+        }
+        return Radius(true) < Radius(false) ? 1 : -1;
+    }
+
+    static Bounds BodyBounds(GameObject body)
+    {
+        var mesh = body.transform.Find("Mesh");
+        var renderer = mesh ? mesh.GetComponent<Renderer>() : body.GetComponent<Renderer>();
+        if (!renderer) renderer = body.GetComponentInChildren<Renderer>();
+        return renderer ? renderer.bounds : new Bounds(body.transform.position,Vector3.zero);
     }
 
     public void Animate()

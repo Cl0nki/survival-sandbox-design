@@ -18,6 +18,8 @@ public sealed class WoodlandBoar
     public Vector3 Position, ChargeDir;
     public float Yaw, Health = MaxHealth, WanderLeft, AggroLeft, WindupLeft, ChargeLeft, RecoverLeft;
     public int MeatLeft = Meat;
+    public long Home;
+    public float RestockLeft;
     public bool Harvested;
     public bool Dead => Health <= 0;
     public bool Gone => Harvested;
@@ -210,6 +212,8 @@ public sealed class WoodlandSounder
         if (saved != null)
             foreach (var boar in saved)
             {
+                if (boar.Home == 0) boar.Home = WoodlandRegrowth.Home(boar.Position.x,boar.Position.z,Cell);
+                if (boar.Harvested && boar.RestockLeft <= 0) boar.RestockLeft = WoodlandRegrowth.FaunaSeconds;
                 Boars[boar.Id] = boar;
                 next = Math.Max(next,boar.Id+1);
             }
@@ -219,17 +223,28 @@ public sealed class WoodlandSounder
         starter = placed;
     }
 
-    public void Reveal(Vector3 player, Func<float,float,float> ground, Func<Vector3,bool> occupied = null)
+    public void Plant(Vector3 point, float yaw)
+    {
+        starter = true;
+        int id = nextId++;
+        Boars[id] = new WoodlandBoar {
+            Id = id, Position = point, Yaw = yaw, WanderLeft = 1.2f+(id%4)*.35f,
+            Home = WoodlandRegrowth.Home(point.x,point.z,Cell)
+        };
+    }
+
+    public void Reveal(Vector3 player, Func<float,float,float> ground, Func<Vector3,bool> occupied = null,
+        Func<Vector3,bool> claimed = null)
     {
         if (!starter)
         {
             starter = true;
-            TryStarter(ground,occupied);
+            TryStarter(ground,occupied,claimed);
         }
         var center = WoodlandWorldCell(player);
         for (int z=-2; z<=2; z++)
         for (int x=-2; x<=2; x++)
-            SpawnCell(center.x+x,center.y+z,ground,occupied);
+            SpawnCell(center.x+x,center.y+z,ground,occupied,claimed);
     }
 
     public void Tick(float dt, IReadOnlyList<(Vector3 point, bool crouch)> threats,
@@ -277,7 +292,7 @@ public sealed class WoodlandSounder
         var taken = bag.Receive(meat);
         if (taken != BagResult.Ok) return taken;
         boar.MeatLeft--;
-        if (boar.MeatLeft <= 0) boar.Harvested = true;
+        if (boar.MeatLeft <= 0) Spend(boar);
         received = meat;
         return BagResult.Ok;
     }
@@ -294,12 +309,45 @@ public sealed class WoodlandSounder
         var taken = bag.Receive(meat);
         if (taken != BagResult.Ok) return taken;
         boar.MeatLeft--;
-        if (boar.MeatLeft <= 0) boar.Harvested = true;
+        if (boar.MeatLeft <= 0) Spend(boar);
         received = meat;
         return BagResult.Ok;
     }
 
-    void TryStarter(Func<float,float,float> ground, Func<Vector3,bool> occupied)
+    static void Spend(WoodlandBoar boar)
+    {
+        boar.Harvested = true;
+        boar.RestockLeft = WoodlandRegrowth.FaunaSeconds;
+        if (boar.Home == 0) boar.Home = WoodlandRegrowth.Home(boar.Position.x,boar.Position.z,Cell);
+    }
+
+    public void Restock(float dt, Func<Vector3,bool> claimed)
+    {
+        if (dt <= 0) return;
+        gone.Clear();
+        bool refillStarter = false;
+        foreach (var boar in Boars.Values)
+        {
+            if (!boar.Gone) continue;
+            boar.RestockLeft = Math.Max(0,boar.RestockLeft-dt);
+            if (boar.RestockLeft > 0) continue;
+            if (claimed != null && claimed(boar.Position)) continue;
+            gone.Add(boar.Id);
+        }
+        foreach (int id in gone)
+        {
+            var boar = Boars[id];
+            if (boar.Home == 0) boar.Home = WoodlandRegrowth.Home(boar.Position.x,boar.Position.z,Cell);
+            if (WoodlandRegrowth.NearClearing(layout,boar.Position)) refillStarter = true;
+            spawned.Remove(boar.Home);
+            Boars.Remove(id);
+        }
+        if (refillStarter) starter = false;
+    }
+
+    readonly List<int> gone = new();
+
+    void TryStarter(Func<float,float,float> ground, Func<Vector3,bool> occupied, Func<Vector3,bool> claimed)
     {
         // First boar stands south of the starting glade, away from the northern deer.
         for (int i=0; i<16; i++)
@@ -307,11 +355,12 @@ public sealed class WoodlandSounder
             float angle = 168+i*11;
             var offset = Quaternion.Euler(0,angle,0)*Vector3.forward*54;
             float x = offset.x, z = layout.ClearingZ+offset.z;
-            if (Place(x,z,ground,occupied)) return;
+            if (Place(x,z,ground,occupied,claimed)) return;
         }
     }
 
-    void SpawnCell(int x, int z, Func<float,float,float> ground, Func<Vector3,bool> occupied)
+    void SpawnCell(int x, int z, Func<float,float,float> ground, Func<Vector3,bool> occupied,
+        Func<Vector3,bool> claimed)
     {
         long key = ((long)x<<32) ^ (uint)z;
         if (!spawned.Add(key)) return;
@@ -319,19 +368,23 @@ public sealed class WoodlandSounder
         if (rng.Next(4) != 0) return;
         float px = Cell*(x+(float)rng.NextDouble());
         float pz = Cell*(z+(float)rng.NextDouble());
-        Place(px,pz,ground,occupied);
+        if (!Place(px,pz,ground,occupied,claimed) && claimed != null && claimed(new Vector3(px,0,pz)))
+            spawned.Remove(key);
     }
 
-    bool Place(float x, float z, Func<float,float,float> ground, Func<Vector3,bool> occupied)
+    bool Place(float x, float z, Func<float,float,float> ground, Func<Vector3,bool> occupied,
+        Func<Vector3,bool> claimed)
     {
         if (layout.EdgeDistance(x,z) < 4 || layout.CanopyAt(x,z) < .35f) return false;
         var point = new Vector3(x,ground(x,z),z);
         if (occupied != null && occupied(point)) return false;
+        if (claimed != null && claimed(point)) return false;
         foreach (var other in Boars.Values)
             if (!other.Gone && (other.Position-point).sqrMagnitude < 22*22) return false;
         int id = nextId++;
         Boars[id] = new WoodlandBoar {
-            Id = id, Position = point, Yaw = (id*41)%360, WanderLeft = 1.2f+(id%4)*.35f
+            Id = id, Position = point, Yaw = (id*41)%360, WanderLeft = 1.2f+(id%4)*.35f,
+            Home = WoodlandRegrowth.Home(x,z,Cell)
         };
         return true;
     }

@@ -31,7 +31,8 @@ sealed class WoodlandBagUI
     readonly VisualElement[] kilnCells = new VisualElement[WoodlandFurnace.Size];
     readonly Image[] kilnIcons = new Image[WoodlandFurnace.Size];
     readonly Label[] kilnCounts = new Label[WoodlandFurnace.Size];
-    readonly Label capacity, prompt, chestCapacity, fireStatus, fireToggle, cookFill;
+    readonly Label capacity, prompt, chestTitle, chestCapacity, fireStatus, fireToggle, cookFill;
+    readonly WoodlandWorld world;
     readonly System.Action<SiteRequest> build;
     readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
     readonly System.Action<BagRequest> send;
@@ -43,6 +44,17 @@ sealed class WoodlandBagUI
     public bool Open { get; private set; }
     public BagState State { get; private set; }
 
+    static string Label(ItemStack stack) => WoodlandArms.MagItem(stack.Kind)
+        ? $"{stack.Fill}/{WoodlandArms.Capacity(stack.Kind)}"
+        : stack.Count > 1 ? stack.Count.ToString() : "";
+
+    string ChestTitle()
+    {
+        if (!world.Range || State.Chest == 0 || !Build.Sites.TryGetValue(State.Chest,out var site))
+            return "Holztruhe";
+        return Build.CrateName(site.Data.Point);
+    }
+
     public static string Name(Item item) => item switch {
         Item.Branch => "Ast", Item.Fibre => "Pflanzenfasern",
         Item.Berries => "Waldbeeren", Item.Wood => "Holz", Item.Stone => "Stein",
@@ -52,6 +64,7 @@ sealed class WoodlandBagUI
         Item.Bow => "Bogen", Item.Spear => "Speer", Item.Arrow => "Pfeil",
         Item.Pistol => "Jagdpistole", Item.Bullet => "Patrone",
         Item.Rifle => "Jagdgewehr", Item.RifleRound => "Gewehrpatrone",
+        Item.MagPistol => "Pistolenmagazin", Item.MagRifle => "Gewehrmagazin",
         Item.Mushrooms => "Steinpilze", Item.CookedMushrooms => "Gebratene Pilze",
         _ => WoodlandArms.Title(item) ?? ""
     };
@@ -72,6 +85,7 @@ sealed class WoodlandBagUI
     {
         this.send = send;
         this.build = build;
+        this.world = world;
         panel = doc.panelSettings;
         panel.scaleMode = PanelScaleMode.ConstantPixelSize;
         for (int i=1; i<pictures.Length; i++) pictures[i] = Resources.Load<Texture2D>("WoodlandItems/"+(Item)i);
@@ -87,7 +101,8 @@ sealed class WoodlandBagUI
         Add<VisualElement>(contents,"rule");
         chest = Add<VisualElement>(inventory,"recipes");
         var chestHeader = Add<VisualElement>(chest,"heading");
-        Add<Label>(chestHeader,"title").text = "Holztruhe";
+        chestTitle = Add<Label>(chestHeader,"title");
+        chestTitle.text = "Holztruhe";
         chestCapacity = Add<Label>(chestHeader,"capacity");
         Add<VisualElement>(chest,"rule");
         Show(chest,false);
@@ -209,22 +224,23 @@ sealed class WoodlandBagUI
             if (i < cells.Length)
             {
                 icons[i].image = pictures[(int)stack.Kind];
-                counts[i].text = stack.Count > 1 ? stack.Count.ToString() : "";
+                counts[i].text = Label(stack);
                 cells[i].EnableInClassList("active",i == state.Selected);
             }
             int slot = i-WoodlandChest.Start;
             if (fire && (uint)slot < WoodlandHearth.Size)
             {
                 fireIcons[slot].image = pictures[(int)stack.Kind];
-                fireCounts[slot].text = stack.Count > 1 ? stack.Count.ToString() : "";
+                fireCounts[slot].text = Label(stack);
             }
             if (kiln && (uint)slot < WoodlandFurnace.Size)
             {
                 kilnIcons[slot].image = pictures[(int)stack.Kind];
-                kilnCounts[slot].text = stack.Count > 1 ? stack.Count.ToString() : "";
+                kilnCounts[slot].text = Label(stack);
             }
         }
         capacity.text = $"{used} / {Bar}";
+        chestTitle.text = ChestTitle();
         chestCapacity.text = $"{stored} / {WoodlandChest.Size}";
         if (fire)
         {

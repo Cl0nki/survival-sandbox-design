@@ -93,9 +93,20 @@ sealed class WoodlandHud
                     if (bag.Slots[i].Kind == kind) total += bag.Slots[i].Count;
                 return total;
             }
+            int Mags(Item kind)
+            {
+                int total = 0;
+                for (int i=0; i<bag.Slots.Length; i++)
+                    if (bag.Slots[i].Kind == kind) total++;
+                return total;
+            }
             if (held == Item.Bow) text = $"Pfeile  {Count(Item.Arrow)}";
+            else if (WoodlandArms.MagItem(held))
+                text = $"{WoodlandArms.Title(held)}  {bag.Slots[bag.Selected].Fill}/{WoodlandArms.Capacity(held)}  ·  {Count(WoodlandArms.AmmoOf(held))}";
             else if (WoodlandArms.Try(held,out var spec) && spec.Firearm)
-                text = $"{spec.Title}  {pose.Loaded}/{spec.Magazine}  ·  {Count(spec.Ammo)}";
+                text = spec.UsesMagazine
+                    ? $"{spec.Title}  {pose.Loaded}/{spec.Magazine}  ·  {Mags(spec.MagItem)} Mag.  ·  {Count(spec.Ammo)}"
+                    : $"{spec.Title}  {pose.Loaded}/{spec.Magazine}  ·  {Count(spec.Ammo)}";
             else if (WoodlandArms.Try(held,out spec) && spec.Kind is ArmKind.Thrown or ArmKind.Charge or ArmKind.Mine)
                 text = $"{spec.Title}  {Count(held)}";
         }

@@ -7,174 +7,187 @@ public enum ShotFx : byte { Pistol, Bolt, Shotgun, Smg, Assault, Mg, Rocket, Thr
 
 public readonly struct ArmSpec
 {
-    public readonly Item Weapon, Ammo;
+    public readonly Item Weapon, Ammo, MagItem;
     public readonly ArmKind Kind;
     public readonly FireMode Mode;
     public readonly ShotFx Fx;
     public readonly int Magazine, Pellets, Stack;
-    public readonly float Damage, Speed, Life, Interval, Reload, Spread, Kick, Held, Reach, Blast, Gravity;
+    public readonly float Damage, Speed, Life, Interval, Reload, Spread, Kick, Held, Reach, Blast, Gravity, MagSpan;
     public readonly string Mesh, Mag, Title, Round;
 
     public ArmSpec(Item weapon, Item ammo, ArmKind kind, FireMode mode, ShotFx fx,
         int magazine, int pellets, int stack, float damage, float speed, float life,
         float interval, float reload, float spread, float kick, float held, float reach,
-        float blast, float gravity, string mesh, string mag, string title, string round)
+        float blast, float gravity, string mesh, string mag, string title, string round,
+        Item magItem = Item.None, float magSpan = 0)
     {
         Weapon = weapon; Ammo = ammo; Kind = kind; Mode = mode; Fx = fx;
         Magazine = magazine; Pellets = pellets; Stack = stack;
         Damage = damage; Speed = speed; Life = life; Interval = interval; Reload = reload;
         Spread = spread; Kick = kick; Held = held; Reach = reach; Blast = blast; Gravity = gravity;
         Mesh = mesh; Mag = mag; Title = title; Round = round;
+        MagItem = magItem; MagSpan = magSpan;
     }
 
     public bool Firearm => Kind == ArmKind.Firearm;
     public bool Automatic => Firearm && Mode == FireMode.Auto;
+    public bool UsesMagazine => Firearm && MagItem != Item.None;
 }
 
 // Range kit from the local Mega Weapons Kit. Woodland keeps the hunting pair.
+// Held is the real overall length in metres, taken from the matching original.
 public static class WoodlandArms
 {
     static readonly Dictionary<Item,ArmSpec> specs = new();
     static readonly Dictionary<Item,string> titles = new();
     static readonly Dictionary<Item,string> rounds = new();
     static readonly Dictionary<Item,int> stacks = new();
+    static readonly Dictionary<Item,Item> magWeapon = new();
+    static readonly Dictionary<Item,float> magSpan = new();
+    static readonly Dictionary<Item,string> magMesh = new();
 
     static WoodlandArms()
     {
-        Gun(Item.Pistol,Item.Bullet,FireMode.Semi,ShotFx.Pistol,8,1,.55f,112,.52f,.32f,1.55f,.018f,.55f,.34f,
-            "SM_Hunting_Pistol","SM_MagazineFor_Hunting_Pistol","Jagdpistole","SM_Bullet_9_ONE");
-        Gun(Item.Rifle,Item.RifleRound,FireMode.Bolt,ShotFx.Bolt,5,1,.92f,240,.85f,1.15f,2.4f,.006f,.85f,1.05f,
-            "SM_Hunting_Sniper_Rifle","SM_Magazine_For_HuntingSniper_Rifle","Jagdgewehr","SM_Bullet_7_62_54_FMG_ONE");
-        Gun(Item.ArmyPistol,Item.Bullet,FireMode.Semi,ShotFx.Pistol,15,1,.48f,128,.48f,.18f,1.7f,.016f,.48f,.28f,
-            "SM_Army_Pistol","SM_Magazine_For_Army_Pistol","Armeepistole","SM_Bullet_9_ONE");
-        Gun(Item.CivilianPistol,Item.Ammo380,FireMode.Semi,ShotFx.Pistol,7,1,.38f,98,.42f,.22f,1.35f,.022f,.42f,.26f,
-            "SM_Civilian_Pistol","SM_Magazine_For_Civilian_Pistol","Zivilpistole","SM_Bullet_0_380_ONE");
-        Gun(Item.PolicePistol,Item.Bullet,FireMode.Semi,ShotFx.Pistol,12,1,.46f,118,.46f,.16f,1.5f,.014f,.44f,.30f,
-            "SM_Police_Gun","SM_Magazine_For_Police_Gun","Polizeipistole","SM_Bullet_9_ONE");
-        Gun(Item.Revolver,Item.Ammo357,FireMode.Semi,ShotFx.Pistol,6,1,.76f,155,.58f,.48f,2.6f,.012f,.95f,.36f,
-            "SM_Revolver",null,"Revolver","SM_Bullet_357_ONE");
-        Gun(Item.ArmyShotgun,Item.Buckshot,FireMode.Pump,ShotFx.Shotgun,5,7,.13f,92,.28f,.92f,2.8f,.085f,1.05f,1.12f,
-            "SM_Army_Shotgun",null,"Armeeschrotflinte","SM_12_Buckshot");
-        Gun(Item.PoliceShotgun,Item.Buckshot,FireMode.Pump,ShotFx.Shotgun,7,8,.12f,88,.26f,.78f,2.5f,.078f,.95f,1.02f,
-            "SM_Police_Shotgun",null,"Polizeischrotflinte","SM_12_Buckshot");
-        Gun(Item.PumpShotgun,Item.Buckshot,FireMode.Pump,ShotFx.Shotgun,6,8,.14f,96,.27f,.88f,2.7f,.072f,1.0f,.92f,
-            "Modern_Pump_Action_Shotgun",null,"Pumpgun","SM_12_Buckshot");
-        Gun(Item.AssaultShotgun,Item.Slug,FireMode.Semi,ShotFx.Shotgun,8,1,.62f,145,.42f,.34f,2.2f,.028f,.72f,1.0f,
-            "SM_Assault_Shotgun","SM_Magazine_For_Assault_Shotgun","Sturmschrotflinte","SM_12_BULLET");
-        Gun(Item.ArmySmg,Item.Bullet,FireMode.Auto,ShotFx.Smg,30,1,.20f,135,.38f,.085f,2.1f,.032f,.38f,.68f,
-            "SM_Army_Submachine_Gun","SM_Magazine_For_Army_Submachine_Gun","Armee-MP","SM_Bullet_9_ONE");
-        Gun(Item.CivilianSmg,Item.Ammo45,FireMode.Auto,ShotFx.Smg,25,1,.24f,118,.36f,.095f,2.0f,.036f,.42f,.66f,
-            "SM_Civilian_Submachine_Gun",null,"Zivil-MP","SM_Bullet_45_ONE");
-        Gun(Item.PoliceSmg,Item.Bullet,FireMode.Auto,ShotFx.Smg,32,1,.18f,142,.36f,.072f,1.9f,.028f,.34f,.58f,
-            "SM_Police_Submachine_Gun","SM_Magazine_For_Police_Submachine_Gun","Polizei-MP","SM_Bullet_9_ONE");
-        Gun(Item.SpecialSmg,Item.Ammo939,FireMode.Auto,ShotFx.Smg,20,1,.34f,168,.48f,.11f,2.3f,.018f,.52f,.64f,
-            "SM_Special_Submachine_Gun","SM_Magazine_For_Special_Submachine_Gun","Spezial-MP","SM_Bullet_9_39_SPECIAL_CHUCK_FMJ_ONE");
-        Gun(Item.TacticalSmg,Item.Ammo57,FireMode.Auto,ShotFx.Smg,40,1,.16f,175,.40f,.062f,2.0f,.024f,.30f,.70f,
-            "SM_Tactical_Submachine_Gun","SM_Magazine_Tactical_Submachine_Gun","Taktik-MP","SM_Bullet_5_7_ONE");
-        Gun(Item.Rifle545,Item.Ammo545,FireMode.Auto,ShotFx.Assault,30,1,.34f,210,.62f,.10f,2.2f,.020f,.58f,.98f,
-            "SM_Assault_Rifle_5,45","SM_Magazine_For_Assault_Rifle_5,45","Sturmgewehr 5,45","SM_Bullet_5_56_FMJ_ONE");
-        Gun(Item.Rifle556,Item.Ammo556,FireMode.Auto,ShotFx.Assault,30,1,.36f,225,.66f,.095f,2.15f,.018f,.55f,.96f,
-            "SM_Assault_Rifle_5,56","SM_Magazine_For_Assault_Rifle_5,56","Sturmgewehr 5,56","SM_Bullet_5_56_FMJ_ONE");
-        Gun(Item.Rifle556Proto,Item.Ammo556,FireMode.Auto,ShotFx.Assault,20,1,.40f,218,.64f,.12f,2.4f,.022f,.62f,1.02f,
-            "Assault_Rifle_5.56_Prototype",null,"Prototyp 5,56","SM_Bullet_5_56_FMJ_ONE");
-        Gun(Item.Rifle939,Item.Ammo939,FireMode.Auto,ShotFx.Assault,20,1,.44f,188,.58f,.105f,2.25f,.016f,.60f,.94f,
-            "SM_Assault_Rifle_9x39","SM_Magazine_For_SM_Assault_Rifle_9x39","Sturmgewehr 9x39","SM_Bullet_9_39_SPECIAL_CHUCK_FMJ_ONE");
-        Gun(Item.Bullpup,Item.Ammo556,FireMode.Auto,ShotFx.Assault,30,1,.33f,232,.68f,.088f,2.05f,.017f,.50f,.78f,
-            "SM_Bulpam_Assault_Rifle","SM_Magazine__For_Bulpam_Assault_Rifle","Bullpup-Gewehr","SM_Bullet_5_56_FMJ_ONE");
-        Gun(Item.ArmySniper,Item.Ammo762,FireMode.Bolt,ShotFx.Bolt,10,1,.88f,255,.95f,1.25f,2.6f,.005f,.90f,1.12f,
-            "SM_Army_Sniper_Rifle","SM_Magazine_For_Army_Sniper_Rifle","Armee-Scharfschützengewehr","SM_Bullet_7_62_54_FMG_ONE");
-        Gun(Item.PoliceSniper,Item.Ammo300,FireMode.Semi,ShotFx.Bolt,10,1,.80f,270,1.0f,.55f,2.3f,.004f,.78f,1.02f,
-            "SM_Police_Sniper_Rifle","SM_Magazine_For_Police_Sniper_Rifle","Polizei-Scharfschützengewehr","SM_Bullet_300_ONE");
-        Gun(Item.PrecisionSniper,Item.Ammo300,FireMode.Bolt,ShotFx.Bolt,5,1,.96f,290,1.1f,1.45f,2.8f,.003f,1.05f,1.22f,
-            "SM_High_Precision_Sniper_Rifle","SM_Magazine_For_High_Precision_Sniper_Rifle","Präzisionsgewehr","SM_Bullet_300_ONE");
-        Gun(Item.HeavySniper,Item.Ammo50,FireMode.Bolt,ShotFx.Bolt,5,1,1f,310,1.2f,1.7f,3.1f,.004f,1.25f,1.18f,
-            "SM_Large_Caliber_Sniper_Rifle","SM_Magazine_For_Large_Caliber_Sniper_Rifle","Schweres Scharfschützengewehr","SM_Bullet_50_ONE");
-        Gun(Item.Lmg,Item.Ammo556,FireMode.Auto,ShotFx.Mg,50,1,.32f,215,.70f,.092f,3.4f,.030f,.70f,1.05f,
-            "SM_Light_Machine_Gun",null,"Leichtes MG","SM_Bullet_5_56_FMJ_ONE");
-        Gun(Item.Hmg,Item.Ammo762,FireMode.Auto,ShotFx.Mg,80,1,.46f,230,.78f,.11f,4.2f,.034f,.95f,1.18f,
-            "SM_Heavy_Machine_Gun",null,"Schweres MG","SM_Bullet_7_62_54_FMG_ONE");
-        Gun(Item.RocketLauncher,Item.Rocket,FireMode.Semi,ShotFx.Rocket,1,1,1f,42,1.6f,1.8f,2.8f,.01f,1.15f,1.05f,
-            "SM_Rocket_Launchers_01",null,"Raketenwerfer","SM_Rocket_For_Rocket_Launchers_01",blast:4.2f);
-        Gun(Item.RocketLauncherB,Item.Rocket,FireMode.Semi,ShotFx.Rocket,1,1,1f,36,1.9f,2.2f,3.2f,.008f,1.3f,1.18f,
-            "SM_Rocket_Launchers_02",null,"Schwerer Raketenwerfer","SM_Rocket_For_Rocket_Launchers_01",blast:5.4f);
+        Gun(Item.Pistol,Item.Bullet,FireMode.Semi,ShotFx.Pistol,8,1,.55f,112,.52f,.32f,1.55f,.018f,.55f,.273f,
+            "SM_Hunting_Pistol","SM_MagazineFor_Hunting_Pistol",Item.MagPistol,.109f,"Jagdpistole","SM_Bullet_9_ONE");
+        Gun(Item.Rifle,Item.RifleRound,FireMode.Bolt,ShotFx.Bolt,5,1,.92f,240,.85f,1.15f,2.4f,.006f,.85f,1.168f,
+            "SM_Hunting_Sniper_Rifle","SM_Magazine_For_HuntingSniper_Rifle",Item.MagRifle,.058f,"Jagdgewehr","SM_Bullet_7_62_54_FMG_ONE");
+        Gun(Item.ArmyPistol,Item.Bullet,FireMode.Semi,ShotFx.Pistol,15,1,.48f,128,.48f,.18f,1.7f,.016f,.48f,.187f,
+            "SM_Army_Pistol","SM_Magazine_For_Army_Pistol",Item.MagArmyPistol,.080f,"Armeepistole","SM_Bullet_9_ONE");
+        Gun(Item.CivilianPistol,Item.Ammo380,FireMode.Semi,ShotFx.Pistol,7,1,.38f,98,.42f,.22f,1.35f,.022f,.42f,.161f,
+            "SM_Civilian_Pistol","SM_Magazine_For_Civilian_Pistol",Item.MagCivilianPistol,.092f,"Zivilpistole","SM_Bullet_0_380_ONE");
+        Gun(Item.PolicePistol,Item.Bullet,FireMode.Semi,ShotFx.Pistol,12,1,.46f,118,.46f,.16f,1.5f,.014f,.44f,.216f,
+            "SM_Police_Gun","SM_Magazine_For_Police_Gun",Item.MagPolicePistol,.100f,"Polizeipistole","SM_Bullet_9_ONE");
+        Gun(Item.Revolver,Item.Ammo357,FireMode.Semi,ShotFx.Pistol,6,1,.76f,155,.58f,.48f,2.6f,.012f,.95f,.305f,
+            "SM_Revolver",null,Item.None,0,"Revolver","SM_Bullet_357_ONE");
+        Gun(Item.ArmyShotgun,Item.Buckshot,FireMode.Pump,ShotFx.Shotgun,5,7,.13f,92,.28f,.92f,2.8f,.085f,1.05f,1.067f,
+            "SM_Army_Shotgun",null,Item.None,0,"Armeeschrotflinte","SM_12_Buckshot");
+        Gun(Item.PoliceShotgun,Item.Buckshot,FireMode.Pump,ShotFx.Shotgun,7,8,.12f,88,.26f,.78f,2.5f,.078f,.95f,.978f,
+            "SM_Police_Shotgun",null,Item.None,0,"Polizeischrotflinte","SM_12_Buckshot");
+        Gun(Item.PumpShotgun,Item.Buckshot,FireMode.Pump,ShotFx.Shotgun,6,8,.14f,96,.27f,.88f,2.7f,.072f,1.0f,.663f,
+            "Modern_Pump_Action_Shotgun",null,Item.None,0,"Pumpgun","SM_12_Buckshot");
+        Gun(Item.AssaultShotgun,Item.Slug,FireMode.Semi,ShotFx.Shotgun,8,1,.62f,145,.42f,.34f,2.2f,.028f,.72f,1.045f,
+            "SM_Assault_Shotgun","SM_Magazine_For_Assault_Shotgun",Item.MagAssaultShotgun,.191f,"Sturmschrotflinte","SM_12_BULLET");
+        Gun(Item.ArmySmg,Item.Bullet,FireMode.Auto,ShotFx.Smg,30,1,.20f,135,.38f,.085f,2.1f,.032f,.38f,.680f,
+            "SM_Army_Submachine_Gun","SM_Magazine_For_Army_Submachine_Gun",Item.MagArmySmg,.264f,"Armee-MP","SM_Bullet_9_ONE");
+        Gun(Item.CivilianSmg,Item.Ammo45,FireMode.Auto,ShotFx.Smg,25,1,.24f,118,.36f,.095f,2.0f,.036f,.42f,.690f,
+            "SM_Civilian_Submachine_Gun",null,Item.None,0,"Zivil-MP","SM_Bullet_45_ONE");
+        Gun(Item.PoliceSmg,Item.Bullet,FireMode.Auto,ShotFx.Smg,32,1,.18f,142,.36f,.072f,1.9f,.028f,.34f,.505f,
+            "SM_Police_Submachine_Gun","SM_Magazine_For_Police_Submachine_Gun",Item.MagPoliceSmg,.272f,"Polizei-MP","SM_Bullet_9_ONE");
+        Gun(Item.SpecialSmg,Item.Ammo939,FireMode.Auto,ShotFx.Smg,20,1,.34f,168,.48f,.11f,2.3f,.018f,.52f,.603f,
+            "SM_Special_Submachine_Gun","SM_Magazine_For_Special_Submachine_Gun",Item.MagSpecialSmg,.216f,"Spezial-MP","SM_Bullet_9_39_SPECIAL_CHUCK_FMJ_ONE");
+        Gun(Item.TacticalSmg,Item.Ammo57,FireMode.Auto,ShotFx.Smg,40,1,.16f,175,.40f,.062f,2.0f,.024f,.30f,.505f,
+            "SM_Tactical_Submachine_Gun","SM_Magazine_Tactical_Submachine_Gun",Item.MagTacticalSmg,.153f,"Taktik-MP","SM_Bullet_5_7_ONE");
+        Gun(Item.Rifle545,Item.Ammo545,FireMode.Auto,ShotFx.Assault,30,1,.34f,210,.62f,.10f,2.2f,.020f,.58f,.943f,
+            "SM_Assault_Rifle_5,45","SM_Magazine_For_Assault_Rifle_5,45",Item.MagRifle545,.207f,"Sturmgewehr 5,45","SM_Bullet_5_56_FMJ_ONE");
+        Gun(Item.Rifle556,Item.Ammo556,FireMode.Auto,ShotFx.Assault,30,1,.36f,225,.66f,.095f,2.15f,.018f,.55f,.838f,
+            "SM_Assault_Rifle_5,56","SM_Magazine_For_Assault_Rifle_5,56",Item.MagRifle556,.153f,"Sturmgewehr 5,56","SM_Bullet_5_56_FMJ_ONE");
+        Gun(Item.Rifle556Proto,Item.Ammo556,FireMode.Auto,ShotFx.Assault,20,1,.40f,218,.64f,.12f,2.4f,.022f,.62f,1.003f,
+            "Assault_Rifle_5.56_Prototype",null,Item.None,0,"Prototyp 5,56","SM_Bullet_5_56_FMJ_ONE");
+        Gun(Item.Rifle939,Item.Ammo939,FireMode.Auto,ShotFx.Assault,20,1,.44f,188,.58f,.105f,2.25f,.016f,.60f,.875f,
+            "SM_Assault_Rifle_9x39","SM_Magazine_For_SM_Assault_Rifle_9x39",Item.MagRifle939,.133f,"Sturmgewehr 9x39","SM_Bullet_9_39_SPECIAL_CHUCK_FMJ_ONE");
+        Gun(Item.Bullpup,Item.Ammo556,FireMode.Auto,ShotFx.Assault,30,1,.33f,232,.68f,.088f,2.05f,.017f,.50f,.757f,
+            "SM_Bulpam_Assault_Rifle","SM_Magazine__For_Bulpam_Assault_Rifle",Item.MagBullpup,.219f,"Bullpup-Gewehr","SM_Bullet_5_56_FMJ_ONE");
+        Gun(Item.ArmySniper,Item.Ammo762,FireMode.Bolt,ShotFx.Bolt,10,1,.88f,255,.95f,1.25f,2.6f,.005f,.90f,1.225f,
+            "SM_Army_Sniper_Rifle","SM_Magazine_For_Army_Sniper_Rifle",Item.MagArmySniper,.094f,"Armee-Scharfschützengewehr","SM_Bullet_7_62_54_FMG_ONE");
+        Gun(Item.PoliceSniper,Item.Ammo300,FireMode.Semi,ShotFx.Bolt,10,1,.80f,270,1.0f,.55f,2.3f,.004f,.78f,.894f,
+            "SM_Police_Sniper_Rifle","SM_Magazine_For_Police_Sniper_Rifle",Item.MagPoliceSniper,.104f,"Polizei-Scharfschützengewehr","SM_Bullet_300_ONE");
+        Gun(Item.PrecisionSniper,Item.Ammo300,FireMode.Bolt,ShotFx.Bolt,5,1,.96f,290,1.1f,1.45f,2.8f,.003f,1.05f,1.20f,
+            "SM_High_Precision_Sniper_Rifle","SM_Magazine_For_High_Precision_Sniper_Rifle",Item.MagPrecisionSniper,.142f,"Präzisionsgewehr","SM_Bullet_300_ONE");
+        Gun(Item.HeavySniper,Item.Ammo50,FireMode.Bolt,ShotFx.Bolt,5,1,1f,310,1.2f,1.7f,3.1f,.004f,1.25f,1.143f,
+            "SM_Large_Caliber_Sniper_Rifle","SM_Magazine_For_Large_Caliber_Sniper_Rifle",Item.MagHeavySniper,.185f,"Schweres Scharfschützengewehr","SM_Bullet_50_ONE");
+        Gun(Item.Lmg,Item.Ammo556,FireMode.Auto,ShotFx.Mg,50,1,.32f,215,.70f,.092f,3.4f,.030f,.70f,1.041f,
+            "SM_Light_Machine_Gun",null,Item.None,0,"Leichtes MG","SM_Bullet_5_56_FMJ_ONE");
+        Gun(Item.Hmg,Item.Ammo762,FireMode.Auto,ShotFx.Mg,80,1,.46f,230,.78f,.11f,4.2f,.034f,.95f,1.173f,
+            "SM_Heavy_Machine_Gun",null,Item.None,0,"Schweres MG","SM_Bullet_7_62_54_FMG_ONE");
+        Gun(Item.RocketLauncher,Item.Rocket,FireMode.Semi,ShotFx.Rocket,1,1,1f,42,1.6f,1.8f,2.8f,.01f,1.15f,.950f,
+            "SM_Rocket_Launchers_01",null,Item.None,0,"Raketenwerfer","SM_Rocket_For_Rocket_Launchers_01",blast:4.2f);
+        Gun(Item.RocketLauncherB,Item.Rocket,FireMode.Semi,ShotFx.Rocket,1,1,1f,36,1.9f,2.2f,3.2f,.008f,1.3f,1.020f,
+            "SM_Rocket_Launchers_02",null,Item.None,0,"Schwerer Raketenwerfer","SM_Rocket_For_Rocket_Launchers_01",blast:5.4f);
 
-        Melee(Item.CombatKnife,.16f,2.15f,.38f,.42f,"SM_Combat_Knife","Kampfmesser");
-        Melee(Item.FlickKnife,.12f,1.95f,.28f,.36f,"SM_Flick_Knife","Springmesser");
-        Melee(Item.Karambit,.18f,2.05f,.34f,.40f,"SM_Karambit","Karambit");
-        Melee(Item.Kukri,.27f,2.45f,.52f,.58f,"SM_Kukri","Kukri");
-        Melee(Item.Machete,.31f,2.75f,.58f,.68f,"SM_Machete","Machete");
-        Melee(Item.CombatAxe,.38f,2.55f,.72f,.70f,"SM_Combat_Axe","Kampfaxt");
-        Melee(Item.Bayonet545,.22f,3.05f,.50f,.48f,"SM_Bayonet_Knife_5.45","Bajonett 5,45");
-        Melee(Item.Bayonet556,.23f,3.15f,.52f,.50f,"SM_Bayonet_Knife_5.56","Bajonett 5,56");
-        Melee(Item.SapperShovel,.24f,2.50f,.62f,.72f,"Sapper_Shovel_01","Pionierspaten");
-        Melee(Item.SapperShovelB,.21f,2.40f,.56f,.70f,"Sapper_Shovel_02","Feldspaten");
-        Throw(Item.ThrowingKnife,5,.34f,28,.9f,.42f,"SM_Throwing_Knife","Wurfmesser");
+        Melee(Item.CombatKnife,.16f,2.15f,.38f,.42f,.305f,"SM_Combat_Knife","Kampfmesser");
+        Melee(Item.FlickKnife,.12f,1.95f,.28f,.36f,.220f,"SM_Flick_Knife","Springmesser");
+        Melee(Item.Karambit,.18f,2.05f,.34f,.40f,.190f,"SM_Karambit","Karambit");
+        Melee(Item.Kukri,.27f,2.45f,.52f,.58f,.432f,"SM_Kukri","Kukri");
+        Melee(Item.Machete,.31f,2.75f,.58f,.68f,.533f,"SM_Machete","Machete");
+        Melee(Item.CombatAxe,.38f,2.55f,.72f,.70f,.406f,"SM_Combat_Axe","Kampfaxt");
+        Melee(Item.Bayonet545,.22f,3.05f,.50f,.48f,.300f,"SM_Bayonet_Knife_5.45","Bajonett 5,45");
+        Melee(Item.Bayonet556,.23f,3.15f,.52f,.50f,.310f,"SM_Bayonet_Knife_5.56","Bajonett 5,56");
+        Melee(Item.SapperShovel,.24f,2.50f,.62f,.72f,.500f,"Sapper_Shovel_01","Pionierspaten");
+        Melee(Item.SapperShovelB,.21f,2.40f,.56f,.70f,.500f,"Sapper_Shovel_02","Feldspaten");
+        Throw(Item.ThrowingKnife,5,.34f,28,.9f,.42f,.250f,"SM_Throwing_Knife","Wurfmesser");
 
-        Charge(Item.FragGrenade,3,.85f,16,1.15f,2.4f,4.6f,18,"SM_Frag_Grenade","Splittergranate");
-        Charge(Item.SmokeGrenade,3,0,14,1.2f,1.6f,5.2f,18,"SM_Smoke_Grenade","Rauchgranate");
-        Charge(Item.StunGrenade,3,.12f,15,1.05f,1.4f,4.4f,18,"SM_Stun_Grenade","Blendgranate");
-        Charge(Item.Molotov,3,.42f,13,1.25f,2.0f,3.6f,18,"SM_Molotov_01","Molotowcocktail");
-        Mine(Item.C4,2,1f,5.2f,"SM_C_Four_01","C4");
-        Mine(Item.AntiTankMine,2,1f,4.4f,"SM_Anti_Tank_Mine","Panzermine");
-        Mine(Item.InfantryMine,2,.72f,3.2f,"SM_Infantry_Mine","Infanteriemine");
+        Charge(Item.FragGrenade,3,.85f,16,1.15f,2.4f,4.6f,18,.090f,"SM_Frag_Grenade","Splittergranate");
+        Charge(Item.SmokeGrenade,3,0,14,1.2f,1.6f,5.2f,18,.106f,"SM_Smoke_Grenade","Rauchgranate");
+        Charge(Item.StunGrenade,3,.12f,15,1.05f,1.4f,4.4f,18,.122f,"SM_Stun_Grenade","Blendgranate");
+        Charge(Item.Molotov,3,.42f,13,1.25f,2.0f,3.6f,18,.261f,"SM_Molotov_01","Molotowcocktail");
+        Mine(Item.C4,2,1f,5.2f,.220f,"SM_C_Four_01","C4");
+        Mine(Item.AntiTankMine,2,1f,4.4f,.320f,"SM_Anti_Tank_Mine","Panzermine");
+        Mine(Item.InfantryMine,2,.72f,3.2f,.270f,"SM_Infantry_Mine","Infanteriemine");
 
-        Ammo(Item.Bullet,24,"Patrone","SM_Bullet_9_ONE");
-        Ammo(Item.RifleRound,15,"Gewehrpatrone","SM_Bullet_7_62_54_FMG_ONE");
-        Ammo(Item.Ammo380,24,".380","SM_Bullet_0_380_ONE");
-        Ammo(Item.Ammo357,18,".357","SM_Bullet_357_ONE");
-        Ammo(Item.Ammo45,21,".45","SM_Bullet_45_ONE");
-        Ammo(Item.Ammo57,30,"5,7 mm","SM_Bullet_5_7_ONE");
-        Ammo(Item.Ammo545,30,"5,45 mm","SM_Bullet_5_56_FMJ_ONE");
-        Ammo(Item.Ammo556,30,"5,56 mm","SM_Bullet_5_56_FMJ_ONE");
-        Ammo(Item.Ammo762,20,"7,62 mm","SM_Bullet_7_62_54_FMG_ONE");
-        Ammo(Item.Ammo939,20,"9x39 mm","SM_Bullet_9_39_SPECIAL_CHUCK_FMJ_ONE");
-        Ammo(Item.Ammo300,10,".300","SM_Bullet_300_ONE");
-        Ammo(Item.Ammo50,10,".50","SM_Bullet_50_ONE");
-        Ammo(Item.Buckshot,12,"Schrot","SM_12_Buckshot");
-        Ammo(Item.Slug,8,"Flintenlaufgeschoss","SM_12_BULLET");
+        Ammo(Item.Bullet,60,"Patrone","SM_Bullet_9_ONE");
+        Ammo(Item.RifleRound,60,"Gewehrpatrone","SM_Bullet_7_62_54_FMG_ONE");
+        Ammo(Item.Ammo380,60,".380","SM_Bullet_0_380_ONE");
+        Ammo(Item.Ammo357,60,".357","SM_Bullet_357_ONE");
+        Ammo(Item.Ammo45,60,".45","SM_Bullet_45_ONE");
+        Ammo(Item.Ammo57,60,"5,7 mm","SM_Bullet_5_7_ONE");
+        Ammo(Item.Ammo545,60,"5,45 mm","SM_Bullet_5_56_FMJ_ONE");
+        Ammo(Item.Ammo556,60,"5,56 mm","SM_Bullet_5_56_FMJ_ONE");
+        Ammo(Item.Ammo762,60,"7,62 mm","SM_Bullet_7_62_54_FMG_ONE");
+        Ammo(Item.Ammo939,60,"9x39 mm","SM_Bullet_9_39_SPECIAL_CHUCK_FMJ_ONE");
+        Ammo(Item.Ammo300,60,".300","SM_Bullet_300_ONE");
+        Ammo(Item.Ammo50,60,".50","SM_Bullet_50_ONE");
+        Ammo(Item.Buckshot,60,"Schrot","SM_12_Buckshot");
+        Ammo(Item.Slug,60,"Flintenlaufgeschoss","SM_12_BULLET");
         Ammo(Item.Rocket,3,"Rakete","SM_Rocket_For_Rocket_Launchers_01");
         Ammo(Item.Arrow,20,"Pfeil",null);
     }
 
     static void Gun(Item weapon, Item ammo, FireMode mode, ShotFx fx, int mag, int pellets,
         float damage, float speed, float life, float interval, float reload, float spread, float kick, float held,
-        string mesh, string magazine, string title, string round, float blast = 0)
+        string mesh, string magazine, Item magItem, float span, string title, string round, float blast = 0)
     {
         specs[weapon] = new ArmSpec(weapon,ammo,ArmKind.Firearm,mode,fx,mag,pellets,1,damage,speed,life,
-            interval,reload,spread,kick,held,0,blast,0,mesh,magazine,title,round);
+            interval,reload,spread,kick,held,0,blast,0,mesh,magazine,title,round,magItem,span);
         titles[weapon] = title;
         stacks[weapon] = 1;
+        if (magItem == Item.None) return;
+        magWeapon[magItem] = weapon;
+        magSpan[magItem] = span;
+        magMesh[magItem] = magazine;
+        titles[magItem] = title+"-Magazin";
+        stacks[magItem] = mag+1;
     }
 
-    static void Melee(Item weapon, float damage, float reach, float interval, float held, string mesh, string title)
+    static void Melee(Item weapon, float damage, float reach, float interval, float held, float length, string mesh, string title)
     {
         specs[weapon] = new ArmSpec(weapon,Item.None,ArmKind.Melee,FireMode.Semi,ShotFx.Pistol,0,0,1,damage,0,0,
-            interval,0,0,.4f,held,reach,0,0,mesh,null,title,null);
+            interval,0,0,.4f,length,reach,0,0,mesh,null,title,null);
         titles[weapon] = title;
         stacks[weapon] = 1;
     }
 
-    static void Throw(Item weapon, int stack, float damage, float speed, float life, float held, string mesh, string title)
+    static void Throw(Item weapon, int stack, float damage, float speed, float life, float held, float length, string mesh, string title)
     {
         specs[weapon] = new ArmSpec(weapon,weapon,ArmKind.Thrown,FireMode.Semi,ShotFx.Throw,0,1,stack,damage,speed,life,
-            .42f,0,.01f,.35f,held,0,0,4.5f,mesh,null,title,mesh);
+            .42f,0,.01f,.35f,length,0,0,4.5f,mesh,null,title,mesh);
         titles[weapon] = title;
         stacks[weapon] = stack;
     }
 
     static void Charge(Item weapon, int stack, float damage, float speed, float life, float fuse, float blast, float gravity,
-        string mesh, string title)
+        float length, string mesh, string title)
     {
         specs[weapon] = new ArmSpec(weapon,weapon,ArmKind.Charge,FireMode.Semi,ShotFx.Blast,0,1,stack,damage,speed,fuse,
-            .7f,0,.01f,.4f,.22f,0,blast,gravity,mesh,null,title,mesh);
+            .7f,0,.01f,.4f,length,0,blast,gravity,mesh,null,title,mesh);
         titles[weapon] = title;
         stacks[weapon] = stack;
     }
 
-    static void Mine(Item weapon, int stack, float damage, float blast, string mesh, string title)
+    static void Mine(Item weapon, int stack, float damage, float blast, float length, string mesh, string title)
     {
         specs[weapon] = new ArmSpec(weapon,weapon,ArmKind.Mine,FireMode.Semi,ShotFx.Blast,0,1,stack,damage,0,0,
-            .8f,0,0,.2f,.28f,0,blast,0,mesh,null,title,mesh);
+            .8f,0,0,.2f,length,0,blast,0,mesh,null,title,mesh);
         titles[weapon] = title;
         stacks[weapon] = stack;
     }
@@ -195,20 +208,92 @@ public static class WoodlandArms
     public static bool Grenade(Item item) => item is Item.FragGrenade or Item.SmokeGrenade or Item.StunGrenade;
     public static bool Mine(Item item) => specs.TryGetValue(item,out var spec) && spec.Kind == ArmKind.Mine;
     public static bool Combat(Item item) => item is Item.Bow || Known(item);
-    public static bool RangeOnly(Item item) => item is not (Item.Pistol or Item.Rifle or Item.Bullet or Item.RifleRound or Item.Bow or Item.Arrow)
-        && (Known(item) || stacks.ContainsKey(item) && item is not Item.Arrow);
+    public static bool MagItem(Item item) => magWeapon.ContainsKey(item);
+    public static bool UsesMagazine(Item weapon) => specs.TryGetValue(weapon,out var spec) && spec.UsesMagazine;
+    public static bool RangeOnly(Item item) => item is not (Item.Pistol or Item.Rifle or Item.Bullet or Item.RifleRound
+        or Item.MagPistol or Item.MagRifle or Item.Bow or Item.Arrow)
+        && (Known(item) || MagItem(item) || stacks.ContainsKey(item) && item is not Item.Arrow);
 
     public static string Title(Item item) => titles.TryGetValue(item,out var title) ? title : null;
-    public static string Mesh(Item item) => specs.TryGetValue(item,out var spec) ? spec.Mesh : rounds.TryGetValue(item,out var round) ? round : null;
+    public static string Mesh(Item item) => specs.TryGetValue(item,out var spec) ? spec.Mesh
+        : magMesh.TryGetValue(item,out var mag) ? mag
+        : rounds.TryGetValue(item,out var round) ? round : null;
     public static string Mag(Item item) => specs.TryGetValue(item,out var spec) ? spec.Mag : null;
-    public static float Held(Item item) => specs.TryGetValue(item,out var spec) ? spec.Held : .32f;
-    public static float Shown(Item item) => Known(item) ? (Held(item) > .5f ? Held(item) : .42f) : .32f;
+    public static Item MagOf(Item weapon) => specs.TryGetValue(weapon,out var spec) ? spec.MagItem : Item.None;
+    public static Item WeaponOf(Item mag) => magWeapon.TryGetValue(mag,out var weapon) ? weapon : Item.None;
+    public static Item AmmoOf(Item mag) => Try(WeaponOf(mag),out var spec) ? spec.Ammo : Item.None;
+    public static int Capacity(Item mag) => Try(WeaponOf(mag),out var spec) ? spec.Magazine : 0;
+    public static ItemStack Packed(Item mag, int fill) => new(mag,Mathf.Clamp(fill,0,Capacity(mag))+1);
+    public static float Held(Item item) => specs.TryGetValue(item,out var spec) ? spec.Held
+        : magSpan.TryGetValue(item,out float span) ? span
+        : rounds.ContainsKey(item) ? .09f : .32f;
+    public static float Shown(Item item) => Known(item) || MagItem(item) || rounds.ContainsKey(item) ? Held(item) : .32f;
+    public static float MagSpan(Item weapon) => specs.TryGetValue(weapon,out var spec) ? spec.MagSpan : .12f;
     public static int Stack(Item item) => stacks.TryGetValue(item,out int stack) ? stack : 0;
     public static string Sight(Item item) => item switch
     {
         Item.PoliceSniper => "SM_Scope_For_Police_Sniper_Rifle",
         _ => null
     };
+
+    public static bool Load(ref ItemStack mag, ref ItemStack rounds)
+    {
+        if (!MagItem(mag.Kind) || rounds.Kind != AmmoOf(mag.Kind) || rounds.Count <= 0) return false;
+        int room = Capacity(mag.Kind)-mag.Fill;
+        if (room <= 0) return false;
+        int take = Mathf.Min(room,rounds.Count);
+        mag = Packed(mag.Kind,mag.Fill+take);
+        rounds = rounds.Less(take);
+        return true;
+    }
+
+    public static BagResult Fill(WoodlandInventory bag, Item mag)
+    {
+        if (!MagItem(mag)) return BagResult.Missing;
+        Item ammo = AmmoOf(mag);
+        bool any = false;
+        for (int i=0; i<WoodlandInventory.Size; i++)
+        {
+            var slot = bag[i];
+            if (slot.Kind != mag || slot.Fill >= Capacity(mag)) continue;
+            for (int r=0; r<WoodlandInventory.Size && slot.Fill < Capacity(mag); r++)
+            {
+                var rounds = bag[r];
+                if (rounds.Kind != ammo || rounds.Count <= 0) continue;
+                if (!Load(ref slot,ref rounds)) continue;
+                bag.Replace(i,slot);
+                bag.Replace(r,rounds);
+                any = true;
+            }
+        }
+        return any ? BagResult.Ok : BagResult.Missing;
+    }
+
+    public static BagResult Swap(WoodlandInventory bag, Item weapon, ref int loaded)
+    {
+        if (!Try(weapon,out var spec) || !spec.UsesMagazine) return BagResult.Missing;
+        int best = -1, bestFill = loaded;
+        for (int i=0; i<WoodlandInventory.Size; i++)
+        {
+            var slot = bag[i];
+            if (slot.Kind != spec.MagItem) continue;
+            if (slot.Fill > bestFill) { best = i; bestFill = slot.Fill; }
+        }
+        if (best < 0) return loaded > 0 ? BagResult.Ok : BagResult.Missing;
+        var incoming = bag[best];
+        bag.Replace(best,default);
+        if (loaded > 0)
+        {
+            var spent = bag.Stow(Packed(spec.MagItem,loaded));
+            if (spent != BagResult.Ok)
+            {
+                bag.Replace(best,incoming);
+                return spent;
+            }
+        }
+        loaded = incoming.Fill;
+        return BagResult.Ok;
+    }
 
     public const byte FlightPistol = 1, FlightRifle = 2, FlightPellet = 3, FlightRocket = 4;
     public const byte FlightKnife = 5, FlightFrag = 6, FlightSmoke = 7, FlightStun = 8, FlightMolotov = 9;
@@ -283,6 +368,54 @@ public static class WoodlandArms
         Item.Ammo545, Item.Ammo556, Item.Ammo762, Item.Ammo939, Item.Ammo300, Item.Ammo50,
         Item.Buckshot, Item.Slug, Item.Rocket
     };
+
+    public static readonly Item[] RangeMags = {
+        Item.MagPistol, Item.MagRifle, Item.MagArmyPistol, Item.MagCivilianPistol, Item.MagPolicePistol,
+        Item.MagAssaultShotgun, Item.MagArmySmg, Item.MagPoliceSmg, Item.MagSpecialSmg, Item.MagTacticalSmg,
+        Item.MagRifle545, Item.MagRifle556, Item.MagRifle939, Item.MagBullpup,
+        Item.MagArmySniper, Item.MagPoliceSniper, Item.MagPrecisionSniper, Item.MagHeavySniper
+    };
+
+    // Range pegboards stand in one row. Each board holds two or three pieces;
+    // magazines occupy their own boards after the weapons.
+    public static readonly Item[][] RangeBoards = {
+        new[]{Item.Pistol,Item.ArmyPistol,Item.CivilianPistol},
+        new[]{Item.PolicePistol,Item.Revolver},
+        new[]{Item.ArmySmg,Item.CivilianSmg,Item.PoliceSmg},
+        new[]{Item.SpecialSmg,Item.TacticalSmg},
+        new[]{Item.ArmyShotgun,Item.PoliceShotgun},
+        new[]{Item.PumpShotgun,Item.AssaultShotgun},
+        new[]{Item.Rifle545,Item.Rifle556,Item.Rifle556Proto},
+        new[]{Item.Rifle939,Item.Bullpup,Item.Rifle},
+        new[]{Item.ArmySniper,Item.PoliceSniper},
+        new[]{Item.PrecisionSniper,Item.HeavySniper},
+        new[]{Item.Lmg,Item.Hmg},
+        new[]{Item.RocketLauncher,Item.RocketLauncherB},
+        new[]{Item.CombatKnife,Item.FlickKnife,Item.Karambit},
+        new[]{Item.Kukri,Item.Machete,Item.CombatAxe},
+        new[]{Item.Bayonet545,Item.Bayonet556,Item.ThrowingKnife},
+        new[]{Item.SapperShovel,Item.SapperShovelB},
+        new[]{Item.FragGrenade,Item.SmokeGrenade,Item.StunGrenade},
+        new[]{Item.Molotov,Item.C4},
+        new[]{Item.AntiTankMine,Item.InfantryMine},
+        new[]{Item.MagPistol,Item.MagArmyPistol,Item.MagCivilianPistol},
+        new[]{Item.MagPolicePistol,Item.MagArmySmg,Item.MagPoliceSmg},
+        new[]{Item.MagSpecialSmg,Item.MagTacticalSmg,Item.MagAssaultShotgun},
+        new[]{Item.MagRifle,Item.MagRifle545,Item.MagRifle556},
+        new[]{Item.MagRifle939,Item.MagBullpup,Item.MagArmySniper},
+        new[]{Item.MagPoliceSniper,Item.MagPrecisionSniper,Item.MagHeavySniper}
+    };
+
+    public static Item[] CrateKit(Item ammo)
+    {
+        var kit = new List<Item> { ammo };
+        foreach (var mag in RangeMags)
+            if (AmmoOf(mag) == ammo) kit.Add(mag);
+        return kit.ToArray();
+    }
+
+    public static string CrateTitle(Item[] kit) =>
+        kit != null && kit.Length > 0 ? Title(kit[0]) ?? "Munitionskiste" : "Munitionskiste";
 }
 
 public sealed class WoodlandRack
@@ -304,9 +437,31 @@ public sealed class WoodlandRack
     public BagResult Reload(WoodlandInventory bag, double now)
     {
         var weapon = bag.Equipped;
+        if (WoodlandArms.MagItem(weapon))
+        {
+            var filled = WoodlandArms.Fill(bag,weapon);
+            if (filled == BagResult.Ok)
+            {
+                ReloadUntil = now+.45f;
+                Reloading = weapon;
+            }
+            return filled;
+        }
         if (!WoodlandArms.Try(weapon,out var spec) || !spec.Firearm) return BagResult.Missing;
         if (ReloadingNow(now)) return BagResult.Busy;
         int haveLoaded = Loaded(weapon);
+        if (spec.UsesMagazine)
+        {
+            if (haveLoaded >= spec.Magazine && !HasFuller(bag,spec,haveLoaded)) return BagResult.Ok;
+            int next = haveLoaded;
+            var swapped = WoodlandArms.Swap(bag,weapon,ref next);
+            if (swapped != BagResult.Ok) return swapped;
+            loaded[weapon] = next;
+            ReloadUntil = now+spec.Reload;
+            Reloading = weapon;
+            NextShot = ReloadUntil;
+            return BagResult.Ok;
+        }
         if (haveLoaded >= spec.Magazine) return BagResult.Ok;
         int need = spec.Magazine-haveLoaded;
         int have = bag.Count(spec.Ammo);
@@ -321,6 +476,13 @@ public sealed class WoodlandRack
         return BagResult.Ok;
     }
 
+    static bool HasFuller(WoodlandInventory bag, ArmSpec spec, int loaded)
+    {
+        for (int i=0; i<WoodlandInventory.Size; i++)
+            if (bag[i].Kind == spec.MagItem && bag[i].Fill > loaded) return true;
+        return false;
+    }
+
     public BagResult Fire(WoodlandInventory bag, bool sprinting, double now)
     {
         var weapon = bag.Equipped;
@@ -330,12 +492,23 @@ public sealed class WoodlandRack
         int rounds = Loaded(weapon);
         if (rounds <= 0)
         {
-            if (bag.Count(spec.Ammo) > 0) return Reload(bag,now);
+            if (spec.UsesMagazine)
+            {
+                if (HasFuller(bag,spec,0) || HasMag(bag,spec.MagItem)) return Reload(bag,now);
+            }
+            else if (bag.Count(spec.Ammo) > 0) return Reload(bag,now);
             NextShot = now+spec.Interval;
             return BagResult.Busy;
         }
         loaded[weapon] = rounds-1;
         NextShot = now+spec.Interval;
         return BagResult.Ok;
+    }
+
+    static bool HasMag(WoodlandInventory bag, Item mag)
+    {
+        for (int i=0; i<WoodlandInventory.Size; i++)
+            if (bag[i].Kind == mag && bag[i].Fill > 0) return true;
+        return false;
     }
 }

@@ -17,7 +17,7 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 | --- | --- |
 | **Linksklick** | In Blickrichtung schlagen. Der Schlag trifft, was die Werkzeug- oder Waffenbewegung berührt: Felsen mit der Spitzhacke, Bäume, Wurzeln und kleine Bäume mit der Axt, Rehe, Wildschweine, Hasen und andere Spieler im Nahkampf, Kadaver mit dem Steinwerkzeug. Halten wiederholt den Schlag. Mit gezogenem Bogen den Pfeil lösen; kürzer halten schießt kürzer. Mit einer Feuerwaffe auf den Cursorpunkt feuern; automatische Waffen feuern, solange der Klick gehalten wird. Granaten und Wurfmesser fliegen auf den Cursorpunkt. Minen und C4 liegen vor der Figur. Im Baumodus Plan setzen, fertiges eigenes Teil markieren |
 | **Rechte Maustaste** | Mit ausgerüstetem Bogen zielen und die Sehne ziehen. Länger halten gibt dem Pfeil mehr Reichweite. Mit einer Feuerwaffe zielen. Beim Bauen abbrechen; im Inventar halben Stapel / ein Stück |
-| **R** | Ausgerüstete Feuerwaffe nachladen. Gelegtes C4 zünden. Beim Bauen drehen |
+| **R** | Ausgerüstete Feuerwaffe nachladen. Bei Magazinwaffen ein volleres Magazin einwechseln. Ein ausgerüstetes Magazin mit losen Patronen füllen. Gelegtes C4 zünden. Beim Bauen drehen |
 | **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer, Grill oder Hochofen öffnen, eigene Schlafstelle als Startpunkt wählen, Tür. Am markierten eigenen Teil abreißen. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
 | **1–0** | Hotbar-Slot wählen; bei Waldbeeren, Pilzen oder Fleisch essen, bei einem Verband im Stillstand heilen. Eine Fackel leuchtet nur im gewählten Platz |
 | **Enter** | Nach dem Tod an der aktiven Schlafstelle neu starten, sonst nahe der Startlichtung |
@@ -39,7 +39,7 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 | **Esc** | Inventar oder Kiste schließen. Danach öffnet Esc das Menü |
 | **G** | Ein Item droppen |
 | **Strg+G** | Ganzen Stapel droppen |
-| **Linksklick** | Stapel nehmen / legen |
+| **Linksklick** | Stapel nehmen / legen. Patronen auf ein passendes Magazin legen füllt es |
 | **Rechtsklick** | Halben Stapel nehmen / ein Stück legen |
 | **Shift+Linksklick** | Stapel zwischen Inventar und offener Truhe verschieben, sonst zwischen Rucksack und Hotbar |
 | **Doppelklick** | Gleiche Stapel auf den Cursor sammeln |
@@ -76,5 +76,5 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 | Taste | Aktion |
 | --- | --- |
 | **F1** | Debug-Anzeige: Position, Weltzeit, Kameraausrichtung und Weltkarte unten rechts. In einer lokalen Sitzung zusätzlich Tag/Nacht und Bauressourcen an oder aus |
-| **F2** | In einer lokalen Sitzung Axt, Steinwerkzeug, Speer, Bogen, 20 Pfeile, Jagdpistole, 24 Patronen, Jagdgewehr und 15 Gewehrpatronen nachlegen, soweit sie fehlen |
+| **F2** | In einer lokalen Sitzung Axt, Steinwerkzeug, Speer, Bogen, 20 Pfeile, Jagdpistole, zwei volle Pistolenmagazine, 60 Patronen, Jagdgewehr, zwei volle Gewehrmagazine und 60 Gewehrpatronen nachlegen, soweit sie fehlen |
 | **F11** | Fenster und Vollbild wechseln |

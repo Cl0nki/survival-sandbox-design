@@ -236,6 +236,14 @@ public sealed class WoodlandSites
         return Mathf.Abs(local.x) <= Radius && Mathf.Abs(local.z) <= Radius;
     }
 
+    public bool Claimed(Vector3 point)
+    {
+        foreach (var site in sites.Values)
+            if (site.Data.Complete && site.Data.Kind == SiteKind.Flag && InClaim(site.Data,point))
+                return true;
+        return false;
+    }
+
     // Finished claims keep Gap metres between their squares, including a shared edge.
     public static bool ClaimsOverlap(SiteData a, SiteData b)
     {

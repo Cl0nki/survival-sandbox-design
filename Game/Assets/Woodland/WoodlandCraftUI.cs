@@ -360,10 +360,10 @@ sealed class WoodlandCraftUI
 
     static Tab Group(Item item) => item switch {
         Item.Handle => Tab.Parts, Item.Torch => Tab.Light, Item.Bandage => Tab.Care,
-        Item.Bow or Item.Spear or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound => Tab.Weapons, _ => Tab.Tools
+        Item.Bow or Item.Spear or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound or Item.MagPistol or Item.MagRifle => Tab.Weapons, _ => Tab.Tools
     };
 
-    static Tab BenchGroup(Item item) => item is Item.Bow or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound ? Tab.Weapons : Tab.Care;
+    static Tab BenchGroup(Item item) => item is Item.Bow or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound or Item.MagPistol or Item.MagRifle ? Tab.Weapons : Tab.Care;
 
     static string TabName(Tab group) => group switch {
         Tab.Tools => "Werkzeuge", Tab.Parts => "Teile", Tab.Light => "Licht", Tab.Weapons => "Waffen", _ => "Versorgung"
@@ -383,6 +383,8 @@ sealed class WoodlandCraftUI
         Item.Bullet => "Vier Patronen aus Stein und Pflanzenfasern.",
         Item.Rifle => "Jagdgewehr aus Stein, Holz, Stiel und Fasern. Fünf Schuss, langsamer Repetierer.",
         Item.RifleRound => "Drei Gewehrpatronen aus Stein und Pflanzenfasern.",
+        Item.MagPistol => "Leeres Magazin für die Jagdpistole. Patronen darauf legen füllt es.",
+        Item.MagRifle => "Leeres Magazin für das Jagdgewehr. Patronen darauf legen füllt es.",
         _ => ""
     };
 }

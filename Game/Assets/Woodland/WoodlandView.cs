@@ -425,7 +425,7 @@ public sealed class WoodlandView
                     if (WoodlandArms.Firearm(held) && self.State.Loaded == 0) WoodlandAudio.Current?.Play("EmptyClick");
                     if (!WoodlandArms.Automatic(held)) bag.Request(BagAction.Shoot);
                 }
-                if ((WoodlandArms.Firearm(held) || held == Item.C4) && key.rKey.wasPressedThisFrame && !bag.Build.Open)
+                if ((WoodlandArms.Firearm(held) || WoodlandArms.MagItem(held) || held == Item.C4) && key.rKey.wasPressedThisFrame && !bag.Build.Open)
                 {
                     WoodlandAudio.Current?.Play(WoodlandArms.Held(held) < .5f ? "PistolReload" : "RifleReload");
                     bag.Request(BagAction.Reload);

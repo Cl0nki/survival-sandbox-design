@@ -7,4 +7,5 @@ Erstes Biom ist der Wald. Spielbarer Techniktest: [docs/waldtest.md](docs/waldte
 ```powershell
 .\tools\woodland.ps1 -Play
 .\tools\range.ps1
+.\tools\fauna.ps1
 ```

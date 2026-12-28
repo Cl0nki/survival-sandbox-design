@@ -10,8 +10,10 @@ sealed class WoodlandFauna
         public DeerState State;
         public Transform Figure;
         public WoodlandFade Fade;
+        public WoodlandFaunaRig Rig;
         public CapsuleCollider Hit;
-        public float Received;
+        public float Received, Travel;
+        public Vector3 LastShown;
         public bool Hidden;
         public byte ShownHealth = 255;
     }
@@ -61,36 +63,7 @@ sealed class WoodlandFauna
 
     GameObject DeerTemplate(bool carcass, bool hurt)
     {
-        var model = new GameObject(carcass ? "DeerCarcass" : hurt ? "DeerHurt" : "Deer");
-        model.transform.SetParent(root,false);
-        void Box(float x, float y, float z, float w, float h, float d, int color, float yaw = 0) =>
-            art.Box(x,y,z,w,h,d,color,yaw);
-        int coat = carcass ? 0x6a4a32 : 0x8a5a34;
-        int dark = carcass ? 0x4a3224 : 0x5c3a22;
-        Box(0,.62f,0,.42f,.38f,.92f,coat);
-        Box(0,.78f,.38f,.22f,.28f,.28f,coat);
-        Box(0,.92f,.58f,.2f,.18f,.28f,coat);
-        Box(0,.86f,.74f,.12f,.1f,.12f,dark);
-        Box(-.08f,1.04f,.52f,.05f,.16f,.08f,coat,-18);
-        Box(.08f,1.04f,.52f,.05f,.16f,.08f,coat,18);
-        Box(0,.7f,-.5f,.08f,.08f,.16f,0xd8c8a8);
-        foreach (float x in new[] { -.12f,.12f })
-        foreach (float z in new[] { -.28f,.28f })
-        {
-            if (carcass && x > 0 && z < 0) continue;
-            Box(x,.28f,z,.08f,.56f,.08f,dark);
-        }
-        if (!carcass)
-        {
-            Box(-.07f,1.18f,.5f,.04f,.22f,.04f,0xcbb892,-12);
-            Box(.07f,1.18f,.5f,.04f,.22f,.04f,0xcbb892,12);
-        }
-        if (hurt || carcass)
-        {
-            Box(.08f,.7f,.1f,.16f,.08f,.22f,WoodlandGore.Blood,12);
-            Box(-.1f,.58f,-.18f,.12f,.06f,.16f,WoodlandGore.Wet,-20);
-        }
-        art.Flush(model.transform,model.name);
+        var model = WoodlandFaunaRig.Build(art,root,0,carcass,hurt);
         if (carcass)
         {
             WoodlandGore.Pool(art,model.transform,1.05f);
@@ -111,32 +84,7 @@ sealed class WoodlandFauna
 
     GameObject BoarTemplate(bool carcass, bool hurt)
     {
-        var model = new GameObject(carcass ? "BoarCarcass" : hurt ? "BoarHurt" : "Boar");
-        model.transform.SetParent(root,false);
-        void Box(float x, float y, float z, float w, float h, float d, int color, float yaw = 0) =>
-            art.Box(x,y,z,w,h,d,color,yaw);
-        int coat = carcass ? 0x3a2a22 : 0x4a3428;
-        int dark = carcass ? 0x241812 : 0x2c1e16;
-        Box(0,.48f,0,.58f,.42f,.98f,coat);
-        Box(0,.58f,.42f,.32f,.3f,.32f,coat);
-        Box(0,.5f,.64f,.2f,.18f,.24f,dark);
-        Box(-.1f,.46f,.76f,.05f,.05f,.16f,0xd8c8a0,-18);
-        Box(.1f,.46f,.76f,.05f,.05f,.16f,0xd8c8a0,18);
-        Box(-.12f,.74f,.4f,.08f,.12f,.08f,coat,-22);
-        Box(.12f,.74f,.4f,.08f,.12f,.08f,coat,22);
-        Box(0,.5f,-.52f,.1f,.1f,.14f,dark);
-        foreach (float x in new[] { -.16f,.16f })
-        foreach (float z in new[] { -.3f,.3f })
-        {
-            if (carcass && x < 0 && z > 0) continue;
-            Box(x,.22f,z,.1f,.44f,.1f,dark);
-        }
-        if (hurt || carcass)
-        {
-            Box(.12f,.52f,.04f,.18f,.08f,.24f,WoodlandGore.Blood,-16);
-            Box(-.14f,.44f,-.2f,.14f,.06f,.18f,WoodlandGore.Wet,24);
-        }
-        art.Flush(model.transform,model.name);
+        var model = WoodlandFaunaRig.Build(art,root,WoodlandBoar.Kind,carcass,hurt);
         if (carcass)
         {
             WoodlandGore.Pool(art,model.transform,1.15f);
@@ -157,33 +105,7 @@ sealed class WoodlandFauna
 
     GameObject BunnyTemplate(bool carcass, bool hurt)
     {
-        var model = new GameObject(carcass ? "BunnyCarcass" : hurt ? "BunnyHurt" : "Bunny");
-        model.transform.SetParent(root,false);
-        void Box(float x, float y, float z, float w, float h, float d, int color, float yaw = 0) =>
-            art.Box(x,y,z,w,h,d,color,yaw);
-        int coat = carcass ? 0x8a7a68 : 0xb8a48c;
-        int dark = carcass ? 0x5c4e40 : 0x7a6854;
-        int pale = carcass ? 0xc8b8a4 : 0xe8dcc8;
-        Box(0,.22f,0,.22f,.2f,.34f,coat);
-        Box(0,.28f,.16f,.16f,.16f,.16f,coat);
-        Box(0,.26f,.26f,.1f,.08f,.1f,pale);
-        Box(-.05f,.46f,.14f,.04f,.22f,.05f,coat,-8);
-        Box(.05f,.46f,.14f,.04f,.22f,.05f,coat,8);
-        Box(-.05f,.48f,.14f,.025f,.16f,.02f,0xd8a0a0,-8);
-        Box(.05f,.48f,.14f,.025f,.16f,.02f,0xd8a0a0,8);
-        Box(0,.24f,-.2f,.08f,.08f,.08f,pale);
-        foreach (float x in new[] { -.07f,.07f })
-        foreach (float z in new[] { -.1f,.1f })
-        {
-            if (carcass && x > 0 && z < 0) continue;
-            Box(x,.08f,z,.05f,.16f,.06f,dark);
-        }
-        if (hurt || carcass)
-        {
-            Box(.06f,.24f,.02f,.1f,.05f,.12f,WoodlandGore.Blood,10);
-            Box(-.05f,.2f,-.08f,.08f,.04f,.1f,WoodlandGore.Wet,-16);
-        }
-        art.Flush(model.transform,model.name);
+        var model = WoodlandFaunaRig.Build(art,root,WoodlandBunny.Kind,carcass,hurt);
         if (carcass)
         {
             WoodlandGore.Pool(art,model.transform,.55f);
@@ -261,9 +183,12 @@ sealed class WoodlandFauna
         var figure = Object.Instantiate(Template(state.Kind,carcass,hurt),root,false).transform;
         figure.gameObject.SetActive(true);
         figure.position = state.Position;
+        var rig = WoodlandFaunaRig.Bind(figure,state.Kind);
+        rig?.Play(0f,0f,state,!carcass && hurt);
         return new Body {
-            Figure = figure, Fade = new WoodlandFade(figure.gameObject),
-            Hit = figure.GetComponent<CapsuleCollider>(), ShownHealth = Look(state)
+            Figure = figure, Fade = new WoodlandFade(figure.gameObject), Rig = rig,
+            Hit = figure.GetComponent<CapsuleCollider>(), ShownHealth = Look(state),
+            LastShown = state.Position
         };
     }
 
@@ -397,7 +322,13 @@ sealed class WoodlandFauna
                 continue;
             }
             body.Figure.gameObject.SetActive(true);
-            body.Figure.position = Vector3.Lerp(body.Figure.position,body.State.Position,1-Mathf.Exp(-14*Time.deltaTime));
+            float dt = Mathf.Max(Time.deltaTime,.0001f);
+            body.Figure.position = Vector3.Lerp(body.Figure.position,body.State.Position,1-Mathf.Exp(-14*dt));
+            var move = body.Figure.position-body.LastShown;
+            move.y = 0;
+            body.LastShown = body.Figure.position;
+            if (move.sqrMagnitude > 9f) body.Travel = 0;
+            else body.Travel = Mathf.Lerp(body.Travel,move.magnitude/dt,1-Mathf.Exp(-12*dt));
             if (body.Hit)
             {
                 bool carcass = body.State.Health == 0;
@@ -410,34 +341,9 @@ sealed class WoodlandFauna
                 body.Hit.height = Mathf.Max(height,radius*2);
                 body.Hit.center = new Vector3(0,body.Hit.height*.5f,0);
             }
-            if (body.State.Health == 0)
-                body.Figure.rotation = Quaternion.Euler(0,body.State.Yaw,78);
-            else if (body.State.Kind == WoodlandBoar.Kind)
-            {
-                bool rushing = body.State.Charging != 0;
-                float bob = rushing ? Mathf.Abs(Mathf.Sin(Time.time*14))*.07f : Mathf.Sin(Time.time*3)*.02f;
-                body.Figure.position += Vector3.up*bob;
-                float pitch = body.State.Charging == 1 ? 16 : body.State.Charging == 2 ? 10 : 0;
-                float flinch = body.State.Health < 100 ? Mathf.Sin(Time.time*18)*4 : 0;
-                body.Figure.rotation = Quaternion.Euler(pitch,body.State.Yaw+flinch,0);
-            }
-            else if (body.State.Kind == WoodlandBunny.Kind)
-            {
-                bool sprinting = body.State.Fleeing == 1;
-                bool fleeing = body.State.Fleeing != 0;
-                float hop = sprinting ? 16 : fleeing ? 9 : 3;
-                float bob = fleeing ? Mathf.Abs(Mathf.Sin(Time.time*hop))*(sprinting ? .09f : .05f) : Mathf.Sin(Time.time*3)*.015f;
-                body.Figure.position += Vector3.up*bob;
-                float flinch = body.State.Health < FullHealth(body.State.Kind) ? Mathf.Sin(Time.time*18)*6 : 0;
-                body.Figure.rotation = Quaternion.Euler(sprinting ? 8 : 0,body.State.Yaw+flinch,0);
-            }
-            else
-            {
-                float bob = body.State.Fleeing != 0 ? Mathf.Abs(Mathf.Sin(Time.time*11))*.06f : Mathf.Sin(Time.time*3)*.02f;
-                body.Figure.position += Vector3.up*bob;
-                float flinch = body.State.Health < 100 ? Mathf.Sin(Time.time*16)*5 : 0;
-                body.Figure.rotation = Quaternion.Euler(0,body.State.Yaw+flinch,0);
-            }
+            body.Figure.rotation = Quaternion.Euler(0,body.State.Yaw,0);
+            bool hurt = body.State.Health > 0 && body.State.Health < FullHealth(body.State.Kind);
+            body.Rig?.Play(dt,body.State.Health == 0 ? 0f : body.Travel,body.State,hurt);
         }
     }
 }

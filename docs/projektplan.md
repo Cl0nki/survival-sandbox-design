@@ -1,6 +1,6 @@
 # Survival Sandbox – Projektplan
 
-Stand: 28.12.2026. Dieses Dokument ist die gültige Planung. Was im Waldtest bereits gilt, ist die Regel. Spätere Biome, Durst und Temperatur kommen dazu. Ressourcen und Tiere sollen nachwachsen. Die Welt läuft weiter.
+Stand: 28.12.2026. Dieses Dokument ist die gültige Planung. Was im Waldtest bereits gilt, ist die Regel. Spätere Biome, Durst und Temperatur kommen dazu. Ressourcen und Tiere wachsen außerhalb der Flaggenflächen nach. Die Welt läuft weiter.
 
 Techniktest: [Waldtest](waldtest.md). Kameraprobe: [Grafiktest](grafiktest.md). Tasten: [Tastenbelegung](tastenbelegung.md).
 
@@ -72,11 +72,11 @@ Auf der Lichtung und im Wald liegen Stein und Äste. Wacholder liefert Fasern, H
 
 - Aufheben bis 2,5 m mit freier Sichtlinie. Wände, geschlossene Türen, Bäume, Felsen und Böden anderer Geschosse sperren.
 - 30 Rucksackplätze und 10 Hotbarplätze, ohne Gewichtslimit.
-- Stapel: 20 Nahrung oder Pfeile, 24 Patronen, 50 Rohstoffe, 5 Fackeln oder Verbände, 1 Werkzeug oder Waffe.
+- Stapel: 20 Nahrung oder Pfeile, 60 Kugeln, 50 Rohstoffe, 5 Fackeln oder Verbände, 1 Werkzeug oder Waffe.
 - Der Server schickt jedem Spieler nur das eigene Inventar.
 - Bei vollem Inventar bleibt ein Fund liegen.
 
-Ressourcen wachsen nach. Abgebaute Bäume, Felsen, Wurzeln, kleine Bäume, Sträucher, Pilze und lose Funde kehren zurück. Im aktuellen Waldtest fehlt diese Auffüllung noch.
+Ressourcen wachsen nach. Abgebaute Bäume, Felsen, Wurzeln, kleine Bäume, Sträucher, Pilze und lose Funde kehren zurück. Lose Funde und Beeren nach 8 Minuten, Steinpilze nach 12 Minuten, Wurzeln und kleine Bäume nach 10 Minuten, Bäume und Felsen nach 20 Minuten. In einer fertigen Flaggenfläche bleibt die Auffüllung aus, damit der Weg in den Wald weiter lohnt.
 
 ### Handwerk
 
@@ -94,7 +94,7 @@ Weitere Handrezepte: Fackel aus 1 Ast und 1 Faser.
 
 Abbau: Linksklick halten, Treffer durch Kollision in Blickrichtung. Ein Fels liefert 4 Stein, ein Baum 5 Holz, eine Holzwurzel 1 Holz. Ein kleiner Baum liefert zweimal je 1 Faser und 1 Ast. Der Restvorrat gilt für alle, bis die Stelle nachwächst.
 
-Werkbankrezepte: Verband aus 4 Fasern. Bogen aus 2 Holz und 2 Fasern. 1 Holz und 1 Faser ergeben 3 Pfeile. Jagdpistole aus 6 Stein, 2 Holz, 1 Stiel und 2 Fasern. 1 Stein und 1 Faser ergeben 4 Patronen. Jagdgewehr aus 8 Stein, 4 Holz, 1 Stiel und 3 Fasern. 2 Stein und 1 Faser ergeben 3 Gewehrpatronen.
+Werkbankrezepte: Verband aus 4 Fasern. Bogen aus 2 Holz und 2 Fasern. 1 Holz und 1 Faser ergeben 3 Pfeile. Jagdpistole aus 6 Stein, 2 Holz, 1 Stiel und 2 Fasern. 2 Stein und 1 Faser ergeben ein leeres Pistolenmagazin. 1 Stein und 1 Faser ergeben 4 Patronen. Jagdgewehr aus 8 Stein, 4 Holz, 1 Stiel und 3 Fasern. 3 Stein und 1 Faser ergeben ein leeres Gewehrmagazin. 2 Stein und 1 Faser ergeben 3 Gewehrpatronen. Patronen auf ein Magazin legen füllt es.
 
 Lagerfeuer, großes Lagerfeuer und Grill brauchen Holz und Anzünden. Ein Holz brennt 60 Sekunden. Beeren, Pilze und Fleisch garen in 8 Sekunden. Der Hochofen steht, Schmelzen und Brennen fehlen noch.
 
@@ -116,11 +116,13 @@ Nahkampf: Reichweite 2,6 m, Speer 3,4 m, Abstand 0,65 s. Schaden: Axt 34 %, Spee
 
 Bogen: Zug 0,48 s, Schuss ab etwa einem Fünftel. Abschuss 14 bis 38 m/s, gerader Flug ohne Fall, 50 % Schaden, ein Pfeil je Schuss.
 
-Jagdpistole: Magazin 8, helle Leuchtspur mit 112 m/s, ohne Fall, 55 % Schaden, Mündungsfeuer und Rauch am Lauf. **R** lädt nach. Leeres Magazin klickt.
+Jagdpistole: Magazin 8, helle Leuchtspur mit 112 m/s, ohne Fall, 55 % Schaden, Mündungsfeuer und Rauch am Lauf. **R** wechselt ein Magazin. Leeres Magazin klickt.
 
-Jagdgewehr: Magazin 5, Repetierer, längere helle Leuchtspur mit 240 m/s, ohne Fall, 92 % Schaden, 1,15 s zwischen den Schüssen, größeres Mündungsfeuer und Rauch. **R** lädt nach. Leeres Magazin klickt.
+Jagdgewehr: Magazin 5, Repetierer, längere helle Leuchtspur mit 240 m/s, ohne Fall, 92 % Schaden, 1,15 s zwischen den Schüssen, größeres Mündungsfeuer und Rauch. **R** wechselt ein Magazin. Leeres Magazin klickt.
 
-Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, Lochwänden für die Waffen und einer vollen Kiste je Munitionstyp. Start mit `.\tools\range.ps1`. Hunger steht still. Dieselbe Kamera wie im Wald. Die zusätzlichen Waffen aus dem lokalen Paket hängen nur dort und sind noch nicht herstellbar.
+Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, einer Reihe Lochwände mit je zwei oder drei Waffen in realer Länge, Magazinen als eigenen Wandstücken und einer vollen Kiste je Munitionstyp samt Magazinen. Die Kisten tragen den Namen ihres Kalibers. Start mit `.\tools\range.ps1`. Hunger steht still. Dieselbe Kamera wie im Wald. Die zusätzlichen Waffen aus dem lokalen Paket hängen nur dort und sind noch nicht herstellbar.
+
+Tierweide: eigene lokale Karte zum Prüfen von Reh, Wildschwein und Hase. Start mit `.\tools\fauna.ps1`. Offenes Gras, drei Tiere je Art in Blickrichtung, Hunger steht still, kein Weltspeicher. Dieselbe Kamera und dieselbe Jagd wie im Wald.
 
 Tiere im ersten Biom:
 
@@ -128,7 +130,7 @@ Tiere im ersten Biom:
 - Wildschwein: greift an und stürmt geradeaus, 5 Fleisch, fünf Axttreffer, Ansturm 28 % Schaden.
 - Hase: drei schnelle Sprints, danach langsame Flucht, 2 Fleisch, zwei Axttreffer.
 
-Kadaver werden mit dem Steinwerkzeug zerlegt. Tiere kehren zurück, nachdem sie erlegt und zerlegt sind oder nachdem ein Gebiet geleert wurde. Im aktuellen Waldtest bleiben sie nach dem Zerlegen weg.
+Kadaver werden mit dem Steinwerkzeug zerlegt. Tiere kehren 12 Minuten nach dem Zerlegen zurück, sofern der Platz nicht in einer fertigen Flaggenfläche liegt. Neue Tiere erscheinen ebenfalls nicht in beanspruchten Flächen.
 
 Wölfe und Nexus fehlen noch. Spieler können sich mit Nahkampf, Bogen, Pistole und Jagdgewehr treffen.
 
@@ -169,14 +171,12 @@ Zurückgestellte Meshes bleiben für spätere Deko und weitere Teile erhalten, d
 
 ## Was schon spielbar ist
 
-Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben startet mit `.\tools\range.ps1`.
+Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben startet mit `.\tools\range.ps1`. Die Tierweide startet mit `.\tools\fauna.ps1`.
 
-Start: `.\tools\woodland.ps1 -Play`. Schießstand: `.\tools\range.ps1`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
+Start: `.\tools\woodland.ps1 -Play`. Schießstand: `.\tools\range.ps1`. Tierweide: `.\tools\fauna.ps1`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
 
 ## Beschlossen, im Waldtest noch offen
 
-- Ressourcen wachsen nach.
-- Tiere kehren zurück.
 - Die Welt läuft weiter, auch nach einer Serverpause.
 - Durst und Temperatur kommen später.
 - Weitere Biome nach dem Wald.

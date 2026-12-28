@@ -21,14 +21,16 @@ public sealed class WoodlandWorld
     readonly Dictionary<Collider,int> obstacleColliders = new();
     readonly Dictionary<Vector2Int,List<int>> obstacleIds = new();
     public readonly uint Signature;
-    public readonly bool Range;
+    public readonly bool Range, Fauna;
+    public bool OpenYard => Range || Fauna;
     public WoodlandRange Yard { get; private set; }
     public WoodlandLayout Layout => layout;
 
-    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false)
+    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool fauna = false)
     {
         this.layout = layout;
         Range = range;
+        Fauna = fauna;
         root = new GameObject("Woodland").transform;
         data = new TerrainData {
             heightmapResolution = WoodlandLayout.Resolution,
@@ -36,6 +38,7 @@ public sealed class WoodlandWorld
         };
         data.SetHeights(0, 0, layout.Heights(out Signature));
         if (range) Signature ^= 0x52414E47;
+        if (fauna) Signature ^= 0x4641554E;
         var origin = new Vector3(-layout.TerrainSize * .5f, 0, -layout.TerrainSize * .5f);
         if (server)
         {
@@ -69,6 +72,12 @@ public sealed class WoodlandWorld
             DrawBoundary();
             return;
         }
+        if (fauna)
+        {
+            PaintFaunaGround();
+            DrawBoundary();
+            return;
+        }
         foliage = new WoodlandFoliage(Populate);
         art = new YardGeometry(natureOnly: true, emitInstance: foliage.Add);
         habitat = new WoodlandHabitat(layout,data,art,foliage,Ground);
@@ -95,6 +104,33 @@ public sealed class WoodlandWorld
             new Vector3(-edge,-edge,0), new Vector3(-edge,edge,0),
             new Vector3(edge,edge,0), new Vector3(edge,-edge,0)
         });
+    }
+
+    void PaintFaunaGround()
+    {
+        const int n = 64;
+        var texture = new Texture2D(n,n,TextureFormat.RGB24,true);
+        var pixels = new Color32[n*n];
+        var grass = new Color32(92,118,62,255);
+        var fleck = new Color32(78,104,52,255);
+        for (int i=0; i<pixels.Length; i++)
+            pixels[i] = (i*17+i/n*13)%7 == 0 ? fleck : grass;
+        texture.SetPixels32(pixels);
+        texture.Apply(true,true);
+        data.terrainLayers = new[] {
+            new TerrainLayer {
+                diffuseTexture = texture,
+                tileSize = new Vector2(4.2f,4.2f),
+                smoothness = 0,
+                metallic = 0
+            }
+        };
+        data.alphamapResolution = 32;
+        var weights = new float[32,32,1];
+        for (int z=0; z<32; z++)
+        for (int x=0; x<32; x++)
+            weights[z,x,0] = 1;
+        data.SetAlphamaps(0,0,weights);
     }
 
     void PaintRangeGround()
@@ -219,6 +255,12 @@ public sealed class WoodlandWorld
             spawn.y = Ground(spawn.x,spawn.z)+.08f;
             return spawn;
         }
+        if (Fauna)
+        {
+            var spawn = WoodlandFaunaYard.Spawn(slot);
+            spawn.y = Ground(spawn.x,spawn.z)+.08f;
+            return spawn;
+        }
         float x = slot == 0 ? -1.5f : 1.5f;
         return new Vector3(x, Ground(x,layout.ClearingZ) + .08f, layout.ClearingZ);
     }
@@ -232,6 +274,21 @@ public sealed class WoodlandWorld
         {
             collider.enabled = false;
             obstacleColliders.Remove(collider);
+        }
+        foliage?.Rebuild(change.Cell);
+    }
+
+    public void RestoreObstacle(WoodlandWire.RestoredObstacle change)
+    {
+        if (!cleared.Remove(change.Id)) return;
+        if (collision.ContainsKey(change.Cell))
+        {
+            foreach (int id in obstacleIds[change.Cell])
+                if (obstacles.Remove(id,out var collider)) obstacleColliders.Remove(collider);
+            obstacleIds.Remove(change.Cell);
+            Destroy(collision[change.Cell]);
+            collision.Remove(change.Cell);
+            Populate(change.Cell,null,art != null);
         }
         foliage?.Rebuild(change.Cell);
     }
@@ -295,7 +352,7 @@ public sealed class WoodlandWorld
             collision.Add(key,group);
             obstacleIds.Add(key,new List<int>());
         }
-        if (Range) return;
+        if (OpenYard) return;
         // Keep the original scatter and fill the woods with a jittered second
         // layer. One candidate per ~5 m square avoids bunching all the new trunks.
         const int original = 100, grid = 6;

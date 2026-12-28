@@ -56,7 +56,23 @@ def stick(x, y, u, v, w, dark=False):
 
 ICONS = ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB","CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug")
 
+MESH_ICONS = {
+    "Pistol","Bullet","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver",
+    "ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg",
+    "SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper",
+    "PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB",
+    "CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545",
+    "Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov",
+    "C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545",
+    "Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug","MagPistol","MagRifle",
+    "MagArmyPistol","MagCivilianPistol","MagPolicePistol","MagAssaultShotgun","MagArmySmg","MagPoliceSmg",
+    "MagSpecialSmg","MagTacticalSmg","MagRifle545","MagRifle556","MagRifle939","MagBullpup",
+    "MagArmySniper","MagPoliceSniper","MagPrecisionSniper","MagHeavySniper",
+}
+
 for name in ICONS:
+    if name in MESH_ICONS:
+        continue
     art = Image.new("RGBA",(400,400))
     brush = ImageDraw.Draw(art)
     if name == "Pebble":
