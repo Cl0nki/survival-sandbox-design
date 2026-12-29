@@ -56,6 +56,12 @@ public static class WoodlandBuild
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception($"{target}: {report.summary.result}");
+            if (target == StandaloneBuildSubtarget.Player)
+            {
+                string exe = Path.GetFullPath($"Builds/Woodland/{path}.exe");
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe),"build-stamp.txt"),
+                    DateTime.Now.ToString("dd.MM.yyyy HH:mm"));
+            }
         }
         finally { PlayerSettings.productName = previous; }
     }

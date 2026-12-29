@@ -267,6 +267,14 @@
     border-radius: 10px;
 }
 .meters { left: 22px; bottom: 22px; width: 208px; padding: 4px 13px 13px 13px; }
+.build-stamp {
+    position: absolute;
+    top: 16px;
+    right: 22px;
+    color: rgba(232, 228, 214, 0.78);
+    font-size: 13px;
+    -unity-text-align: middle-right;
+}
 .meters.compact { bottom: 104px; }
 .meter-heading {
     flex-direction: row;
@@ -766,17 +774,39 @@
     background-color: #0b100e;
     color: #fafafa;
 }
-.start-panel {
+.start-title-page, .start-maps-page {
     position: absolute;
     left: 0;
     top: 0;
+    right: 0;
     bottom: 0;
+    background-color: #0b100e;
+}
+.start-title-page {
+    flex-direction: row;
+}
+.start-title-nav {
     width: 460px;
-    padding: 80px 0 48px 76px;
+    padding: 0 0 48px 76px;
     justify-content: center;
-    background-color: rgba(8, 12, 10, 0.72);
+    background-color: #101412;
     border-right-width: 1px;
-    border-right-color: rgba(224, 177, 90, 0.2);
+    border-right-color: rgba(224, 177, 90, 0.22);
+}
+.start-title-main {
+    flex-grow: 1;
+    padding: 0 80px 48px 72px;
+    justify-content: center;
+}
+.start-title-lead {
+    margin: 0;
+    max-width: 520px;
+    color: #9aa3aa;
+    font-size: 16px;
+    white-space: normal;
+}
+.start-maps-page {
+    flex-direction: column;
 }
 .start-kicker {
     margin: 0 0 10px 0;
@@ -826,4 +856,134 @@
     min-height: 22px;
     color: #d7e4d2;
     font-size: 14px;
+}
+.start-maps-page .start-status, .start-maps-page .start-hint {
+    margin-left: 0;
+    margin-right: 0;
+}
+.start-maps-body {
+    flex-direction: row;
+    flex-grow: 1;
+}
+.start-lobby-maps {
+    width: 560px;
+    padding: 48px 36px 24px 56px;
+    background-color: #101412;
+    border-right-width: 1px;
+    border-right-color: rgba(224, 177, 90, 0.2);
+}
+.start-lobby-side {
+    flex-grow: 1;
+    padding: 118px 64px 24px 72px;
+    justify-content: flex-start;
+}
+.start-options {
+    margin: 0 0 18px 0;
+    color: #8e949e;
+    font-size: 16px;
+}
+.start-lobby-title {
+    margin: 0 0 22px 0;
+    color: #f7f7f5;
+    font-size: 28px;
+    -unity-font-style: bold;
+}
+.start-maps-page .start-title { font-size: 34px; margin-bottom: 4px; }
+.start-maps-page .start-by { margin-bottom: 18px; }
+.start-maps-foot {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 28px 22px 28px;
+}
+.start-action {
+    min-width: 112px;
+    margin: 0;
+    padding: 10px 22px;
+    color: #f4f1ea;
+    font-size: 18px;
+    -unity-text-align: middle-center;
+    background-color: #141816;
+    border-width: 1px;
+    border-color: rgba(224, 177, 90, 0.7);
+}
+.start-action.hovered {
+    color: #ffe7b0;
+    background-color: rgba(224, 177, 90, 0.14);
+    border-color: #e0b15a;
+}
+.start-action.off {
+    color: #6e747c;
+    border-color: rgba(255,255,255,0.12);
+}
+.start-maps {
+    margin: 0;
+}
+.start-map {
+    flex-direction: column;
+    margin: 0 0 8px 0;
+    padding: 10px 14px 10px 16px;
+    border-left-width: 3px;
+    border-left-color: rgba(0,0,0,0);
+    background-color: rgba(255,255,255,0.03);
+}
+.start-map.selected, .start-map.hovered {
+    background-color: rgba(224, 177, 90, 0.12);
+    border-left-color: #e0b15a;
+}
+.start-map-title {
+    margin: 0;
+    color: #f4f1ea;
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+.start-map.selected .start-map-title { color: #ffe7b0; }
+.start-map-copy {
+    margin: 2px 0 0 0;
+    color: #9aa3aa;
+    font-size: 13px;
+    white-space: normal;
+}
+.start-field {
+    flex-direction: row;
+    align-items: center;
+    width: 280px;
+    margin: 0 0 8px 0;
+    padding: 8px 12px;
+    background-color: rgba(255,255,255,0.04);
+    border-width: 1px;
+    border-color: rgba(255,255,255,0.08);
+}
+.start-field.focused, .start-field.hovered {
+    border-color: rgba(224, 177, 90, 0.55);
+}
+.start-field-title {
+    width: 72px;
+    margin: 0;
+    color: #9aa3aa;
+    font-size: 14px;
+}
+.start-field-value {
+    margin: 0;
+    color: #f7f7f5;
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+.start-windows {
+    flex-direction: row;
+    margin: 8px 0 16px 0;
+}
+.start-chip {
+    margin: 0 8px 0 0;
+    padding: 8px 14px;
+    color: #d7dbe0;
+    font-size: 15px;
+    background-color: rgba(255,255,255,0.04);
+    border-width: 1px;
+    border-color: rgba(255,255,255,0.08);
+}
+.start-chip.selected, .start-chip.hovered {
+    color: #ffe7b0;
+    background-color: rgba(224, 177, 90, 0.12);
+    border-color: rgba(224, 177, 90, 0.45);
 }

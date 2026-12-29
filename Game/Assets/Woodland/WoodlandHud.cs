@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Pose = WoodlandWire.Pose;
@@ -51,6 +52,7 @@ sealed class WoodlandHud
         food = new Meter(meters,"Sättigung","food");
         stamina = new Meter(meters,"Ausdauer","stamina");
         ammo = Add<Label>(meters,"ammo");
+        Add<Label>(layer,"build-stamp").text = BuildStamp();
         marker = Add<VisualElement>(layer,"loot-marker");
         pointer = Add<VisualElement>(marker,"bearing");
         Add<VisualElement>(pointer,"arrow");
@@ -153,5 +155,27 @@ sealed class WoodlandHud
         }
         float bearing = Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg-yaw;
         pointer.style.rotate = new Rotate(Angle.Degrees(bearing));
+    }
+
+    static string BuildStamp()
+    {
+        try
+        {
+            string folder = Path.GetDirectoryName(Application.dataPath);
+            string file = Path.Combine(folder,"build-stamp.txt");
+            if (File.Exists(file))
+            {
+                string text = File.ReadAllText(file).Trim();
+                if (text.Length > 0) return text;
+            }
+            string exe = Path.Combine(folder,"Woodland.exe");
+            if (File.Exists(exe)) return File.GetLastWriteTime(exe).ToString("dd.MM.yyyy HH:mm");
+        }
+        catch (System.Exception) {}
+#if UNITY_EDITOR
+        return "Editor";
+#else
+        return "";
+#endif
     }
 }
