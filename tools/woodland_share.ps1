@@ -36,7 +36,7 @@ if ($LASTEXITCODE -or !(Test-Path $startExe)) { throw 'Start.exe konnte nicht er
 @'
 Nexus Woodland – Testfassung
 
-Start.exe öffnet das Spiel. Dort die Karte wählen: Waldwelt, Schießstand, Tierweide, Grasland oder Ebene. Unity ist dafür nicht nötig.
+Start.exe öffnet das Spiel. Dort die Karte wählen: Survival, Schießstand, Grasland, Waldwelt oder Ebene. Unity ist dafür nicht nötig.
 Esc schließt das Spiel. Der lokale Server beendet sich danach selbst.
 
 Bauen verbraucht Material. Pläne setzt du mit B, zahlst mit F und brichst mit X ab.

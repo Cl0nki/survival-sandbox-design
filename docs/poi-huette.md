@@ -1,6 +1,6 @@
 # POI 01 – Verlassene Waldhütte
 
-Die Hütte ist fest in der Waldwelt platziert, 32 m östlich und 20 m nördlich der Startlichtung. Die Sonderkarten (Schießstand, Tierweide und Grasland) bleiben unverändert.
+Die Hütte ist fest in der Waldwelt und auf Survival platziert, 32 m östlich und 20 m nördlich der Startlichtung. Die Sonderkarten (Schießstand, Grasland und Ebene) bleiben unverändert.
 
 - 4,8 × 4 m Innenfläche, niedriger Holzboden und offene Veranda.
 - Freier südlicher Eingang, zwei Fenster, geneigtes Blechdach.

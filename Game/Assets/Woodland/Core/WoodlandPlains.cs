@@ -36,6 +36,8 @@ public static class WoodlandPlains
     }
 
     static int readySeed = int.MinValue, readySize;
+    static bool readySurvival;
+    static WoodlandLayout readyLayout;
     static float binOrigin;
     static int binCount;
     static readonly List<Copse> copses = new();
@@ -56,6 +58,7 @@ public static class WoodlandPlains
         foreach (int index in Bin(copseBins,x,z))
         {
             var copse = copses[index];
+            if (!WoodlandSurvivalMap.PlainsFeature(layout,copse.Center.x,copse.Center.y)) continue;
             cover = Mathf.Max(cover,GroveCover(copse.Center,copse.Radius,x,z));
         }
         return cover * SpawnClear(x,z);
@@ -75,16 +78,10 @@ public static class WoodlandPlains
         EachLone(layout,cellX,cellZ,cell,plant);
     }
 
-    public static float TallGrassAt(WoodlandLayout layout, float x, float z)
-    {
-        if (!OnPlains(layout,x,z,2f)) return 0;
-        return 1-LakeAt(layout,x,z);
-    }
-
     public static bool OnPlains(WoodlandLayout layout, float x, float z, float inset = 0f)
     {
         float rim = layout.TerrainSize*.5f - inset;
-        return Mathf.Abs(x) <= rim && Mathf.Abs(z) <= rim;
+        return Mathf.Abs(x) <= rim && Mathf.Abs(z) <= rim && WoodlandSurvivalMap.PlainsFeature(layout,x,z);
     }
 
     public static Vector2 Ahead(float dist, float side)
@@ -113,6 +110,7 @@ public static class WoodlandPlains
         foreach (int index in Bin(rockBins,x,z))
         {
             var rock = rocks[index];
+            if (!WoodlandSurvivalMap.PlainsFeature(layout,rock.Point.x,rock.Point.y)) continue;
             if (HitsRock(rock.Point,rock.Scale,rock.Form,x,z,pad)) return true;
         }
         return false;
@@ -124,6 +122,7 @@ public static class WoodlandPlains
         for (int i=0; i<lakes.Count; i++)
         {
             var lake = lakes[i];
+            if (!WoodlandSurvivalMap.PlainsFeature(layout,lake.X,lake.Z)) continue;
             visit(lake.X,lake.Z,lake.Radius,lake.Depth);
         }
     }
@@ -165,9 +164,11 @@ public static class WoodlandPlains
 
     static void Ensure(WoodlandLayout layout)
     {
-        if (readySeed == layout.seed && readySize == layout.size && copses.Count > 0) return;
+        if (readySeed == layout.seed && readySize == layout.size && readySurvival == WoodlandSurvivalMap.On && copses.Count > 0) return;
         readySeed = layout.seed;
         readySize = layout.size;
+        readySurvival = WoodlandSurvivalMap.On;
+        readyLayout = layout;
         copses.Clear();
         lakes.Clear();
         rocks.Clear();
@@ -302,10 +303,20 @@ public static class WoodlandPlains
         var bucket = lakeBins.Length == 0 ? null : Bin(lakeBins,x,z);
         if (bucket == null)
         {
-            for (int i=0; i<lakes.Count; i++) cover = Mathf.Max(cover,LakeCoverAt(lakes[i],x,z));
+            for (int i=0; i<lakes.Count; i++)
+            {
+                var lake = lakes[i];
+                if (WoodlandSurvivalMap.On && readyLayout != null && !WoodlandSurvivalMap.PlainsFeature(readyLayout,lake.X,lake.Z)) continue;
+                cover = Mathf.Max(cover,LakeCoverAt(lake,x,z));
+            }
             return cover;
         }
-        foreach (int index in bucket) cover = Mathf.Max(cover,LakeCoverAt(lakes[index],x,z));
+        foreach (int index in bucket)
+        {
+            var lake = lakes[index];
+            if (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.PlainsFeature(readyLayout,lake.X,lake.Z)) continue;
+            cover = Mathf.Max(cover,LakeCoverAt(lake,x,z));
+        }
         return cover;
     }
 
@@ -324,6 +335,7 @@ public static class WoodlandPlains
 
     static float SpawnClear(float x, float z)
     {
+        if (WoodlandSurvivalMap.On) return 1f;
         var spawn = Spawn(0);
         float dx = x-spawn.x, dz = z-spawn.z;
         return Mathf.SmoothStep(0,1,(Mathf.Sqrt(dx*dx+dz*dz)-SpawnKeep)/10f);

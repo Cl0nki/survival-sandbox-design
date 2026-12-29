@@ -441,7 +441,7 @@ sealed class WoodlandResources
     {
         if (patch.Stoned) return;
         WoodlandStones.Each(layout,key.x,key.y,WoodlandWorld.Cell,
-            (x,z) => world.HidesRoot(x,z) || layout.EdgeDistance(x,z) < 1,
+            (x,z) => world.HidesRoot(x,z) || layout.EdgeDistance(x,z) < 1 || WoodlandSurvivalMap.Water(layout,x,z),
             (x,z,_,_) =>
             {
                 var point = new Vector3(x,world.Ground(x,z),z);
@@ -462,7 +462,8 @@ sealed class WoodlandResources
             float x = WoodlandWorld.Cell*(key.x+(float)random.NextDouble());
             float z = WoodlandWorld.Cell*(key.y+(float)random.NextDouble());
             if (layout.EdgeDistance(x,z)<1 || world.PoiReserved(x,z) ||
-                (Mathf.Abs(x)<10 && Mathf.Abs(z-layout.ClearingZ)<7)) continue;
+                (Mathf.Abs(x)<10 && Mathf.Abs(z-layout.ClearingZ)<7) ||
+                WoodlandSurvivalMap.Water(layout,x,z)) continue;
             var point = new Vector3(x,world.Ground(x,z),z);
             if (covered != null && covered(point) || Crowded(patch,point)) continue;
             int roll = random.Next(10);

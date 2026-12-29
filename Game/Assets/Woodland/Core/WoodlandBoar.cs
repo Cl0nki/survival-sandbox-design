@@ -394,7 +394,7 @@ public sealed class WoodlandSounder
     bool Place(float x, float z, Func<float,float,float> ground, Func<Vector3,bool> occupied,
         Func<Vector3,bool> claimed)
     {
-        if (layout.EdgeDistance(x,z) < 4 || layout.CanopyAt(x,z) < .35f) return false;
+        if (!WoodlandSurvivalMap.FaunaFits(layout,x,z,.35f)) return false;
         var point = new Vector3(x,ground(x,z),z);
         if (occupied != null && occupied(point)) return false;
         if (claimed != null && claimed(point)) return false;

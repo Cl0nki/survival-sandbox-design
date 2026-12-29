@@ -274,8 +274,9 @@ sealed class WoodlandCraftUI
             Show(need.Root,true);
             need.Icon.image = pictures[(int)kind];
             int owned = have[(int)kind];
-            bool ok = owned >= needed;
-            need.Count.text = keep && ok ? "bleibt" : $"{owned}/{needed}";
+            bool free = !keep && !WoodlandBuildCatalog.ChargeMaterials;
+            bool ok = free || owned >= needed;
+            need.Count.text = keep && ok ? "bleibt" : free ? "kostenlos" : $"{owned}/{needed}";
             need.Count.style.color = keep && ok ? Kept : ok ? Enough : Short;
         }
         foreach (var cost in card.Recipe.Costs) Put(cost.Kind,cost.Amount,false);
@@ -307,11 +308,12 @@ sealed class WoodlandCraftUI
         {
             var queued = recipes.FindAny((int)item);
             if (item == recipe.Output) stack -= queued?.Yield ?? 1;
-            if (queued == null) continue;
+            if (queued == null || !WoodlandBuildCatalog.ChargeMaterials) continue;
             foreach (var part in queued.Costs)
                 if (part.Kind == recipe.Output) stack += part.Amount;
         }
         int room = Mathf.Min(stack/yield,QueueSlots-queue.Count);
+        if (WoodlandBuildCatalog.ChargeMaterials)
         foreach (var cost in recipe.Costs)
         {
             int left = have[(int)cost.Kind];

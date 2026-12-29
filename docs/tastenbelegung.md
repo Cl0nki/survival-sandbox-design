@@ -77,6 +77,6 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 
 | Taste | Aktion |
 | --- | --- |
-| **F1** | Debug-Anzeige: Position, Weltzeit, Kameraausrichtung und Weltkarte unten rechts. In einer lokalen Sitzung zusätzlich Tag/Nacht und Bauressourcen an oder aus |
+| **F1** | Debug-Anzeige mit Weltkarte unten rechts. In einer lokalen Sitzung zusätzlich Tageszeit, Ressourcen, Bewegungsgeschwindigkeit und Spawn Item |
 | **F2** | In einer lokalen Sitzung Axt, Steinwerkzeug, Speer, Bogen, 20 Pfeile, Jagdpistole, zwei volle Pistolenmagazine, 60 Patronen, Jagdgewehr, zwei volle Gewehrmagazine und 60 Gewehrpatronen nachlegen, soweit sie fehlen |
 | **F11** | Fenster und Vollbild wechseln |

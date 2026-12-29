@@ -215,7 +215,7 @@ sealed class WoodlandBagUI
         prompt = Add<Label>(layer,"prompt");
         hoverName = Add<Label>(layer,"item-tip");
         Hud = new WoodlandHud(layer);
-        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,() => Request(BagAction.FarmCheat),world.Meadow,world.Plains,world.Hut != null,world.Range);
+        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,item => Request(BagAction.Spawn,(int)item),world.Meadow,world.Plains,world.Hut != null,world.Range,world.Survival);
         Show(prompt,false);
         Show(hoverName,false);
         Show(cells[Cursor],false);
@@ -374,6 +374,11 @@ sealed class WoodlandBagUI
             else if (state.Result == BagResult.AccessoryOccupied) accessoryStatus.text = "Zubehör zuerst entfernen";
         }
         PaintHoverName();
+    }
+
+    public void RefreshCraft()
+    {
+        if (State.Slots != null && State.Slots.Length > 0) craft.Accept(State);
     }
 
     bool IsWeaponSlot(int index) => index >= 0 && index < Size && index < State.Slots.Length &&

@@ -64,35 +64,43 @@ sealed class WoodlandHabitat
         };
     }
 
+    public TerrainLayer[] Layers() => new[] {
+        Layer(0x876e4f,0x584b35), // worn earth
+        Layer(0x554f36,0x393b2b), // fallen needles
+        Layer(0x4a5b3d,0x354830), // dark moss from the forest reference
+        Layer(0x647b43,0x475d35)  // sunlit moss
+    };
+
+    public void Sample(float px, float pz, float[] dest, int offset)
+    {
+        var hut = WoodlandPoi.HutCentre(layout);
+        float moss = Moss(px,pz), grove = Cover(px,pz);
+        float track = SmoothStep(1,0,(Trail(px,pz) + .65f*(moss-.5f) + .35f)/1.45f);
+        float verge = Max(Abs(px-hut.x)-WoodlandPoi.ReserveX,Abs(pz-hut.y)-WoodlandPoi.ReserveZ);
+        track = Max(track,1-SmoothStep(0,1,verge/1.4f));
+        float canopy = WoodlandSurvivalMap.On ? WoodlandSurvivalMap.ForestCanopy(layout,px,pz) : layout.CanopyAt(px,pz);
+        float duff = SmoothStep(0,.38f,(moss + grove*.7f - .68f)/.54f);
+        float green = Lerp(.60f,.04f,canopy) + (.5f-grove)*.52f + (.5f-moss)*.24f;
+        green = Clamp01(green);
+        dest[offset] = track;
+        dest[offset+1] = (1-track)*duff;
+        dest[offset+2] = (1-track)*(1-duff)*(1-green);
+        dest[offset+3] = (1-track)*(1-duff)*green;
+    }
+
     public void Paint()
     {
         int n = layout.size > 2000 ? 2048 : 1024;
         terrain.alphamapResolution = n;
-        terrain.terrainLayers = new[] {
-            Layer(0x876e4f,0x584b35), // worn earth
-            Layer(0x554f36,0x393b2b), // fallen needles
-            Layer(0x4a5b3d,0x354830), // dark moss from the forest reference
-            Layer(0x647b43,0x475d35)  // sunlit moss
-        };
+        terrain.terrainLayers = Layers();
         var weights = new float[n,n,4];
         float spacing = (float)layout.TerrainSize/n, start = spacing*.5f - layout.TerrainSize*.5f;
-        var hut = WoodlandPoi.HutCentre(layout);
+        var sample = new float[4];
         for (int z=0; z<n; z++)
         for (int x=0; x<n; x++)
         {
-            float px = start + x*spacing, pz = start + z*spacing;
-            float moss = Moss(px,pz), grove = Cover(px,pz);
-            float track = SmoothStep(1,0,(Trail(px,pz) + .65f*(moss-.5f) + .35f)/1.45f);
-            float verge = Max(Abs(px-hut.x)-WoodlandPoi.ReserveX,Abs(pz-hut.y)-WoodlandPoi.ReserveZ);
-            track = Max(track,1-SmoothStep(0,1,verge/1.4f));
-            float canopy = layout.CanopyAt(px,pz);
-            float duff = SmoothStep(0,.38f,(moss + grove*.7f - .68f)/.54f);
-            float green = Lerp(.60f,.04f,canopy) + (.5f-grove)*.52f + (.5f-moss)*.24f;
-            green = Clamp01(green);
-            weights[z,x,0] = track;
-            weights[z,x,1] = (1-track)*duff;
-            weights[z,x,2] = (1-track)*(1-duff)*(1-green);
-            weights[z,x,3] = (1-track)*(1-duff)*green;
+            Sample(start + x*spacing, start + z*spacing, sample, 0);
+            for (int i=0; i<4; i++) weights[z,x,i] = sample[i];
         }
         terrain.SetAlphamaps(0,0,weights);
     }
@@ -175,7 +183,8 @@ sealed class WoodlandHabitat
     public void Populate(Vector2Int key, int cell, System.Collections.Generic.Dictionary<int,SiteData>.ValueCollection floors,
         System.Func<int,bool> gone = null)
     {
-        bool Covered(float x, float z) => WoodlandPoi.Reserved(layout,x,z) || WoodlandRoots.Hidden(layout,x,z,floors);
+        bool Covered(float x, float z) => WoodlandPoi.Reserved(layout,x,z) || WoodlandRoots.Hidden(layout,x,z,floors)
+            || (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.Forest(layout,x,z));
         var rng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x327af42d);
         float Next() => (float)rng.NextDouble();
         const float rock = WoodlandWorld.RockScale;
@@ -191,6 +200,7 @@ sealed class WoodlandHabitat
                 continue;
             }
             if (grove < .39f && verge > 2.4f && pick > .21f) continue;
+            if (WoodlandSurvivalMap.On && WoodlandSurvivalMap.ForestCanopy(layout,x,z) < .28f && pick > .21f) continue;
 
             float surface = ground(x,z);
             float y = surface-.04f;
@@ -233,7 +243,14 @@ sealed class WoodlandHabitat
             if (verge < .63f || (gap > Lerp(.64f,1,moss) && verge > 2.4f)) continue;
             float width = .95f+Next()*.38f, height = .58f+Next()*.49f;
             var rotation = Quaternion.Euler(0,Next()*360,0);
-            if (Covered(x,z)) continue;
+            if (WoodlandPoi.Reserved(layout,x,z) || WoodlandRoots.Hidden(layout,x,z,floors)) continue;
+            if (WoodlandSurvivalMap.On)
+            {
+                WoodlandSurvivalMap.Weights(layout,x,z,out float forestWeight,out _,out _);
+                if (!WoodlandSurvivalMap.GrassFits(forestWeight,x,z)) continue;
+                height *= Mathf.Lerp(.72f,1f,forestWeight);
+            }
+            else if (Covered(x,z)) continue;
             foliage.AddGrass(grass, moss > .51f || verge < 1.9f ? sunGrass : shadeGrass,
                 Matrix4x4.TRS(new(x,ground(x,z)-.045f,z),rotation,new(width,height,width)));
         }

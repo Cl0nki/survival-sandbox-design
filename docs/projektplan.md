@@ -8,7 +8,7 @@ Techniktest: [Waldtest](waldtest.md). Kameraprobe: [Grafiktest](grafiktest.md). 
 
 Eigenständiges PvPvE-Survival in einer persistenten Welt, erzeugt aus einem Seed. Der Spieler startet leer, mit Hunger ab dem Spawn. Essen heilt nicht. Es gibt keine sicheren Zonen. Baurecht ist exklusiv je Flagge. Zuerst kommt der Bauplan, dann das Material, später das Upgrade am selben Objekt.
 
-Das erste Biom ist der Wald. Wald begrenzt diese erste Karte auf allen Seiten. Der Einstieg liegt auf einer Lichtung. Das gemäßigte Grasland steht zuerst als eigene lokale Karte zum Gestalten. Weitere Biome folgen später in der Seed-Welt.
+Das erste Biom ist der Wald. Wald begrenzt diese erste Karte auf allen Seiten. Der Einstieg liegt auf einer Lichtung. Survival ist die Seed-Welt aus Wald, Grasland und Ebene. Grasland und Ebene bleiben zusätzlich eigene Gestaltungskarten. Weitere Biome folgen später.
 
 Nexus bleibt die spätere Bedrohung: Maschinen der abgezogenen Firma bewachen und betreiben ehemalige Standorte. Der Waldtest spielt bisher ohne Nexus.
 
@@ -122,11 +122,11 @@ Jagdgewehr: Magazin 5, Repetierer, längere helle Leuchtspur mit 240 m/s, ohne F
 
 Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, einer Reihe Lochwände mit je zwei oder drei Waffen in realer Länge, Magazinen als eigenen Wandstücken und einer vollen Kiste je Munitionstyp samt Magazinen. Die Kisten stehen in zwei Reihen an der linken Seite, mit einem Gang dazwischen. Die Kisten tragen den Namen ihres Kalibers. Start mit `.\tools\range.ps1`. Hunger steht still. Dieselbe Kamera wie im Wald. Die zusätzlichen Waffen aus dem lokalen Paket hängen nur dort und sind noch nicht herstellbar.
 
-Tierweide: eigene lokale Karte zum Prüfen von Reh, Wildschwein und Hase. Start mit `.\tools\fauna.ps1`. Offenes Gras, drei Tiere je Art in Blickrichtung, Hunger steht still, kein Weltspeicher. Dieselbe Kamera und dieselbe Jagd wie im Wald.
-
 Grasland: eigene lokale Karte für das gemäßigte Grasland. Start mit `.\tools\meadow.ps1`. Die ganze Karte ist eine grünere Wiese mit durchgehend hohem Gras, kleinen Oasen aus Eichen um einen Teich, vereinzelten Einzelbäumen und einzelnen Felsen. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald.
 
-Ebene: eigene lokale Karte zum Gestalten. Start mit `.\tools\plains.ps1`. Birken, Gras, dichtere große Felsen, Seen etwa fünfmal so groß und tiefer als die Graslandteiche. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald. Die Kantenlänge bleibt 1000 m.
+Ebene: eigene lokale Karte zum Gestalten. Start mit `.\tools\plains.ps1`. Birken, kurzes Gras mit vereinzelten Wildblumen, dichtere große Felsen, Seen etwa fünfmal so groß und tiefer als die Graslandteiche, ohne Schilf. Hohes Gras bleibt im Grasland. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald. Die Kantenlänge bleibt 1000 m.
+
+Survival: Seed-Welt aus Wald, Grasland und Ebene. Start mit `.\tools\survival.ps1`. Der Einstieg liegt auf der Waldlichtung mit Hütte und Lager. Grasland bringt hohes Gras, Eichen, Teiche und Schilf. Die Ebene bringt kurzes Gras, Birken, Blumen, große Steine und Seen ohne Schilf. Die Biomränder laufen unregelmäßig ineinander, der Waldrand öffnet sich wie eine Lichtung. Hunger, Sammeln, Bauen, Jagd, POIs und Weltspeicher gelten wie in der Waldwelt. Seed und Größe wie in der Waldwelt, Standard 2031 und 2000 m. Dieselbe Kamera wie im Wald.
 
 Tiere im ersten Biom:
 
@@ -175,13 +175,13 @@ Zurückgestellte Meshes bleiben für spätere Deko und weitere Teile erhalten, d
 
 ## Was schon spielbar ist
 
-Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben, die Tierweide, das Grasland und die Ebene sind eigene lokale Karten. Start über `Woodland.exe` im Projektstamm mit Kartenwahl im Client, oder weiter mit `.\tools\range.ps1`, `.\tools\fauna.ps1`, `.\tools\meadow.ps1` und `.\tools\plains.ps1`.
+Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Survival ist die Seed-Welt aus Wald, Grasland und Ebene. Der Schießstand mit drei Bahnen und Scheiben, das Grasland und die Ebene sind eigene lokale Karten. Start über `Woodland.exe` im Projektstamm mit Kartenwahl im Client, oder weiter mit `.\tools\survival.ps1`, `.\tools\range.ps1`, `.\tools\meadow.ps1` und `.\tools\plains.ps1`.
 
 Start: `Woodland.exe` im Projektstamm. **Spiel starten** öffnet die Kartenwahl im Client. Bauen von Vorschau oder Standard: `Build.cmd` oder `.\tools\woodland.ps1 -Build` bzw. `-BuildPreview`. Wald ohne Kartenwahl: `.\tools\woodland.ps1 -Play`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
 
 ## Beschlossen, im Waldtest noch offen
 
 - Durst und Temperatur kommen später.
-- Weitere Biome nach dem Wald. Das Grasland ist zuerst eine eigene Gestaltungskarte.
+- Weitere Biome nach Wald, Grasland und Ebene.
 - Nexus als spätere Bedrohung.
 - Hochofen mit Schmelzen.

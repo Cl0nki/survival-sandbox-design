@@ -55,8 +55,8 @@ public sealed class WoodlandServer
     readonly List<(int Slot, int Node, float Ready)> racks = new();
     readonly List<int> hidden = new();
     readonly NetworkManager net;
-    readonly bool smoke, local, range, fauna, meadow, plains;
-    bool Trial => range || fauna || meadow || plains;
+    readonly bool smoke, local, range, meadow, plains, survival;
+    bool Trial => range || meadow || plains;
     readonly string saveFolder;
     readonly List<(Vector3 point, float radius, Vector3 forward, float cone)> lights = new();
     readonly Dictionary<ulong,Hello> pending = new();
@@ -70,19 +70,19 @@ public sealed class WoodlandServer
     float sentClock = -1;
     float savedAt = -999;
 
-    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false, bool meadow = false, bool plains = false)
+    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool meadow = false, bool plains = false, bool survival = false)
     {
         this.net = net;
         this.layout = layout;
         this.smoke = smoke;
         this.local = local;
         this.range = range;
-        this.fauna = fauna;
         this.meadow = meadow;
         this.plains = plains;
+        this.survival = survival;
         this.saveFolder = saveFolder;
         WoodlandBuildCatalog.ChargeMaterials = true;
-        world = new WoodlandWorld(layout, true, range, fauna, meadow, plains);
+        world = new WoodlandWorld(layout, true, range, meadow, plains, survival);
         structures = new WoodlandStructures(world);
         var save = Trial || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
         resources = new WoodlandResources(world,layout,save == null && !Trial,Trial);
@@ -118,7 +118,6 @@ public sealed class WoodlandServer
             PlantRangeArms();
             Physics.SyncTransforms();
         }
-        if (fauna) WoodlandFaunaYard.Plant(herd,sounder,warren,world.Ground);
         sites.LostClaim += owner =>
         {
             foreach (var (id,player) in players)
@@ -177,6 +176,12 @@ public sealed class WoodlandServer
             {
                 if (!local) return;
                 SendBag(from,player,player.Bag.GardenKit(),default);
+                return;
+            }
+            if (msg.Action == BagAction.Spawn)
+            {
+                if (!local) return;
+                SendBag(from,player,player.Bag.Spawn((Item)msg.Index),default);
                 return;
             }
             if (msg.Action == BagAction.Close)
@@ -577,7 +582,7 @@ public sealed class WoodlandServer
         started = true;
         Send(net,id,new Welcome {
             Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature,
-            Range = (byte)(range ? 1 : fauna ? 2 : meadow ? 3 : plains ? 4 : 0)
+            Range = (byte)(range ? 1 : meadow ? 3 : plains ? 4 : survival ? 5 : 0)
         });
         Send(net,id,new Clock { Seconds = clock });
         SendCharge(id);
@@ -730,7 +735,7 @@ public sealed class WoodlandServer
         sites.TickPlants(Time.fixedDeltaTime);
         if (!range)
         {
-            if (!fauna && !meadow && !plains) RestockWilds();
+            if (!meadow && !plains) RestockWilds();
             TickDeer();
             TickBoars();
             TickBunnies();
@@ -1495,7 +1500,7 @@ public sealed class WoodlandServer
     {
         RefreshThreats();
         int before = herd.Deer.Count;
-        if (!fauna && !meadow && !plains)
+        if (!meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) herd.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (herd.Deer.Count != before) StreamCollision();
@@ -1505,7 +1510,7 @@ public sealed class WoodlandServer
     void TickBoars()
     {
         int before = sounder.Boars.Count;
-        if (!fauna && !meadow && !plains)
+        if (!meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,
                     p => world.PoiReserved(p.x,p.z,10) || Occupied(p),sites.Claimed);
@@ -1516,7 +1521,7 @@ public sealed class WoodlandServer
     void TickBunnies()
     {
         int before = warren.Bunnies.Count;
-        if (!fauna && !meadow && !plains)
+        if (!meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) warren.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (warren.Bunnies.Count != before) StreamCollision();

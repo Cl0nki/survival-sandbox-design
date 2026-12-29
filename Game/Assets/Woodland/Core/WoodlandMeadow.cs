@@ -17,7 +17,9 @@ public static class WoodlandMeadow
         float cover = 0;
         EachPond(layout,(cx,cz,radius,_) =>
         {
-            cover = Mathf.Max(cover,GroveCover(new Vector2(cx,cz),radius+18f,x,z));
+            float reach = radius+18f;
+            if (Mathf.Abs(x-cx) > reach || Mathf.Abs(z-cz) > reach) return;
+            cover = Mathf.Max(cover,GroveCover(new Vector2(cx,cz),reach,x,z));
         });
         float spawn = SpawnClear(x,z);
         return cover * spawn;
@@ -36,6 +38,7 @@ public static class WoodlandMeadow
 
     static float SpawnClear(float x, float z)
     {
+        if (WoodlandSurvivalMap.On) return 1f;
         var spawn = Spawn(0);
         float dx = x-spawn.x, dz = z-spawn.z;
         return Mathf.SmoothStep(0,1,(Mathf.Sqrt(dx*dx+dz*dz)-SpawnKeep)/10f);
@@ -74,6 +77,15 @@ public static class WoodlandMeadow
     const float RockSpacing = 58f;
     const float LoneSpacing = 62f;
     const float PondSpacing = 168f;
+
+    struct Pond
+    {
+        public float X, Z, Radius, Depth;
+    }
+
+    static int pondSeed = int.MinValue, pondSize;
+    static bool pondSurvival;
+    static readonly System.Collections.Generic.List<Pond> ponds = new();
 
     public static Vector2 Ahead(float dist, float side)
     {
@@ -127,13 +139,16 @@ public static class WoodlandMeadow
     public static void EachRock(WoodlandLayout layout, int cellX, int cellZ, int cell,
         System.Action<int,float,float,float,float,int> place)
     {
-        PlantRock(layout,0,Ahead(44f,-16f),.46f,3,cellX,cellZ,cell,place);
-        PlantRock(layout,1,Ahead(36f,18f),.38f,0,cellX,cellZ,cell,place);
-        PlantRock(layout,2,Ahead(54f,9f),.42f,6,cellX,cellZ,cell,place);
-        PlantRock(layout,3,Ahead(68f,-24f),.40f,2,cellX,cellZ,cell,place);
-        PlantRock(layout,4,Ahead(28f,-22f),.36f,1,cellX,cellZ,cell,place);
-        PlantRock(layout,5,Ahead(62f,26f),.44f,8,cellX,cellZ,cell,place);
-        PlantRock(layout,6,Ahead(80f,-8f),.40f,5,cellX,cellZ,cell,place);
+        if (!WoodlandSurvivalMap.On)
+        {
+            PlantRock(layout,0,Ahead(44f,-16f),.46f,3,cellX,cellZ,cell,place);
+            PlantRock(layout,1,Ahead(36f,18f),.38f,0,cellX,cellZ,cell,place);
+            PlantRock(layout,2,Ahead(54f,9f),.42f,6,cellX,cellZ,cell,place);
+            PlantRock(layout,3,Ahead(68f,-24f),.40f,2,cellX,cellZ,cell,place);
+            PlantRock(layout,4,Ahead(28f,-22f),.36f,1,cellX,cellZ,cell,place);
+            PlantRock(layout,5,Ahead(62f,26f),.44f,8,cellX,cellZ,cell,place);
+            PlantRock(layout,6,Ahead(80f,-8f),.40f,5,cellX,cellZ,cell,place);
+        }
         int reach = Mathf.CeilToInt(layout.TerrainSize*.5f/RockSpacing)+1;
         for (int j=-reach; j<=reach; j++)
         for (int i=-reach; i<=reach; i++)
@@ -156,13 +171,16 @@ public static class WoodlandMeadow
 
     public static bool NearRock(WoodlandLayout layout, float x, float z, float pad)
     {
-        if (HitsRock(Ahead(44f,-16f),.46f,3,x,z,pad)) return true;
-        if (HitsRock(Ahead(36f,18f),.38f,0,x,z,pad)) return true;
-        if (HitsRock(Ahead(54f,9f),.42f,6,x,z,pad)) return true;
-        if (HitsRock(Ahead(68f,-24f),.40f,2,x,z,pad)) return true;
-        if (HitsRock(Ahead(28f,-22f),.36f,1,x,z,pad)) return true;
-        if (HitsRock(Ahead(62f,26f),.44f,8,x,z,pad)) return true;
-        if (HitsRock(Ahead(80f,-8f),.40f,5,x,z,pad)) return true;
+        if (!WoodlandSurvivalMap.On)
+        {
+            if (HitsRock(Ahead(44f,-16f),.46f,3,x,z,pad)) return true;
+            if (HitsRock(Ahead(36f,18f),.38f,0,x,z,pad)) return true;
+            if (HitsRock(Ahead(54f,9f),.42f,6,x,z,pad)) return true;
+            if (HitsRock(Ahead(68f,-24f),.40f,2,x,z,pad)) return true;
+            if (HitsRock(Ahead(28f,-22f),.36f,1,x,z,pad)) return true;
+            if (HitsRock(Ahead(62f,26f),.44f,8,x,z,pad)) return true;
+            if (HitsRock(Ahead(80f,-8f),.40f,5,x,z,pad)) return true;
+        }
         int i0 = Mathf.FloorToInt(x/RockSpacing), j0 = Mathf.FloorToInt(z/RockSpacing);
         for (int j=j0-1; j<=j0+1; j++)
         for (int i=i0-1; i<=i0+1; i++)
@@ -173,12 +191,12 @@ public static class WoodlandMeadow
             float rz = (j + .22f + ((site >> 16) & 255)*(.56f/255))*RockSpacing;
             int form = (int)((site >> 4) % 9);
             float scale = RockMeshScale(form,site);
-            if (HitsRock(new Vector2(rx,rz),scale,form,x,z,pad)) return true;
+            if (HitsRock(new Vector2(rx,rz),scale,form,x,z,pad) && WoodlandSurvivalMap.MeadowFeature(layout,rx,rz)) return true;
             if ((site & 1024) == 0) continue;
             float ox = 4.2f + ((site >> 20) & 15)*.18f;
             float oz = 3.4f + ((site >> 24) & 15)*.16f;
             int other = form == 3 || form == 4 ? 6 : form == 0 ? 1 : 0;
-            if (HitsRock(new Vector2(rx+ox,rz-oz),scale*.82f,other,x,z,pad)) return true;
+            if (HitsRock(new Vector2(rx+ox,rz-oz),scale*.82f,other,x,z,pad) && WoodlandSurvivalMap.MeadowFeature(layout,rx+ox,rz-oz)) return true;
         }
         return false;
     }
@@ -192,8 +210,24 @@ public static class WoodlandMeadow
 
     public static void EachPond(WoodlandLayout layout, System.Action<float,float,float,float> visit)
     {
+        EnsurePonds(layout);
+        for (int i=0; i<ponds.Count; i++)
+        {
+            var pond = ponds[i];
+            visit(pond.X,pond.Z,pond.Radius,pond.Depth);
+        }
+    }
+
+    static void EnsurePonds(WoodlandLayout layout)
+    {
+        if (pondSeed == layout.seed && pondSize == layout.size && pondSurvival == WoodlandSurvivalMap.On && ponds.Count > 0) return;
+        pondSeed = layout.seed;
+        pondSize = layout.size;
+        pondSurvival = WoodlandSurvivalMap.On;
+        ponds.Clear();
         var showcase = Showcase(layout);
-        visit(showcase.x,showcase.y,9.4f,PondDepth);
+        if (WoodlandSurvivalMap.MeadowFeature(layout,showcase.x,showcase.y))
+            ponds.Add(new Pond { X = showcase.x, Z = showcase.y, Radius = 9.4f, Depth = PondDepth });
         int reach = Mathf.CeilToInt(layout.TerrainSize*.5f/PondSpacing)+1;
         var spawn = Spawn(0);
         for (int j=-reach; j<=reach; j++)
@@ -204,12 +238,16 @@ public static class WoodlandMeadow
             float x = (i + .30f + ((site >> 8) & 255)*(.40f/255))*PondSpacing;
             float z = (j + .30f + ((site >> 16) & 255)*(.40f/255))*PondSpacing;
             if (layout.EdgeDistance(x,z) < 18) continue;
+            if (!WoodlandSurvivalMap.MeadowFeature(layout,x,z)) continue;
             float dx = x-spawn.x, dz = z-spawn.z;
-            if (dx*dx+dz*dz < 78f*78f) continue;
+            if (!WoodlandSurvivalMap.On && dx*dx+dz*dz < 78f*78f) continue;
             float sx = x-showcase.x, sz = z-showcase.y;
             if (sx*sx+sz*sz < 42f*42f) continue;
             float radius = 6.6f + ((site >> 24) & 255)*(.018f);
-            visit(x,z,radius,PondDepth*(.86f+((site >> 20) & 31)*(.006f)));
+            ponds.Add(new Pond {
+                X = x, Z = z, Radius = radius,
+                Depth = PondDepth*(.86f+((site >> 20) & 31)*(.006f))
+            });
         }
     }
 
@@ -218,6 +256,7 @@ public static class WoodlandMeadow
         float cover = 0;
         EachPond(layout,(cx,cz,radius,_) =>
         {
+            if (Mathf.Abs(x-cx) > radius || Mathf.Abs(z-cz) > radius) return;
             float dx = (x-cx)/radius, dz = (z-cz)/(radius*.88f);
             cover = Mathf.Max(cover,Mathf.SmoothStep(1,0,dx*dx+dz*dz));
         });
@@ -259,15 +298,18 @@ public static class WoodlandMeadow
     public static bool OnGrassland(WoodlandLayout layout, float x, float z, float inset = 0f)
     {
         float rim = layout.TerrainSize*.5f - inset;
-        return Mathf.Abs(x) <= rim && Mathf.Abs(z) <= rim;
+        return Mathf.Abs(x) <= rim && Mathf.Abs(z) <= rim && WoodlandSurvivalMap.MeadowFeature(layout,x,z);
     }
 
     static void EachLone(WoodlandLayout layout, int cellX, int cellZ, int cell,
         Action<int,float,float,float,float,int,bool> plant)
     {
-        PlantLone(layout,20001,Ahead(50f,34f),true,cellX,cellZ,cell,plant);
-        PlantLone(layout,20002,Ahead(76f,-38f),true,cellX,cellZ,cell,plant);
-        PlantLone(layout,20003,Ahead(94f,16f),true,cellX,cellZ,cell,plant);
+        if (!WoodlandSurvivalMap.On)
+        {
+            PlantLone(layout,20001,Ahead(50f,34f),true,cellX,cellZ,cell,plant);
+            PlantLone(layout,20002,Ahead(76f,-38f),true,cellX,cellZ,cell,plant);
+            PlantLone(layout,20003,Ahead(94f,16f),true,cellX,cellZ,cell,plant);
+        }
         EachLoneSite(layout,(point,key,oak,site) =>
         {
             float x = point.x, z = point.y;

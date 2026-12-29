@@ -2137,6 +2137,43 @@ public sealed class WoodlandTests
         finally { WoodlandBuildCatalog.ChargeMaterials = charged; }
     }
 
+    [Test]
+    public void FreeCraftingCompletesWithoutMaterialsAndKeepsRequiredTools()
+    {
+        bool charged = WoodlandBuildCatalog.ChargeMaterials;
+        try
+        {
+            WoodlandBuildCatalog.ChargeMaterials = false;
+            var recipes = WoodlandRecipes.Load();
+            var bag = new WoodlandInventory();
+            var craft = new WoodlandCraft();
+            Assert.AreEqual(BagResult.Missing,craft.Start(bag,recipes.Find((int)Item.Handle),0));
+            bag.Receive(new ItemStack(Item.StoneTool,1));
+            Assert.AreEqual(BagResult.Ok,craft.Start(bag,recipes.Find((int)Item.Handle),0));
+            Assert.IsTrue(craft.Complete(bag,10,out var result,out var made));
+            Assert.AreEqual(BagResult.Ok,result);
+            Assert.AreEqual(Item.Handle,made.Kind);
+            Assert.AreEqual(1,bag.Count(Item.Handle));
+            Assert.AreEqual(1,bag.Count(Item.StoneTool));
+            Assert.AreEqual(0,bag.Count(Item.Branch));
+        }
+        finally { WoodlandBuildCatalog.ChargeMaterials = charged; }
+    }
+
+    [Test]
+    public void DebugSpawnFillsAFullStackAndALoadedMagazine()
+    {
+        var bag = new WoodlandInventory();
+        Assert.AreEqual(BagResult.Ok,bag.Spawn(Item.Wood));
+        Assert.AreEqual(ItemStack.Limit(Item.Wood),bag.Count(Item.Wood));
+        Assert.AreEqual(BagResult.Ok,bag.Spawn(Item.Axe));
+        Assert.AreEqual(1,bag.Count(Item.Axe));
+        Assert.AreEqual(BagResult.Ok,bag.Spawn(Item.MagPistol));
+        Assert.AreEqual(WoodlandArms.Capacity(Item.MagPistol),bag.Rounds(Item.MagPistol));
+        Assert.AreEqual(BagResult.Missing,bag.Spawn(Item.None));
+        Assert.AreEqual(BagResult.Missing,bag.Spawn(Item.Pebble));
+    }
+
     [TestCase(1000)]
     [TestCase(2000)]
     [TestCase(4000)]
@@ -3710,6 +3747,11 @@ public sealed class WoodlandTests
         Assert.Greater(WoodlandPlains.LakeDepth,WoodlandMeadow.PondDepth*3f);
         Assert.Greater(WoodlandPlains.LakeAt(layout,showcase.x,showcase.y),.7f);
 
+        WoodlandMeadow.RockBody(6,.50f,out float slabRadius,out float slabHeight,out _);
+        WoodlandMeadow.RockBody(7,.50f,out float shelfRadius,out float shelfHeight,out _);
+        Assert.Less(slabHeight,slabRadius*2f);
+        Assert.Less(shelfHeight,shelfRadius*2f);
+
         var heights = layout.Heights(out uint signature);
         float flat = heights[0,0];
         WoodlandPlains.Carve(layout,heights,ref signature);
@@ -3722,6 +3764,127 @@ public sealed class WoodlandTests
     }
 
     static float WoodlandMeadowPondRadius() => 9.4f;
+
+    [Test]
+    public void SurvivalMapKeepsForestStartAndPlacesEveryBiome()
+    {
+        var layout = new WoodlandLayout(2031,2000);
+        WoodlandSurvivalMap.Bind(layout,true);
+        try
+        {
+            Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,0,layout.ClearingZ));
+            var hut = WoodlandPoi.HutCentre(layout);
+            var camp = WoodlandPoi.CampCentre(layout);
+            Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,hut.x,hut.y));
+            Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,camp.x,camp.y));
+            Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,layout.size*.5f+20f,0));
+
+            int forest = 0, meadow = 0, plains = 0, ponds = 0, lakes = 0;
+            for (int z=-900; z<=900; z+=20)
+            for (int x=-900; x<=900; x+=20)
+            {
+                switch (WoodlandSurvivalMap.At(layout,x,z))
+                {
+                    case WoodlandSurvivalMap.Biome.Meadow: meadow++; break;
+                    case WoodlandSurvivalMap.Biome.Plains: plains++; break;
+                    default: forest++; break;
+                }
+                if (WoodlandMeadow.PondAt(layout,x,z) > .4f) ponds++;
+                if (WoodlandPlains.LakeAt(layout,x,z) > .4f) lakes++;
+            }
+            Assert.Greater(forest,80);
+            Assert.Greater(meadow,80);
+            Assert.Greater(plains,80);
+            Assert.Greater(ponds,0);
+            Assert.Greater(lakes,0);
+
+            var other = new WoodlandLayout(2031,2000);
+            WoodlandSurvivalMap.Bind(other,true);
+            Assert.AreEqual(WoodlandSurvivalMap.At(layout,240,180),WoodlandSurvivalMap.At(other,240,180));
+            WoodlandSurvivalMap.Bind(new WoodlandLayout(77,2000),true);
+            bool changed = false;
+            for (int z=-800; z<=800 && !changed; z+=40)
+            for (int x=-800; x<=800 && !changed; x+=40)
+                if (WoodlandSurvivalMap.At(layout,x,z) != WoodlandSurvivalMap.At(new WoodlandLayout(77,2000),x,z))
+                    changed = true;
+            Assert.IsTrue(changed);
+        }
+        finally
+        {
+            WoodlandSurvivalMap.Bind(layout,false);
+        }
+    }
+
+    [Test]
+    public void SurvivalKeepsMeadowPondsAndPlainsLakesInsideTheirBiomes()
+    {
+        var layout = new WoodlandLayout(2031,2000);
+        WoodlandSurvivalMap.Bind(layout,true);
+        try
+        {
+            int meadowTrees = 0, plainsTrees = 0, strayPonds = 0, strayLakes = 0;
+            int cells = Mathf.CeilToInt(layout.TerrainSize/32f);
+            int origin = -cells/2;
+            for (int cz=origin; cz<=origin+cells; cz++)
+            for (int cx=origin; cx<=origin+cells; cx++)
+            {
+                WoodlandMeadow.Each(layout,cx,cz,32,(_,x,z,_,_,_,_) =>
+                {
+                    if (WoodlandSurvivalMap.Meadow(layout,x,z)) meadowTrees++;
+                });
+                WoodlandPlains.Each(layout,cx,cz,32,(_,x,z,_,_,_) =>
+                {
+                    if (WoodlandSurvivalMap.Plains(layout,x,z)) plainsTrees++;
+                });
+            }
+            WoodlandMeadow.EachPond(layout,(x,z,_,_) =>
+            {
+                if (!WoodlandSurvivalMap.Meadow(layout,x,z)) strayPonds++;
+            });
+            WoodlandPlains.EachLake(layout,(x,z,_,_) =>
+            {
+                if (!WoodlandSurvivalMap.Plains(layout,x,z)) strayLakes++;
+            });
+            Assert.Greater(meadowTrees,8);
+            Assert.Greater(plainsTrees,8);
+            Assert.AreEqual(0,strayPonds);
+            Assert.AreEqual(0,strayLakes);
+            Assert.IsFalse(WoodlandSurvivalMap.FaunaFits(layout,0,layout.ClearingZ,.35f));
+            Assert.IsFalse(WoodlandMushrooms.Fits(layout,0,layout.ClearingZ));
+
+            WoodlandSurvivalMap.Weights(layout,0,layout.ClearingZ,out float spawnForest,out float spawnMeadow,out float spawnPlains);
+            Assert.Greater(spawnForest,.98f);
+            Assert.Less(spawnMeadow,.02f);
+            Assert.Less(spawnPlains,.02f);
+
+            bool blended = false;
+            for (int z=-900; z<=900 && !blended; z+=10)
+            for (int x=-900; x<=900 && !blended; x+=10)
+            {
+                WoodlandSurvivalMap.Weights(layout,x,z,out float fw,out float mw,out float pw);
+                int mixed = (fw > .18f ? 1 : 0)+(mw > .18f ? 1 : 0)+(pw > .18f ? 1 : 0);
+                if (mixed >= 2) blended = true;
+            }
+            Assert.IsTrue(blended);
+
+            bool rimClearing = false, interiorWoods = false;
+            for (int z=-900; z<=900; z+=20)
+            for (int x=-900; x<=900; x+=20)
+            {
+                if (!WoodlandSurvivalMap.Forest(layout,x,z)) continue;
+                float canopy = WoodlandSurvivalMap.ForestCanopy(layout,x,z);
+                WoodlandSurvivalMap.Weights(layout,x,z,out float fw,out _,out _);
+                if (fw > .92f && canopy > .7f) interiorWoods = true;
+                if (fw < .55f && canopy < .2f) rimClearing = true;
+            }
+            Assert.IsTrue(interiorWoods);
+            Assert.IsTrue(rimClearing);
+        }
+        finally
+        {
+            WoodlandSurvivalMap.Bind(layout,false);
+        }
+    }
 
     [Test]
     public void CampfireCooksMeatAndCookedMeatFeedsLonger()

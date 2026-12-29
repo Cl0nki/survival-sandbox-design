@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 
 public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper, Charcoal, Laser, Planter, BerrySeed, Fertilizer, Corn, CornSeed, CoffeeBean, CoffeeSeed }
-public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload, Accessory, Salvage, TakeAll, FarmCheat }
+public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload, Accessory, Salvage, TakeAll, FarmCheat, Spawn }
 public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed, InvalidAccessory, AccessoryOccupied }
 
 public static class WoodlandAccessories
@@ -179,6 +179,7 @@ public sealed class WoodlandInventory
     {
         var staged = new WoodlandInventory();
         Array.Copy(slots,staged.slots,Size);
+        if (WoodlandBuildCatalog.ChargeMaterials)
         foreach (var cost in recipe.Costs)
         {
             int needed = cost.Amount;
@@ -398,6 +399,17 @@ public sealed class WoodlandInventory
     }
 
     public BagResult ReceivePair(ItemStack first, ItemStack second) => Receive(first,second,Item.None);
+
+    // Local F1 spawn: stackable items arrive as a full stack, magazines filled.
+    public BagResult Spawn(Item kind)
+    {
+        int limit = ItemStack.Limit(kind);
+        if (kind == Item.None || kind == Item.Pebble || limit <= 0) return BagResult.Missing;
+        var stack = WoodlandArms.MagItem(kind)
+            ? WoodlandArms.Packed(kind,WoodlandArms.Capacity(kind))
+            : new ItemStack(kind,limit);
+        return Receive(stack);
+    }
 
     // Available only through the local F1 debug action, not the starting kit.
     public BagResult GardenKit()

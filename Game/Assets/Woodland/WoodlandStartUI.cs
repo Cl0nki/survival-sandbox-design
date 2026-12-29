@@ -17,15 +17,15 @@ sealed class WoodlandStartUI
     readonly VisualElement overlay, titlePage, mapsPage, startItem, mapStartItem, backItem, seedRow, sizeRow, oneWindow, twoWindows;
     readonly Label status, hint, mapStatus, mapHint, mapName, seedValue, sizeValue;
     readonly VisualElement[] cards = new VisualElement[5];
-    readonly string[] maps = { "wood", "range", "fauna", "meadow", "plains" };
-    readonly string[] titles = { "Waldwelt", "Schießstand", "Tierweide", "Grasland", "Ebene" };
+    readonly string[] maps = { "survival", "range", "meadow", "wood", "plains" };
+    readonly string[] titles = { "Survival", "Schießstand", "Grasland", "Waldwelt", "Ebene" };
     readonly string[] blurbs =
     {
-        "Persistente Seed-Welt mit Sammeln, Bauen und Jagd.",
+        "Wald, Grasland und Ebene mit POIs, Hunger und Weltspeicher.",
         "Waffen, Magazine, Munitionskisten und Scheiben.",
-        "Reh, Wildschwein und Hase auf offenem Gras.",
         "Gemäßigte Wiese mit Eichen-Oasen, Teichen und hohem Gras.",
-        "Birken, Gras, große Steine und tiefe Seen."
+        "Persistente Seed-Welt mit Sammeln, Bauen und Jagd.",
+        "Birken, kurzes Gras, große Steine und tiefe Seen."
     };
     readonly System.Action settings, quit;
     readonly System.Action<Choice> play;
@@ -71,7 +71,7 @@ sealed class WoodlandStartUI
         var mapsNav = Add<VisualElement>(mapsBody,"start-lobby-maps");
         Add<Label>(mapsNav,"start-kicker").text = "KARTEN";
         Add<Label>(mapsNav,"start-title").text = "Karte wählen";
-        Add<Label>(mapsNav,"start-by").text = "Waldwelt, Schießstand, Tierweide, Grasland oder Ebene.";
+        Add<Label>(mapsNav,"start-by").text = "Survival, Schießstand, Grasland, Waldwelt oder Ebene.";
         var mapList = Add<VisualElement>(mapsNav,"start-maps");
         for (int i=0; i<maps.Length; i++)
         {
@@ -237,8 +237,8 @@ sealed class WoodlandStartUI
         choice = null;
         problem = null;
         string map = maps[selected];
-        int seed = 2031, size = map == "wood" ? 2000 : 1000;
-        if (map == "wood" || map == "meadow" || map == "plains")
+        int seed = 2031, size = map == "wood" || map == "survival" ? 2000 : 1000;
+        if (map == "wood" || map == "survival" || map == "meadow" || map == "plains")
         {
             if (!int.TryParse(seedText.Trim(),out seed))
             {
@@ -246,7 +246,7 @@ sealed class WoodlandStartUI
                 return false;
             }
         }
-        if (map == "wood")
+        if (map == "wood" || map == "survival")
         {
             if (!int.TryParse(sizeText.Trim(),out size) || size < 1000 || size > 4000)
             {
@@ -354,9 +354,9 @@ sealed class WoodlandStartUI
         if (lobby)
         {
             string map = maps[selected];
-            bool seeded = map == "wood" || map == "meadow" || map == "plains";
+            bool seeded = map == "wood" || map == "survival" || map == "meadow" || map == "plains";
             Show(seedRow,seeded);
-            Show(sizeRow,map == "wood");
+            Show(sizeRow,map == "wood" || map == "survival");
             seedValue.text = seedText;
             sizeValue.text = sizeText + " m";
             seedRow.EnableInClassList("focused",field == "seed");

@@ -460,7 +460,7 @@ public sealed class WoodlandView
             if (mouse != null)
             {
                 float wheel = mouse.scroll.ReadValue().y;
-                if (wheel != 0) SetOrbit(yaw,distance - Mathf.Sign(wheel)*3);
+                if (wheel != 0 && !bag.Overlay.BlocksPointer) SetOrbit(yaw,distance - Mathf.Sign(wheel)*3);
                 var pos = self.Figure.position;
                 var ray = camera.ScreenPointToRay(mouse.position.ReadValue());
                 if (!orbiting && AimPoint(pos,ray,out var point))
