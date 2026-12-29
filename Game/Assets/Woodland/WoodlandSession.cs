@@ -1,5 +1,8 @@
 using System;
+using System.Collections;
 using System.IO;
+using Process = System.Diagnostics.Process;
+using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -20,10 +23,13 @@ public sealed class WoodlandSession : MonoBehaviour
     WoodlandMenuUI menu;
     WoodlandStartUI start;
     WoodlandWorld clientWorld;
+    UIDocument clientDoc;
     Intent intent;
     float sentAspect;
     Label status;
-    bool smoke, disconnected, gotCharge;
+    bool smoke, disconnected, gotCharge, lobby, bound, joinFailed;
+    string hostedToken;
+    Process hosted;
     BuildCharge pendingCharge;
 
     string Option(string name, string fallback = null)
@@ -46,17 +52,8 @@ public sealed class WoodlandSession : MonoBehaviour
         {
             if (type == LogType.Exception) Application.Quit(1);
         };
-        var network = new GameObject("Local transport");
-        network.SetActive(false);
-        var transport = network.AddComponent<UnityTransport>();
-        transport.SetConnectionData("127.0.0.1",ushort.Parse(Option("-woodlandPort","7777")),"127.0.0.1");
-        net = network.AddComponent<NetworkManager>();
-        net.NetworkConfig = new NetworkConfig {
-            NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 18, TickRate = 30
-        };
-        network.SetActive(true);
 #if UNITY_SERVER
+        CreateNetwork(ushort.Parse(Option("-woodlandPort","7777")));
         bool range = Array.IndexOf(args,"-woodlandRange") >= 0;
         bool fauna = Array.IndexOf(args,"-woodlandFauna") >= 0;
         bool meadow = Array.IndexOf(args,"-woodlandMeadow") >= 0;
@@ -75,14 +72,31 @@ public sealed class WoodlandSession : MonoBehaviour
             return;
         }
         WoodlandBuildCatalog.ChargeMaterials = true;
-        StartClient();
+        OpenClient();
 #endif
     }
+
+    void CreateNetwork(ushort port)
+    {
+        var network = new GameObject("Local transport");
+        network.SetActive(false);
+        var transport = network.AddComponent<UnityTransport>();
+        transport.SetConnectionData("127.0.0.1",port,"127.0.0.1");
+        net = network.AddComponent<NetworkManager>();
+        net.NetworkConfig = new NetworkConfig {
+            NetworkTransport = transport, EnableSceneManagement = false,
+            ProtocolVersion = 18, TickRate = 30
+        };
+        network.SetActive(true);
+    }
+
+    bool Has(string name) => Array.IndexOf(args,name) >= 0;
 
     string PlayerToken()
     {
         string named = Option("-woodlandToken");
         if (!string.IsNullOrEmpty(named)) return named;
+        if (!string.IsNullOrEmpty(hostedToken)) return hostedToken;
         string file = Path.Combine(Application.persistentDataPath,"woodland-id.txt");
         if (File.Exists(file))
         {
@@ -95,13 +109,13 @@ public sealed class WoodlandSession : MonoBehaviour
         return created;
     }
 
-    void StartClient()
+    void OpenClient()
     {
         var ui = new GameObject("Connection");
         ui.SetActive(false);
-        var doc = ui.AddComponent<UIDocument>();
-        doc.panelSettings = Resources.Load<PanelSettings>("WoodlandPanel");
-        doc.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+        clientDoc = ui.AddComponent<UIDocument>();
+        clientDoc.panelSettings = Resources.Load<PanelSettings>("WoodlandPanel");
+        clientDoc.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
         ui.SetActive(true);
         status = new Label("Connecting to local woodland…");
         status.style.unityFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -109,15 +123,32 @@ public sealed class WoodlandSession : MonoBehaviour
         status.style.fontSize = 18;
         status.style.marginTop = 24;
         status.style.marginLeft = 24;
-        doc.rootVisualElement.Add(status);
+        clientDoc.rootVisualElement.Add(status);
+        lobby = !smoke && !Has("-woodlandPort") && !Has("-woodlandJoin");
         if (!smoke)
         {
-            menu = new WoodlandMenuUI(doc,Application.Quit);
-            start = new WoodlandStartUI(doc,() => menu.OpenSettings(),Application.Quit);
+            menu = new WoodlandMenuUI(clientDoc,Application.Quit);
+            start = new WoodlandStartUI(clientDoc,() => menu.OpenSettings(),Application.Quit,lobby,choice => StartCoroutine(HostAndJoin(choice)));
             status.style.display = DisplayStyle.None;
         }
+        if (!lobby) Connect(ushort.Parse(Option("-woodlandPort","7777")));
+    }
+
+    void Connect(ushort port)
+    {
+        if (bound) return;
+        CreateNetwork(port);
+        bound = true;
+        var doc = clientDoc;
         net.OnClientDisconnectCallback += _ =>
         {
+            if (lobby && view == null)
+            {
+                joinFailed = true;
+                DropClient();
+                start?.Fail("Verbindung fehlgeschlagen");
+                return;
+            }
             disconnected = true;
             if (start != null) start.SetDisconnected();
             else
@@ -154,8 +185,9 @@ public sealed class WoodlandSession : MonoBehaviour
             {
                 start.BringToFront();
                 menu?.BringToFront();
+                start.SetWorld(world.Range ? "Schießstand" : world.Fauna ? "Tierweide" : world.Meadow ? "Grasland" : "Waldwelt");
                 start.SetReady(true);
-                bag.Cover(true);
+                bag.Cover(start.Open);
             }
             Debug.Log($"JOIN slot={msg.Slot} seed={msg.Seed} size={msg.Size} terrain={world.Signature}");
             SyncViewport();
@@ -281,6 +313,124 @@ public sealed class WoodlandSession : MonoBehaviour
         });
     }
 
+    IEnumerator HostAndJoin(WoodlandStartUI.Choice choice)
+    {
+        start.SetBusy("Starte die lokale Sitzung…");
+        int port = WoodlandHost.Port(choice.Map);
+        hostedToken = WoodlandHost.TokenPrefix(choice.Map) + "-0";
+        if (choice.Clients == 2 && WoodlandHost.ClientExe() == null)
+        {
+            start.Fail("Zwei Fenster brauchen den gebauten Client.");
+            yield break;
+        }
+        if (!WoodlandHost.PortFree(port))
+            start.SetBusy("Verbinde mit der laufenden Sitzung…");
+        else
+        {
+            if (!WoodlandHost.FindServer(out var serverExe,out var root,out var builds))
+            {
+                start.Fail("Serverbau fehlt. Zuerst Client und Server bauen.");
+                yield break;
+            }
+            string save = WoodlandHost.SaveFolder(root,builds,choice.Map,choice.Seed,choice.Size);
+            string log = WoodlandHost.RunLog(root,builds,choice.Map);
+            try { hosted = WoodlandHost.Start(serverExe,choice.Map,choice.Seed,choice.Size,port,save,log); }
+            catch (Exception ex)
+            {
+                start.Fail("Der Server konnte nicht gestartet werden: " + ex.Message);
+                yield break;
+            }
+            if (hosted == null)
+            {
+                start.Fail("Der Server konnte nicht gestartet werden.");
+                yield break;
+            }
+            float limit = Time.realtimeSinceStartup + 40f;
+            while (Time.realtimeSinceStartup < limit)
+            {
+                if (hosted.HasExited)
+                {
+                    start.Fail("Der Server ist beim Start beendet. Siehe " + log);
+                    yield break;
+                }
+                if (WoodlandHost.LogReady(log)) break;
+                yield return null;
+            }
+            if (!WoodlandHost.LogReady(log))
+            {
+                try { if (!hosted.HasExited) hosted.Kill(); } catch { }
+                hosted = null;
+                start.Fail("Der Server ist nicht rechtzeitig bereit. Siehe " + log);
+                yield break;
+            }
+        }
+        start.SetBusy("Verbinde mit der Welt…");
+        joinFailed = false;
+        try { Connect((ushort)port); }
+        catch (Exception ex)
+        {
+            DropClient();
+            DropHost();
+            start.Fail("Verbindung fehlgeschlagen: " + ex.Message);
+            yield break;
+        }
+        float joinLimit = Time.realtimeSinceStartup + 40f;
+        while (view == null && !joinFailed && Time.realtimeSinceStartup < joinLimit)
+        {
+            if (hosted != null && hosted.HasExited)
+            {
+                DropClient();
+                start.Fail("Der Server ist während der Verbindung beendet.");
+                yield break;
+            }
+            yield return null;
+        }
+        if (joinFailed) yield break;
+        if (view == null)
+        {
+            DropClient();
+            DropHost();
+            start.Fail("Die Welt ist nicht rechtzeitig bereit.");
+            yield break;
+        }
+        if (choice.Clients != 2) yield break;
+        try
+        {
+            string exe = WoodlandHost.ClientExe();
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = exe,
+                Arguments = "-screen-fullscreen 0 -screen-width 1280 -screen-height 720 -woodlandJoin -woodlandPort " + port +
+                    " -woodlandToken " + WoodlandHost.TokenPrefix(choice.Map) + "-1",
+                WorkingDirectory = Path.GetDirectoryName(exe),
+                UseShellExecute = false
+            });
+        }
+        catch (Exception ex)
+        {
+            start.Fail("Das zweite Fenster konnte nicht starten: " + ex.Message);
+        }
+    }
+
+    void DropClient()
+    {
+        if (net != null)
+        {
+            try { net.Shutdown(); } catch { }
+            var go = net.gameObject;
+            net = null;
+            if (go != null) Destroy(go);
+        }
+        bound = false;
+    }
+
+    void DropHost()
+    {
+        if (hosted == null) return;
+        try { if (!hosted.HasExited) hosted.Kill(); } catch { }
+        hosted = null;
+    }
+
     void SyncViewport()
     {
         if (Screen.height <= 0 || Screen.width <= 0) return;
@@ -293,7 +443,7 @@ public sealed class WoodlandSession : MonoBehaviour
     void FixedUpdate()
     {
         if (server != null) server.Tick();
-        else if (view != null && !disconnected && net.IsConnectedClient)
+        else if (view != null && !disconnected && net != null && net.IsConnectedClient)
             Send(net,NetworkManager.ServerClientId,intent,NetworkDelivery.UnreliableSequenced);
     }
 
@@ -302,6 +452,14 @@ public sealed class WoodlandSession : MonoBehaviour
         if (server != null) return;
         WoodlandSettings.Tick();
         ToggleFullscreen();
+        if (net == null)
+        {
+            menu?.Tick(true,false);
+            start?.Tick(menu?.Open != true);
+            start?.SetCovered(menu?.Open == true);
+            MenuCursor();
+            return;
+        }
         if (disconnected)
         {
             start?.Tick(true);
@@ -385,6 +543,10 @@ public sealed class WoodlandSession : MonoBehaviour
     {
         if (!smoke) PlayerPrefs.Save();
         server?.Persist();
+        if (hosted != null && view == null)
+        {
+            try { if (!hosted.HasExited) hosted.Kill(); } catch { }
+        }
     }
 
     void OnDisable()

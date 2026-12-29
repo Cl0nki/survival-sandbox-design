@@ -18,4 +18,4 @@ Das erste Biom ist der Wald. Weitere Biome folgen. Nexus bleibt die spätere Bed
 
 ## Aktueller Stand
 
-Der Waldtest unter `Game/` ist der spielbare Technikstand. Start mit `Start.cmd`: Karte wählen, bei Bedarf Vorschau oder Standard bauen. Ohne Launcher: Wald `.\tools\woodland.ps1 -Play`, Schießstand `.\tools\range.ps1`, Tierweide `.\tools\fauna.ps1`. Beschreibung in [waldtest.md](waldtest.md).
+Der Waldtest unter `Game/` ist der spielbare Technikstand. Start mit `Start.cmd`: **Spiel starten** öffnet die Kartenwahl im Client. Bauen von Vorschau oder Standard über `.\tools\woodland.ps1` oder `.\tools\launcher.ps1`. Ohne Kartenwahl: Wald `.\tools\woodland.ps1 -Play`, Schießstand `.\tools\range.ps1`, Tierweide `.\tools\fauna.ps1`. Beschreibung in [waldtest.md](waldtest.md).

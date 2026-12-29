@@ -173,9 +173,9 @@ Zurückgestellte Meshes bleiben für spätere Deko und weitere Teile erhalten, d
 
 ## Was schon spielbar ist
 
-Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben, die Tierweide und das Grasland sind eigene lokale Karten. Start über `Start.cmd` mit Kartenwahl im Launcher, oder weiter mit `.\tools\range.ps1`, `.\tools\fauna.ps1` und `.\tools\meadow.ps1`.
+Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben, die Tierweide und das Grasland sind eigene lokale Karten. Start über `Start.cmd` mit Kartenwahl im Client, oder weiter mit `.\tools\range.ps1`, `.\tools\fauna.ps1` und `.\tools\meadow.ps1`.
 
-Start: `Start.cmd`. Der Launcher wählt die Karte und baut Vorschau oder Standard. Wald ohne Launcher: `.\tools\woodland.ps1 -Play`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
+Start: `Start.cmd`. **Spiel starten** öffnet die Kartenwahl im Client. Bauen von Vorschau oder Standard: `.\tools\woodland.ps1 -Build` bzw. `-BuildPreview`, oder `.\tools\launcher.ps1`. Wald ohne Kartenwahl: `.\tools\woodland.ps1 -Play`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
 
 ## Beschlossen, im Waldtest noch offen
 
