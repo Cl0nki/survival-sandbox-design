@@ -4,7 +4,7 @@ PvPvE-Survival in Unity. Gültige Planung: [docs/projektplan.md](docs/projektpla
 
 Erstes Biom ist der Wald. Spielbarer Techniktest: [docs/waldtest.md](docs/waldtest.md).
 
-`Start.cmd` öffnet den Client. **Spiel starten** öffnet die Kartenwahl: Waldwelt, Schießstand, Tierweide oder Grasland. Bauen bleibt bei `.\tools\woodland.ps1 -Build` bzw. `-BuildPreview`, oder über `.\tools\launcher.ps1`.
+Nach dem Bau liegt `Woodland.exe` im Projektstamm. **Spiel starten** öffnet die Kartenwahl: Waldwelt, Schießstand, Tierweide oder Grasland. Bauen mit `Build.cmd` oder `.\tools\woodland.ps1 -Build` bzw. `-BuildPreview`.
 
 Die bisherigen Startskripte bleiben für Tests und Sonderfälle:
 
