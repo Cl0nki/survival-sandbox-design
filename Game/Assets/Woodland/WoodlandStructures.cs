@@ -106,9 +106,34 @@ sealed class WoodlandStructures
 
     public static bool Sees(Vector3 player, SiteData item) => Clear(player,Aim(item),item.Point,true);
 
+    // Upgrading an accessible stair's own foundation is a structural edit;
+    // the stair above it must not prevent that edit. Other walls/obstacles
+    // still block visibility, and normal demolition/use stays unchanged.
+    public static bool SeesUpgrade(Vector3 player,WoodlandSites.Site site,
+        IEnumerable<WoodlandSites.Site> nearby)
+    {
+        var item = site.Data;
+        if (Sees(player,item)) return true;
+        if (item.Kind is not (SiteKind.Flag or SiteKind.Floor)) return false;
+        foreach (var stair in nearby)
+            if (stair.Owner == site.Owner && WoodlandSites.HostsStair(item,stair.Data) && Sees(player,stair.Data))
+                return true;
+        // The middle may be covered by furniture or a stair: exposed edges
+        // are valid upgrade targets as well.
+        foreach (float x in new[] { -.85f,.85f })
+        foreach (float z in new[] { -.85f,.85f })
+        {
+            var point = item.Point+item.Basis*new Vector3(item.Footprint.x*x,.05f,item.Footprint.y*z);
+            if ((point-player).sqrMagnitude <= WoodlandSites.Reach*WoodlandSites.Reach &&
+                Clear(player,point,item.Point,true)) return true;
+        }
+        return false;
+    }
+
     // Vision ignores terrain, trunks and rocks. Floors underfoot stay walkable cover, not a wall.
     public bool OpenView(Vector3 eye, Vector3 feet, Vector3 target)
     {
+        if (!world.PoiOpenView(eye,target)) return false;
         var path = target-eye;
         float span = path.magnitude;
         if (span < .04f) return true;

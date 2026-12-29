@@ -21,6 +21,9 @@ public sealed class WoodlandBoar
     public long Home;
     public float RestockLeft;
     public bool Harvested;
+    public bool PoiGuard;
+    public Vector3 GuardPoint;
+    public const float GuardRadius = 19f;
     public bool Dead => Health <= 0;
     public bool Gone => Harvested;
     public bool Charging => ChargeLeft > 0;
@@ -54,6 +57,7 @@ public sealed class WoodlandBoar
         for (int i=0; i<threats.Count; i++)
         {
             var (point,crouch) = threats[i];
+            if (PoiGuard && (point-GuardPoint).sqrMagnitude > GuardRadius*GuardRadius) continue;
             var delta = point-Position;
             delta.y = 0;
             float dist = delta.magnitude;
@@ -115,7 +119,8 @@ public sealed class WoodlandBoar
                 Yaw += 35+((Id*41)%70);
                 WanderLeft = 2.6f+(Id%5)*.3f;
             }
-            dir = Quaternion.Euler(0,Yaw,0)*Vector3.forward;
+            dir = PoiGuard && (Position-GuardPoint).sqrMagnitude > 7*7 ? GuardPoint-Position : Quaternion.Euler(0,Yaw,0)*Vector3.forward;
+            dir.y = 0;
             speed = WalkSpeed;
         }
         dir.Normalize();
@@ -158,7 +163,7 @@ public sealed class WoodlandBoar
             next = Position+limited;
         }
         next.y = ground(next.x,next.z);
-        if (blocked != null && blocked(Position,next))
+        if (PoiGuard && (next-GuardPoint).sqrMagnitude > GuardRadius*GuardRadius || blocked != null && blocked(Position,next))
         {
             ChargeLeft = 0;
             RecoverLeft = RecoverSeconds;
@@ -181,6 +186,7 @@ public sealed class WoodlandBoar
                 next = Position+limited;
             }
             next.y = ground(next.x,next.z);
+            if (PoiGuard && (next-GuardPoint).sqrMagnitude > GuardRadius*GuardRadius) continue;
             if (blocked != null && blocked(Position,next)) continue;
             Position = next;
             Yaw = Mathf.Atan2(heading.x,heading.z)*Mathf.Rad2Deg;
@@ -231,6 +237,19 @@ public sealed class WoodlandSounder
             Id = id, Position = point, Yaw = yaw, WanderLeft = 1.2f+(id%4)*.35f,
             Home = WoodlandRegrowth.Home(point.x,point.z,Cell)
         };
+    }
+
+    public int PlantGuard(Vector3 point,float yaw,Vector3 centre)
+    {
+        int id = nextId++;
+        Boars[id] = new WoodlandBoar { Id=id, Position=point, Yaw=yaw, WanderLeft=2,
+            PoiGuard=true, GuardPoint=centre, Home=WoodlandRegrowth.Home(point.x,point.z,Cell) };
+        return id;
+    }
+
+    public void RestoreGuard(int id,Vector3 centre)
+    {
+        if (Boars.TryGetValue(id,out var boar)) { boar.PoiGuard=true; boar.GuardPoint=centre; }
     }
 
     public void Reveal(Vector3 player, Func<float,float,float> ground, Func<Vector3,bool> occupied = null,
@@ -328,7 +347,7 @@ public sealed class WoodlandSounder
         bool refillStarter = false;
         foreach (var boar in Boars.Values)
         {
-            if (!boar.Gone) continue;
+            if (!boar.Gone || boar.PoiGuard) continue;
             boar.RestockLeft = Math.Max(0,boar.RestockLeft-dt);
             if (boar.RestockLeft > 0) continue;
             if (claimed != null && claimed(boar.Position)) continue;
@@ -375,7 +394,7 @@ public sealed class WoodlandSounder
     bool Place(float x, float z, Func<float,float,float> ground, Func<Vector3,bool> occupied,
         Func<Vector3,bool> claimed)
     {
-        if (layout.EdgeDistance(x,z) < 4 || layout.CanopyAt(x,z) < .35f) return false;
+        if (!WoodlandSurvivalMap.FaunaFits(layout,x,z,.35f)) return false;
         var point = new Vector3(x,ground(x,z),z);
         if (occupied != null && occupied(point)) return false;
         if (claimed != null && claimed(point)) return false;

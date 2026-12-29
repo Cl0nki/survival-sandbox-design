@@ -9,7 +9,7 @@ using UnityEngine;
 // Starts the local dedicated server that belongs to this client build.
 static class WoodlandHost
 {
-    public static int Port(string map) => map == "range" ? 7788 : map == "fauna" ? 7789 : map == "meadow" ? 7790 : map == "plains" ? 7791 : 7777;
+    public static int Port(string map) => map == "range" ? 7788 : map == "meadow" ? 7790 : map == "plains" ? 7791 : map == "survival" ? 7792 : 7777;
 
     public static string TokenPrefix(string map) => map == "wood" ? "local" : map;
 
@@ -66,10 +66,10 @@ static class WoodlandHost
     public static string SaveFolder(string root, string builds, string map, int seed, int size)
     {
         if (!string.IsNullOrEmpty(builds))
-            return map == "wood"
-                ? Path.Combine(builds,"Worlds",seed+"-"+size)
+            return map == "wood" || map == "survival"
+                ? Path.Combine(builds,"Worlds",(map == "survival" ? "survival-" : "")+seed+"-"+size)
                 : Path.Combine(builds,"Worlds",map+"-"+seed);
-        return map == "wood" ? Path.Combine(root,"World") : Path.Combine(root,"Worlds",map+"-"+seed);
+        return map == "wood" ? Path.Combine(root,"World") : map == "survival" ? Path.Combine(root,"Worlds","survival-"+seed+"-"+size) : Path.Combine(root,"Worlds",map+"-"+seed);
     }
 
     public static string RunLog(string root, string builds, string map)
@@ -86,9 +86,9 @@ static class WoodlandHost
         if (File.Exists(log)) File.Delete(log);
         var args = new StringBuilder("-batchmode -nographics -localSession");
         if (map == "range") args.Append(" -woodlandRange");
-        if (map == "fauna") args.Append(" -woodlandFauna");
         if (map == "meadow") args.Append(" -woodlandMeadow");
         if (map == "plains") args.Append(" -woodlandPlains");
+        if (map == "survival") args.Append(" -woodlandSurvival");
         args.Append(" -woodlandSave \"").Append(save).Append("\"");
         args.Append(" -woodlandSeed ").Append(seed);
         args.Append(" -woodlandSize ").Append(size);

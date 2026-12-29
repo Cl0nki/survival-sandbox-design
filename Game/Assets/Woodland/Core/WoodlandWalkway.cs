@@ -101,7 +101,7 @@ public static class WoodlandWalkway
         if (Host(other) && Hosts(other,walk)) return false;
         if (other.Floor || other.Kind == SiteKind.Deck) return false;
         if (other.Kind == SiteKind.Ladder && HostsLadder(walk,other)) return false;
-        if (WalkStair(other) && HostsStair(walk,other)) return false;
+        if (WalkStair(other) && (HostsStair(walk,other) || RunNeighbor(walk,other))) return false;
         float clearance = other.Kind == SiteKind.Walkway ? -.02f : other.Edge ? .02f : .04f;
         return Overlaps(walk,other,clearance);
     }
@@ -136,6 +136,24 @@ public static class WoodlandWalkway
         foreach (var site in sites)
             if (site.Data.Id != stair.Id && HostsStair(site.Data,stair)) return true;
         return false;
+    }
+
+    // A stair sits on the free edge of one 4 m walkway. The landing meets that
+    // deck, so the next walkway in the same run shares the corner without blocking.
+    public static bool RunNeighbor(SiteData walk, SiteData stair)
+    {
+        if (walk.Kind != SiteKind.Walkway || !WalkStair(stair)) return false;
+        if (walk.Rotation != stair.Rotation || Mathf.Abs(walk.Point.y-stair.Point.y) >= .25f) return false;
+        var local = Quaternion.Inverse(walk.Basis)*(stair.Point-walk.Point);
+        return Mathf.Abs(Mathf.Abs(local.x)-Length) < .25f && Mathf.Abs(local.z-StairShift) < .4f;
+    }
+
+    static bool NextWalkStair(SiteData stair, SiteData other)
+    {
+        if (!WalkStair(stair) || !WalkStair(other) || stair.Rotation != other.Rotation) return false;
+        if (Mathf.Abs(stair.Point.y-other.Point.y) >= .25f) return false;
+        var local = Quaternion.Inverse(stair.Basis)*(other.Point-stair.Point);
+        return Mathf.Abs(Mathf.Abs(local.x)-Length) < .25f && Mathf.Abs(local.z) < .2f;
     }
 
     public static bool TrySnapStair(IEnumerable<Site> sites, int owner, ref SiteData plan, bool onFloor)
@@ -176,11 +194,12 @@ public static class WoodlandWalkway
     public static bool StairConflict(SiteData stair, SiteData other)
     {
         if (other.Kind == SiteKind.None || other.Id == stair.Id) return false;
-        if (other.Kind == SiteKind.Walkway && HostsStair(other,stair)) return false;
+        if (other.Kind == SiteKind.Walkway && (HostsStair(other,stair) || RunNeighbor(other,stair))) return false;
         if (other.Floor || other.Kind == SiteKind.Deck) return false;
         if (Host(other)) return false;
         if (WalkStair(other) && other.Grid == stair.Grid && Vector3.Distance(other.Point,stair.Point) < .2f)
             return true;
+        if (NextWalkStair(stair,other)) return false;
         float clearance = other.Stair ? .08f : .04f;
         return Overlaps(stair,other,clearance);
     }

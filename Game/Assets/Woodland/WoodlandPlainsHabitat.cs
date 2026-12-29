@@ -6,14 +6,14 @@ using static UnityEngine.Mathf;
 // Client-only plains floor, grass, birch and lakes.
 sealed class WoodlandPlainsHabitat
 {
-    const int GrassGrid = 34;
+    const int GrassGrid = 40;
     readonly WoodlandLayout layout;
     readonly TerrainData terrain;
     readonly YardGeometry art;
     readonly WoodlandFoliage foliage;
     readonly System.Func<float,float,float> ground;
-    readonly Mesh grass, tallGrass;
-    readonly Material shadeGrass, sunGrass, dryGrass;
+    readonly Mesh grass;
+    readonly Material shadeGrass, sunGrass;
     readonly List<GameObject> water = new();
 
     public WoodlandPlainsHabitat(WoodlandLayout layout, TerrainData terrain, YardGeometry art, WoodlandFoliage foliage,
@@ -24,14 +24,11 @@ sealed class WoodlandPlainsHabitat
         this.art = art;
         this.foliage = foliage;
         this.ground = ground;
-        grass = GrassPatch(32,.28f,.40f,1.80f);
-        tallGrass = GrassPatch(26,.58f,.74f,2.10f);
-        shadeGrass = art.Paint(0x4e6230);
-        sunGrass = art.Paint(0x84924a);
-        dryGrass = art.Paint(0xa4aa58);
+        grass = GrassPatch(38,.30f,.42f,1.90f);
+        shadeGrass = art.Paint(0x3a6828);
+        sunGrass = art.Paint(0x6aa03c);
         shadeGrass.SetFloat("_Smoothness",0);
         sunGrass.SetFloat("_Smoothness",0);
-        dryGrass.SetFloat("_Smoothness",0);
     }
 
     static TerrainLayer Layer(int color, int fleckColor)
@@ -60,40 +57,48 @@ sealed class WoodlandPlainsHabitat
         };
     }
 
+    public TerrainLayer[] Layers() => new[] {
+        Layer(0x4a7c30,0x3a6424),
+        Layer(0x5a8c36,0x467428),
+        Layer(0x6a9a3e,0x528032),
+        Layer(0x3d6a28,0x2e5420),
+        Layer(0x3d5a34,0x2c4430)
+    };
+
+    public void Sample(float px, float pz, float[] dest, int offset)
+    {
+        float plains = PerlinNoise(px*.045f+19,pz*.045f+7);
+        float lush = PerlinNoise(px*.11f+41,pz*.11f+23);
+        float grove = WoodlandPlains.CanopyAt(layout,px,pz);
+        float lake = WoodlandPlains.LakeAt(layout,px,pz);
+        float dry = SmoothStep(.48f,.86f,plains);
+        float deep = SmoothStep(.28f,.04f,lush);
+        dest[offset] = dry*(1-grove);
+        dest[offset+1] = (1-dry)*(.45f+.55f*lush)*(1-grove);
+        dest[offset+2] = (1-dry)*(1-deep)*grove*.35f + (1-dry)*lush*.25f;
+        dest[offset+3] = grove*.72f + deep*.28f;
+        dest[offset+4] = lake*1.4f;
+        float keep = 1-lake*.84f;
+        for (int i=0; i<4; i++) dest[offset+i] *= keep;
+        float sum = 0;
+        for (int i=0; i<5; i++) sum += dest[offset+i];
+        if (sum < .001f) { dest[offset+1] = 1; return; }
+        for (int i=0; i<5; i++) dest[offset+i] /= sum;
+    }
+
     public void Paint()
     {
         int n = layout.size > 2000 ? 2048 : 1024;
         terrain.alphamapResolution = n;
-        terrain.terrainLayers = new[] {
-            Layer(0x738448,0x5a6a34),
-            Layer(0x869454,0x66743c),
-            Layer(0x9aa05c,0x767c40),
-            Layer(0x4e5c32,0x3a4626),
-            Layer(0x5a5340,0x3e382c)
-        };
+        terrain.terrainLayers = Layers();
         var weights = new float[n,n,5];
         float spacing = (float)layout.TerrainSize/n, start = spacing*.5f - layout.TerrainSize*.5f;
+        var sample = new float[5];
         for (int z=0; z<n; z++)
         for (int x=0; x<n; x++)
         {
-            float px = start + x*spacing, pz = start + z*spacing;
-            float plains = PerlinNoise(px*.045f+19,pz*.045f+7);
-            float lush = PerlinNoise(px*.11f+41,pz*.11f+23);
-            float grove = WoodlandPlains.CanopyAt(layout,px,pz);
-            float lake = WoodlandPlains.LakeAt(layout,px,pz);
-            float dry = SmoothStep(.48f,.86f,plains);
-            float deep = SmoothStep(.28f,.04f,lush);
-            weights[z,x,0] = dry*(1-grove);
-            weights[z,x,1] = (1-dry)*(.45f+.55f*lush)*(1-grove);
-            weights[z,x,2] = (1-dry)*(1-deep)*grove*.35f + (1-dry)*lush*.25f;
-            weights[z,x,3] = grove*.72f + deep*.28f;
-            weights[z,x,4] = lake*1.4f;
-            float keep = 1-lake*.84f;
-            for (int i=0; i<4; i++) weights[z,x,i] *= keep;
-            float sum = 0;
-            for (int i=0; i<5; i++) sum += weights[z,x,i];
-            if (sum < .001f) { weights[z,x,1] = 1; continue; }
-            for (int i=0; i<5; i++) weights[z,x,i] /= sum;
+            Sample(start + x*spacing, start + z*spacing, sample, 0);
+            for (int i=0; i<5; i++) weights[z,x,i] = sample[i];
         }
         terrain.SetAlphamaps(0,0,weights);
     }
@@ -132,7 +137,8 @@ sealed class WoodlandPlainsHabitat
 
     public void Populate(Vector2Int key, int cell, Dictionary<int,SiteData>.ValueCollection floors)
     {
-        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors);
+        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z)
+            || (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.Plains(layout,x,z));
         var rng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x51c0aa11);
         float Next() => (float)rng.NextDouble();
         const float rock = WoodlandWorld.RockScale;
@@ -148,8 +154,16 @@ sealed class WoodlandPlainsHabitat
                 art.Nature("RockSmallA",x,surface-.04f*rock,z,yaw,(.42f+scale*.38f)*rock);
             else if (pick < .12f && grove > .28f)
                 art.Nature(art.HasNatureMesh("Bush") ? "Bush" : "Juniper",x,surface-.03f,z,yaw,.55f+scale*.35f);
+            else if (pick < .32f)
+            {
+                string flower = pick < .12f && art.HasNatureMesh("WildflowerPink") ? "WildflowerPink"
+                    : pick < .22f && art.HasNatureMesh("Wildflower") ? "Wildflower"
+                    : art.HasNatureMesh("GrassFlowers") ? "GrassFlowers"
+                    : art.HasNatureMesh("GrassShort") ? "GrassShort" : "GrassB";
+                art.Nature(flower,x,surface-.01f,z,yaw,.82f+scale*.46f);
+            }
             else if (pick < .46f)
-                art.Nature(pick < .32f ? "GrassB" : "GrassShort",x,surface-.01f,z,yaw,1.05f+scale*.75f);
+                art.Nature(art.HasNatureMesh("GrassShort") ? "GrassShort" : "GrassB",x,surface-.01f,z,yaw,.92f+scale*.48f);
         }
 
         for (int j=0; j<GrassGrid; j++)
@@ -157,16 +171,20 @@ sealed class WoodlandPlainsHabitat
         {
             float x = cell*(key.x+(i+Next())/GrassGrid), z = cell*(key.y+(j+Next())/GrassGrid);
             float grove = WoodlandPlains.CanopyAt(layout,x,z);
-            float tall = WoodlandPlains.TallGrassAt(layout,x,z);
-            float gap = Next();
-            if (gap > Lerp(.92f,.70f,grove) && tall < .35f) continue;
-            if (Covered(x,z) || WoodlandPlains.LakeAt(layout,x,z) > .10f) continue;
-            if (WoodlandPlains.NearRock(layout,x,z,.35f)) continue;
-            float width = 1.05f+Next()*.42f, height = tall > .4f ? 1.32f+Next()*.52f : .68f+Next()*.50f;
+            if (WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z)) continue;
+            float plainsWeight = 1f;
+            if (WoodlandSurvivalMap.On)
+            {
+                WoodlandSurvivalMap.Weights(layout,x,z,out _,out _,out plainsWeight);
+                if (!WoodlandSurvivalMap.GrassFits(plainsWeight,x,z)) continue;
+            }
+            else if (Covered(x,z)) continue;
+            if (WoodlandPlains.LakeAt(layout,x,z) > .18f) continue;
+            if (WoodlandPlains.NearRock(layout,x,z,.05f)) continue;
+            float width = 1.12f+Next()*.46f, height = (.74f+Next()*.42f)*Mathf.Lerp(.76f,1f,plainsWeight);
             var rotation = Quaternion.Euler(0,Next()*360,0);
-            var patch = tall > .4f ? tallGrass : grass;
-            var paint = tall > .45f ? dryGrass : grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
-            foliage.AddGrass(patch, paint,
+            var paint = grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
+            foliage.AddGrass(grass, paint,
                 Matrix4x4.TRS(new(x,ground(x,z)-.04f,z),rotation,new(width,height,width)));
         }
 
@@ -175,23 +193,8 @@ sealed class WoodlandPlainsHabitat
             if (cx+radius < cell*key.x || cx-radius >= cell*(key.x+1)) return;
             if (cz+radius < cell*key.y || cz-radius >= cell*(key.y+1)) return;
             float waterY = WaterSurface(cx,cz,radius,depth);
-            int reeds = 28 + (int)(radius*.9f);
             var lakeRng = new System.Random(layout.CellSeed(Mathf.RoundToInt(cx),Mathf.RoundToInt(cz)) ^ 0x51ee77);
             float LakeNext() => (float)lakeRng.NextDouble();
-            for (int i=0; i<reeds; i++)
-            {
-                float angle = LakeNext()*2*PI;
-                float dist = radius*(.78f+LakeNext()*.26f);
-                float x = cx+Sin(angle)*dist, z = cz+Cos(angle)*dist*(.92f);
-                if (x < cell*key.x || x >= cell*(key.x+1) || z < cell*key.y || z >= cell*(key.y+1)) continue;
-                if (Covered(x,z)) continue;
-                string mesh = LakeNext() < .34f && art.HasNatureMesh("ReedTall")
-                    ? (LakeNext() < .5f || !art.HasNatureMesh("ReedTallB") ? "ReedTall" : "ReedTallB")
-                    : LakeNext() < .55f && art.HasNatureMesh("LakeReeds") ? "LakeReeds"
-                    : art.HasNatureMesh("Reeds") ? "Reeds" : "GrassB";
-                float scale = mesh is "ReedTall" or "ReedTallB" ? .88f+LakeNext()*.38f : 1.08f+LakeNext()*.48f;
-                art.Nature(mesh,x,ground(x,z)-.03f,z,LakeNext()*360,scale);
-            }
             int pads = 14 + (int)(radius*.45f);
             for (int i=0; i<pads; i++)
             {

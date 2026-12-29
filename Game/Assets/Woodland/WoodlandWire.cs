@@ -9,7 +9,7 @@ public static class WoodlandWire
     {
         public int Version, Seed, Size, Slot;
         public uint Signature;
-        public byte Range; // 0 woodland, 1 shooting range, 2 fauna yard, 3 meadow, 4 plains
+        public byte Range; // 0 woodland, 1 shooting range, 3 meadow, 4 plains, 5 survival
     }
 
     public struct Ready : INetworkSerializeByMemcpy { public uint Signature; }
@@ -18,6 +18,7 @@ public static class WoodlandWire
     public struct Clock : INetworkSerializeByMemcpy { public float Seconds; }
     public struct ClockSkip : INetworkSerializeByMemcpy { public byte Night; }
     public struct BuildCharge : INetworkSerializeByMemcpy { public byte Charge, Local; }
+    public struct DebugMovement : INetworkSerializeByMemcpy { public byte InfiniteStam, Speed; }
 
     public struct SiteRequest : INetworkSerializeByMemcpy
     {
@@ -56,7 +57,10 @@ public static class WoodlandWire
         public Vector3 Position;
         public float Aim, Pitch, Lean;
         public byte Crouch, Swing, Draw, Nocked, Dead, Loaded, Gore;
-        public Item Equipped;
+        public Item Equipped, Accessory;
+        public Vector3 LaserMark;
+        public byte HasLaserMark;
+        public WoodlandReloadState Reload;
 
         // Draw is only a bow charge for bows. For firearms the same visual
         // byte carries the raised/lowered state without changing the packet layout.
@@ -72,7 +76,7 @@ public static class WoodlandWire
 
     public struct BagState : INetworkSerializeByMemcpy
     {
-        public FixedList128Bytes<ItemStack> Slots;
+        public FixedList512Bytes<ItemStack> Slots;
         // Only the current viewer receives slots 41–60 after the cursor.
         public int Selected, Chest, Bed;
         public BagResult Result;

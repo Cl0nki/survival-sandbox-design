@@ -9,7 +9,8 @@ public static class WoodlandMushrooms
     const int SeedMix = 0x327af42d;
 
     public static bool Fits(WoodlandLayout layout, float x, float z) =>
-        layout.CanopyAt(x,z) >= Woods;
+        (WoodlandSurvivalMap.On ? WoodlandSurvivalMap.ForestCanopy(layout,x,z) : layout.CanopyAt(x,z)) >= Woods
+        && (!WoodlandSurvivalMap.On || WoodlandSurvivalMap.Forest(layout,x,z));
 
     public static bool IsPatch(float verge, float grove, float pick) =>
         !(verge < .3f) &&

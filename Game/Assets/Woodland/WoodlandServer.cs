@@ -15,6 +15,9 @@ public sealed class WoodlandServer
         public Intent Input;
         public float LastInput, Lean, Draw, Look, LookPitch;
         public bool Ready, FastForward, Nocked;
+        public bool InfiniteStamina;
+        public byte MoveMultiplier = 1;
+        public WoodlandToolSwing ToolSwing;
         public double NockAt;
         public Vitals LastVitals;
         public double NextSpike, NextGore;
@@ -38,6 +41,8 @@ public sealed class WoodlandServer
     readonly WoodlandStructures structures;
     readonly WoodlandHerd herd;
     readonly WoodlandSounder sounder;
+    readonly List<SavedPoi> pois = new();
+    readonly System.Random poiRandom = new();
     readonly WoodlandWarren warren;
     readonly WoodlandHits hits = new();
     readonly WoodlandVolley volley = new();
@@ -50,8 +55,8 @@ public sealed class WoodlandServer
     readonly List<(int Slot, int Node, float Ready)> racks = new();
     readonly List<int> hidden = new();
     readonly NetworkManager net;
-    readonly bool smoke, local, range, fauna, meadow, plains;
-    bool Trial => range || fauna || meadow || plains;
+    readonly bool smoke, local, range, meadow, plains, survival;
+    bool Trial => range || meadow || plains;
     readonly string saveFolder;
     readonly List<(Vector3 point, float radius, Vector3 forward, float cone)> lights = new();
     readonly Dictionary<ulong,Hello> pending = new();
@@ -65,19 +70,19 @@ public sealed class WoodlandServer
     float sentClock = -1;
     float savedAt = -999;
 
-    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false, bool meadow = false, bool plains = false)
+    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool meadow = false, bool plains = false, bool survival = false)
     {
         this.net = net;
         this.layout = layout;
         this.smoke = smoke;
         this.local = local;
         this.range = range;
-        this.fauna = fauna;
         this.meadow = meadow;
         this.plains = plains;
+        this.survival = survival;
         this.saveFolder = saveFolder;
         WoodlandBuildCatalog.ChargeMaterials = true;
-        world = new WoodlandWorld(layout, true, range, fauna, meadow, plains);
+        world = new WoodlandWorld(layout, true, range, meadow, plains, survival);
         structures = new WoodlandStructures(world);
         var save = Trial || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
         resources = new WoodlandResources(world,layout,save == null && !Trial,Trial);
@@ -86,6 +91,7 @@ public sealed class WoodlandServer
         sounder = new WoodlandSounder(layout);
         warren = new WoodlandWarren(layout);
         if (save != null) Restore(save);
+        InitialisePois(save);
         resources.WatchBuildings(point =>
         {
             foreach (var site in sites.All)
@@ -112,7 +118,6 @@ public sealed class WoodlandServer
             PlantRangeArms();
             Physics.SyncTransforms();
         }
-        if (fauna) WoodlandFaunaYard.Plant(herd,sounder,warren,world.Ground);
         sites.LostClaim += owner =>
         {
             foreach (var (id,player) in players)
@@ -138,6 +143,7 @@ public sealed class WoodlandServer
             player.Ready = true;
             SendBag(from,player,BagResult.Ok,default);
             SendCharge(from);
+            SendDebugMovement(from,player);
             Debug.Log($"READY slot={player.Slot}");
         });
         Listen<SiteRequest>(net, (from,msg) =>
@@ -146,7 +152,8 @@ public sealed class WoodlandServer
             var result = Build(player,msg);
             if (result is SiteResult.Paid or SiteResult.Completed or SiteResult.ChestOpened or SiteResult.HearthOpened
                 or SiteResult.FurnaceOpened or SiteResult.BenchOpened or SiteResult.BedSet or SiteResult.Repaired
-                or SiteResult.Demolished or SiteResult.Lit or SiteResult.Doused or SiteResult.Upgraded)
+                or SiteResult.Demolished or SiteResult.Lit or SiteResult.Doused or SiteResult.Upgraded
+                or SiteResult.Planted or SiteResult.Fertilized or SiteResult.Harvested)
                 SendBag(from,player,BagResult.Ok,default);
             Send(net,from,new SiteReply { Result = result });
         });
@@ -165,10 +172,38 @@ public sealed class WoodlandServer
                 SendBag(from,player,player.Bag.Armory(),default);
                 return;
             }
+            if (msg.Action == BagAction.FarmCheat)
+            {
+                if (!local) return;
+                SendBag(from,player,player.Bag.GardenKit(),default);
+                return;
+            }
+            if (msg.Action == BagAction.Spawn)
+            {
+                if (!local) return;
+                SendBag(from,player,player.Bag.Spawn((Item)msg.Index),default);
+                return;
+            }
             if (msg.Action == BagAction.Close)
             {
                 CloseChest(player);
                 SendBag(from,player,BagResult.Ok,default);
+                return;
+            }
+            if (msg.Action == BagAction.Accessory)
+            {
+                var attachmentResult = player.Bag.EditAccessory(msg.Index,msg.Expected);
+                SendBag(from,player,attachmentResult,default);
+                return;
+            }
+            if (msg.Action == BagAction.Salvage)
+            {
+                SendBag(from,player,Salvage(player,msg),default);
+                return;
+            }
+            if (msg.Action == BagAction.TakeAll)
+            {
+                Exchange(from,player,msg);
                 return;
             }
             if (msg.Index >= WoodlandChest.Start && msg.Action is BagAction.Click or BagAction.Split ||
@@ -178,7 +213,19 @@ public sealed class WoodlandServer
                 return;
             }
             if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Shoot or BagAction.Swing && player.Life.Sprinting) return;
+            if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Swing)
+            {
+                double now = Time.fixedTimeAsDouble;
+                if (WoodlandToolSwing.IsTool(player.Bag.Equipped))
+                {
+                    player.ToolSwing.Begin(player.Bag.Equipped,now,player.Bag.NextStrike);
+                    return;
+                }
+                if (player.ToolSwing.Active(now) || player.ToolSwing.Pending) return;
+            }
             ItemStack received = default, extra = default;
+            Item meal = msg.Action == BagAction.Select && (uint)msg.Hotkey < WoodlandInventory.Columns
+                ? player.Bag[WoodlandInventory.Bar+msg.Hotkey].Kind : Item.None;
             var pos = player.Body.transform.position;
             BagResult result;
             if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Swing)
@@ -193,6 +240,12 @@ public sealed class WoodlandServer
                 _ => resources.Interact(msg,player.Bag,player.Observer,
                     pos,player.Look,out received,out extra)
             };
+            if (result == BagResult.Ate && meal == Item.Berries && WoodlandFarming.BerrySeedRoll(Random.value))
+            {
+                var seed = new ItemStack(Item.BerrySeed,1);
+                if (player.Bag.Receive(seed) == BagResult.Ok) received = seed;
+                else resources.Refund(pos,seed);
+            }
             if (msg.Action == BagAction.Select && WoodlandArms.Firearm(player.Bag.Equipped) && LoadedOf(player) == 0)
                 ReloadHeld(player);
             if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Shoot or BagAction.Swing or BagAction.Reload && result == BagResult.Busy) return;
@@ -227,6 +280,14 @@ public sealed class WoodlandServer
             foreach (var id in players.Keys) SendCharge(id);
             Persist();
         });
+        Listen<DebugMovement>(net, (from,msg) =>
+        {
+            if (!local || !players.TryGetValue(from,out var player) || !player.Ready ||
+                msg.InfiniteStam > 1 || msg.Speed < 1 || msg.Speed > 5) return;
+            player.InfiniteStamina = msg.InfiniteStam != 0;
+            player.MoveMultiplier = msg.Speed;
+            SendDebugMovement(from,player);
+        });
         Debug.Log($"LISTEN seed={layout.seed} size={layout.size} terrain={world.Signature}");
         Persist();
         Debug.Log(restored ? $"SAVE loaded clock={clock:0} sites={CountSites()} players={offline.Count}" : "SAVE created");
@@ -251,6 +312,29 @@ public sealed class WoodlandServer
 
     WoodlandChest CurrentChest(Player player) => CurrentStation(player)?.Chest;
 
+    BagResult Salvage(Player player,BagRequest msg)
+    {
+        if ((uint)msg.Index >= WoodlandInventory.Size || !player.Bag[msg.Index].Same(msg.Expected)) return BagResult.Gone;
+        var kind = msg.Expected.Kind;
+        ItemStack returned = default;
+        bool last = player.Bag.Count(kind) == msg.Expected.Count && WoodlandArms.Try(kind,out var spec) && spec.Firearm;
+        if (last && WoodlandArms.Try(kind,out var arm))
+        {
+            int rounds = !range && kind == Item.Pistol ? player.Gun.Loaded : !range && kind == Item.Rifle ? player.Rifle.Loaded : player.Rack.Loaded(kind);
+            bool seated = !range && kind == Item.Pistol ? player.Gun.Seated : !range && kind == Item.Rifle ? player.Rifle.Seated : player.Rack.Seated(kind);
+            if (arm.UsesMagazine && (seated || rounds > 0)) returned = WoodlandArms.Packed(arm.MagItem,rounds);
+            else if (rounds > 0) returned = new ItemStack(arm.Ammo,rounds);
+        }
+        var result=player.Bag.Salvage(msg.Index,msg.Expected,recipes.FindAny((int)kind),returned);
+        if (result == BagResult.Ok && last)
+        {
+            player.Rack.Clear(kind);
+            if (kind == Item.Pistol) player.Gun.Clear();
+            if (kind == Item.Rifle) player.Rifle.Clear();
+        }
+        return result;
+    }
+
     WoodlandRecipes.Recipe RecipeFor(Player player, int output)
     {
         var hand = recipes.Find(output);
@@ -265,12 +349,28 @@ public sealed class WoodlandServer
         BagResult result = BagResult.Gone;
         if (msg.Chest == player.Chest && site != null)
         {
-            if (site.Chest != null) result = player.Bag.Exchange(site.Chest,msg.Action,msg.Index,msg.Expected);
+            var poi = PoiForSite(site.Data.Id);
+            var before = poi != null ? site.Chest?.Dump() : null;
+            if (msg.Action == BagAction.TakeAll)
+            {
+                if (site.Chest != null) result = player.Bag.TakeAll(site.Chest);
+                else if (site.Hearth != null) result = player.Bag.TakeAll(site.Hearth);
+                else if (site.Furnace != null) result = player.Bag.TakeAll(site.Furnace);
+            }
+            // Loot sites never accept deposits; respawning cannot erase player storage.
+            else if (poi != null && (msg.Action == BagAction.Transfer && msg.Index < WoodlandChest.Start ||
+                (msg.Action is BagAction.Click or BagAction.Split) && player.Bag[WoodlandInventory.Cursor].Count != 0))
+                result = BagResult.Gone;
+            else if (site.Chest != null) result = player.Bag.Exchange(site.Chest,msg.Action,msg.Index,msg.Expected);
             else if (site.Hearth != null) result = player.Bag.Exchange(site.Hearth,msg.Action,msg.Index,msg.Expected);
             else if (site.Furnace != null) result = player.Bag.Exchange(site.Furnace,msg.Action,msg.Index,msg.Expected);
+            if (before != null)
+                for(int i=0;i<before.Length;i++) if (!before[i].Same(site.Chest[i])) { StartPoiCycle(poi); break; }
+            if (msg.Action == BagAction.TakeAll && (site.Chest != null || site.Hearth != null || site.Furnace != null))
+                CloseChest(player);
         }
         SendBag(from,player,result,default);
-        if (result != BagResult.Ok) return;
+        if (result is not (BagResult.Ok or BagResult.Partial or BagResult.Looted)) return;
         foreach (var (id,other) in players)
             if (id != from && other.Chest == msg.Chest)
                 SendBag(id,other,BagResult.Ok,default);
@@ -314,7 +414,8 @@ public sealed class WoodlandServer
         }
         bool inReach = site.Data.DistanceSquared(pos) <= WoodlandSites.Reach*WoodlandSites.Reach ||
             (pos-site.Data.Point).sqrMagnitude <= WoodlandSites.Reach*WoodlandSites.Reach;
-        if (inReach && !WoodlandStructures.Sees(pos,site.Data)) return SiteResult.Obstructed;
+        if (inReach && !(request.Action == SiteAction.Upgrade ?
+            WoodlandStructures.SeesUpgrade(pos,site,sites.All) : WoodlandStructures.Sees(pos,site.Data))) return SiteResult.Obstructed;
         if (request.Action == SiteAction.Pay && site.Owner == player.Owner && !site.Data.Complete && !structures.Free(site.Data))
             return SiteResult.Blocked;
         bool fillsOpening = request.Action == SiteAction.Toggle && site.Data.Open != 0 ||
@@ -325,7 +426,7 @@ public sealed class WoodlandServer
         if (result is SiteResult.ChestOpened or SiteResult.HearthOpened or SiteResult.FurnaceOpened or SiteResult.BenchOpened)
         {
             player.Chest = site.Data.Id;
-            if (range && site.Chest != null && site.Chest.Empty)
+            if (range && PoiForSite(site.Data.Id) == null && site.Chest != null && site.Chest.Empty)
             {
                 var ammo = world.Yard?.AmmoAt(site.Data.Point);
                 if (ammo != null) site.Chest.FillAmmo(ammo);
@@ -481,7 +582,7 @@ public sealed class WoodlandServer
         started = true;
         Send(net,id,new Welcome {
             Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature,
-            Range = (byte)(range ? 1 : fauna ? 2 : meadow ? 3 : plains ? 4 : 0)
+            Range = (byte)(range ? 1 : meadow ? 3 : plains ? 4 : survival ? 5 : 0)
         });
         Send(net,id,new Clock { Seconds = clock });
         SendCharge(id);
@@ -491,6 +592,10 @@ public sealed class WoodlandServer
     void SendCharge(ulong id) => Send(net,id,new BuildCharge {
         Charge = (byte)(WoodlandBuildCatalog.ChargeMaterials ? 1 : 0),
         Local = (byte)(local ? 1 : 0)
+    });
+
+    void SendDebugMovement(ulong id, Player player) => Send(net,id,new DebugMovement {
+        InfiniteStam = (byte)(player.InfiniteStamina ? 1 : 0), Speed = player.MoveMultiplier
     });
 
     int FreeSlot()
@@ -627,9 +732,10 @@ public sealed class WoodlandServer
         StreamCollision();
         resources.ExpireLoot();
         TickHearths();
+        sites.TickPlants(Time.fixedDeltaTime);
         if (!range)
         {
-            if (!fauna && !meadow && !plains) RestockWilds();
+            if (!meadow && !plains) RestockWilds();
             TickDeer();
             TickBoars();
             TickBunnies();
@@ -637,6 +743,10 @@ public sealed class WoodlandServer
         TickArrows();
         if (range)
         {
+            // Only the two POI guards exist on the shooting range, no wild spawns.
+            RestockPois(Time.fixedDeltaTime);
+            RefreshThreats();
+            sounder.Tick(Time.fixedDeltaTime,threats,world.Ground,Blocked,Sees);
             RestockRange();
             TickHazards();
         }
@@ -652,10 +762,15 @@ public sealed class WoodlandServer
             if (!player.Ready) continue;
             if (player.Life.Alive)
             {
+                ResolveToolSwing(id,player);
                 if (player.Craft.Complete(player.Bag,Time.fixedTimeAsDouble,out var result,out var made))
                     SendBag(id,player,result,made);
             }
-            else if (player.Body.enabled) Die(id,player);
+            else
+            {
+                player.ToolSwing.Cancel();
+                if (player.Body.enabled) Die(id,player);
+            }
             SendVitals(id,player);
             if (sentClock < 0 || Mathf.Abs(clock-sentClock) >= .2f)
                 Send(net,id,new Clock { Seconds = clock },NetworkDelivery.UnreliableSequenced);
@@ -669,7 +784,7 @@ public sealed class WoodlandServer
                 SendBag(id,recipient,BagResult.TooFar,default);
             resources.Sync(net,id,recipient.Observer,recipient.Body.transform.position,night,Lit,
                 range ? null : target => structures.OpenView(Eye(recipient),recipient.Body.transform.position,target+Vector3.up*.28f));
-            if (!range) SyncDeer(id,recipient,night);
+            if (!range || world.Camp != null) SyncDeer(id,recipient,night);
             if (range) SyncHazards(id);
             SyncArrows(id,recipient,night);
             SyncSites(id,recipient);
@@ -683,14 +798,20 @@ public sealed class WoodlandServer
                     continue;
                 float swing = WoodlandArms.Firearm(p.Bag.Equipped)
                     ? Mathf.Clamp01(p.Recoil)
+                    : WoodlandToolSwing.IsTool(p.Bag.Equipped) ? p.ToolSwing.Remaining(p.Bag.Equipped,Time.fixedTimeAsDouble)
                     : Mathf.Clamp01((float)(p.Bag.NextStrike-Time.fixedTimeAsDouble)/WoodlandMelee.Interval(p.Bag.Equipped));
+                bool laser = WoodlandAccessories.LaserActive(p.Bag[p.Bag.Selected],p.Input.Aiming != 0);
+                Vector3 laserMark = default;
+                bool hasLaserMark = laser && AimedMark(p,out laserMark);
                 Send(net,id,new WoodlandWire.Pose {
                     Slot = p.Slot, Position = pos, Aim = p.Look, Pitch = p.LookPitch, Lean = p.Lean,
-                    Crouch = p.Input.Crouch, Equipped = p.Bag.Equipped,
+                    Crouch = p.Input.Crouch, Equipped = p.Bag.Equipped, Accessory = p.Bag[p.Bag.Selected].Accessory,
+                    LaserMark = hasLaserMark ? laserMark : Vector3.zero, HasLaserMark = (byte)(hasLaserMark ? 1 : 0),
                     Draw = WoodlandArms.Firearm(p.Bag.Equipped) ? (byte)(p.Input.Aiming != 0 ? 255 : 0) : (byte)Mathf.RoundToInt(p.Draw*255),
                     Nocked = (byte)(p.Nocked ? 1 : 0),
                     Dead = (byte)(p.Life.Alive ? 0 : 1),
                     Loaded = (byte)Mathf.Clamp(LoadedOf(p),0,255), Gore = p.Gore,
+                    Reload = p.Slot == recipient.Slot && p.Life.Alive ? ReloadStateOf(p) : default,
                     Swing = (byte)(255*swing)
                 },NetworkDelivery.UnreliableSequenced);
             }
@@ -825,6 +946,15 @@ public sealed class WoodlandServer
         return player.Rack.NextShot;
     }
 
+    WoodlandReloadState ReloadStateOf(Player player)
+    {
+        var held = player.Bag.Equipped;
+        double now = Time.fixedTimeAsDouble;
+        if (!range && held == Item.Pistol) return new WoodlandReloadState(now,player.Gun.ReloadUntil,WoodlandGun.ReloadSeconds);
+        if (!range && held == Item.Rifle) return new WoodlandReloadState(now,player.Rifle.ReloadUntil,WoodlandRifle.ReloadSeconds);
+        return player.Rack.ReloadState(held,now);
+    }
+
     BagResult ReloadHeld(Player player)
     {
         double now = Time.fixedTimeAsDouble;
@@ -860,7 +990,7 @@ public sealed class WoodlandServer
         bool rocket = spec.Fx == ShotFx.Rocket;
         for (int i=0; i<pellets; i++)
         {
-            var dir = WoodlandArms.Spread(aim,spec.Spread,aiming);
+            var dir = WoodlandArms.Spread(aim,spec.Spread,aiming,player.Bag[player.Bag.Selected]);
             volley.Launch(player.Slot,from,dir,spec.Speed,spec.Damage,rocket ? 2.4f : spec.Gravity,spec.Life,
                 kind,spec.Blast,rocket,false,false,false);
         }
@@ -891,7 +1021,9 @@ public sealed class WoodlandServer
         if (player.Gun.Loaded >= loaded) return result;
         bool crouch = player.Input.Crouch != 0;
         var from = ShotMuzzle(player,crouch);
-        var dir = ShotDir(player,from);
+        var aim = ShotDir(player,from);
+        var dir = WoodlandArms.Try(Item.Pistol,out var pistolSpec)
+            ? WoodlandArms.Spread(aim,pistolSpec.Spread,player.Input.Aiming != 0,player.Bag[player.Bag.Selected]) : aim;
         volley.Launch(player.Slot,from,dir);
         if (WoodlandArms.Try(Item.Pistol,out var pistol)) Kick(player,pistol);
         Scare(from,WoodlandGun.ScareRange,WoodlandGun.BoarHear);
@@ -910,7 +1042,9 @@ public sealed class WoodlandServer
         if (player.Rifle.Loaded >= loaded) return result;
         bool crouch = player.Input.Crouch != 0;
         var from = ShotMuzzle(player,crouch);
-        var dir = ShotDir(player,from);
+        var aim = ShotDir(player,from);
+        var dir = WoodlandArms.Try(Item.Rifle,out var rifleSpec)
+            ? WoodlandArms.Spread(aim,rifleSpec.Spread,player.Input.Aiming != 0,player.Bag[player.Bag.Selected]) : aim;
         volley.Launch(player.Slot,from,dir,WoodlandRifle.Speed,WoodlandRifle.Damage,WoodlandRifle.Gravity,WoodlandRifle.Life,true);
         if (WoodlandArms.Try(Item.Rifle,out var rifle)) Kick(player,rifle);
         Scare(from,WoodlandRifle.ScareRange,WoodlandRifle.BoarHear);
@@ -1002,6 +1136,14 @@ public sealed class WoodlandServer
             if ((bunny.Position-point).sqrMagnitude > scareRange*scareRange) continue;
             bunny.Scare();
         }
+    }
+
+    void ResolveToolSwing(ulong id,Player player)
+    {
+        if (!player.ToolSwing.TakeImpact(player.Bag.Equipped,Time.fixedTimeAsDouble)) return;
+        var result = StrikeWorld(player,out var received,out var extra);
+        player.Bag.CompleteToolSwing(player.ToolSwing.End);
+        if (result != BagResult.Busy) SendBag(id,player,result,received,extra);
     }
 
     BagResult StrikeWorld(Player player, out ItemStack received, out ItemStack extra)
@@ -1232,6 +1374,7 @@ public sealed class WoodlandServer
         herd.Restock(dt,sites.Claimed);
         sounder.Restock(dt,sites.Claimed);
         warren.Restock(dt,sites.Claimed);
+        RestockPois(dt);
         foreach (var change in resources.Restock(dt))
         {
             foreach (var (id,player) in players)
@@ -1243,7 +1386,106 @@ public sealed class WoodlandServer
         }
     }
 
-    void TickDeer()
+    SavedPoi PoiForSite(int id)
+    {
+        foreach (var poi in pois) if (poi.LootSites != null && System.Array.IndexOf(poi.LootSites,id) >= 0) return poi;
+        return null;
+    }
+
+    static void StartPoiCycle(SavedPoi poi) => poi.Begin();
+
+    void InitialisePois(WoodlandSave save)
+    {
+        if (world.Hut == null || world.Camp == null) return;
+        if (save?.Pois != null)
+            foreach(var poi in save.Pois)
+                if (poi != null && (poi.Id == WoodlandPoi.HutId || poi.Id == WoodlandPoi.CampId)) pois.Add(poi);
+        var hut = pois.Find(p => p.Id == WoodlandPoi.HutId);
+        var chest = sites.EnsureHutChest(world.Hut.LootSlot(0),out bool created);
+        if (created)
+        {
+            chest.Chest.Load(WoodlandPoi.FillLoot(0,poiRandom));
+            structures.Build(chest.Data);
+        }
+        if (hut == null)
+        {
+            hut = new SavedPoi { Id=WoodlandPoi.HutId, Left=created ? -1 : WoodlandPoi.RespawnSeconds(0) };
+            pois.Add(hut);
+        }
+        hut.LootSites=new[]{chest.Data.Id}; hut.Guards=System.Array.Empty<int>();
+        var camp=pois.Find(p => p.Id == WoodlandPoi.CampId);
+        if (camp == null)
+        {
+            camp=new SavedPoi { Id=WoodlandPoi.CampId, Tier=1 }; pois.Add(camp);
+            PopulateCamp(camp);
+        }
+        else
+        {
+            camp.Tier=1;
+            camp.LootSites ??= System.Array.Empty<int>();
+            camp.Guards ??= System.Array.Empty<int>();
+            foreach(int id in camp.Guards) sounder.RestoreGuard(id,world.Camp.Position);
+            if(camp.LootSites.Length==0 || camp.Guards.Length!=2) StartPoiCycle(camp);
+        }
+        Physics.SyncTransforms();
+    }
+
+    void PopulateCamp(SavedPoi poi)
+    {
+        int count=WoodlandPoi.RollCrates(poi.Tier,poiRandom);
+        var order=new[]{0,1,2};
+        for(int i=order.Length-1;i>0;i--) { int j=poiRandom.Next(i+1); (order[i],order[j])=(order[j],order[i]); }
+        poi.LootSites=new int[count];
+        for(int i=0;i<count;i++)
+        {
+            var wreck=sites.PlantWreck(world.Camp.LootSlot(order[i]),(byte)poiRandom.Next(8),WoodlandPoi.FillLoot(poi.Tier,poiRandom));
+            poi.LootSites[i]=wreck.Data.Id; structures.Build(wreck.Data);
+        }
+        poi.Guards=new int[2];
+        for(int i=0;i<2;i++) poi.Guards[i]=sounder.PlantGuard(world.Camp.GuardSlot(i),i==0?45:315,world.Camp.Position);
+        poi.Left=-1;
+    }
+
+    void RestockPois(float dt)
+    {
+        foreach(var poi in pois)
+        {
+            if (poi.Guards != null)
+                foreach(int guard in poi.Guards)
+                    if (!sounder.Boars.TryGetValue(guard,out var boar) || boar.Dead) { StartPoiCycle(poi); break; }
+            if (poi.NoRespawn || poi.Left < 0) continue;
+            if (poi.Left > dt) { poi.Advance(dt,false); continue; }
+            var centre=poi.Id==WoodlandPoi.HutId ? world.Hut.Position : world.Camp.Position;
+            bool blocked=sites.Claimed(centre);
+            foreach(int id in poi.LootSites)
+                if (sites.Get(id) is { } site && sites.Claimed(site.Data.Point)) { blocked=true; break; }
+            // Do not reroll loot behind an open inventory or materialize guards nearby.
+            foreach(var player in players.Values)
+                if (player.Ready && ((player.Life.Alive && (player.Body.transform.position-centre).sqrMagnitude < 30*30) ||
+                    System.Array.IndexOf(poi.LootSites,player.Chest)>=0)) { blocked=true; break; }
+            if (poi.Id==WoodlandPoi.CampId)
+            {
+                for(int i=0;i<WoodlandPoi.MaxCrates(1);i++) if(sites.Claimed(world.Camp.LootSlot(i))) blocked=true;
+                for(int i=0;i<2;i++) if(sites.Claimed(world.Camp.GuardSlot(i))) blocked=true;
+            }
+            if (!poi.Advance(dt,blocked)) continue;
+            if (poi.Id==WoodlandPoi.HutId)
+            {
+                var chest=sites.Get(poi.LootSites[0]);
+                if (chest != null) chest.Chest.Load(WoodlandPoi.FillLoot(0,poiRandom));
+                poi.Left=-1;
+            }
+            else
+            {
+                foreach(int id in poi.LootSites) sites.RemoveWreck(id);
+                foreach(int id in poi.Guards) sounder.Boars.Remove(id);
+                PopulateCamp(poi);
+            }
+            Physics.SyncTransforms();
+        }
+    }
+
+    void RefreshThreats()
     {
         threats.Clear();
         foreach (var player in players.Values)
@@ -1252,8 +1494,13 @@ public sealed class WoodlandServer
             if (player.Life.Alive)
                 threats.Add((player.Body.transform.position,player.Input.Crouch != 0));
         }
+    }
+
+    void TickDeer()
+    {
+        RefreshThreats();
         int before = herd.Deer.Count;
-        if (!fauna && !meadow && !plains)
+        if (!meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) herd.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (herd.Deer.Count != before) StreamCollision();
@@ -1263,9 +1510,10 @@ public sealed class WoodlandServer
     void TickBoars()
     {
         int before = sounder.Boars.Count;
-        if (!fauna && !meadow && !plains)
+        if (!meadow && !plains)
             foreach (var player in players.Values)
-                if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
+                if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,
+                    p => world.PoiReserved(p.x,p.z,10) || Occupied(p),sites.Claimed);
         if (sounder.Boars.Count != before) StreamCollision();
         sounder.Tick(Time.fixedDeltaTime,threats,world.Ground,Blocked,Sees);
     }
@@ -1273,7 +1521,7 @@ public sealed class WoodlandServer
     void TickBunnies()
     {
         int before = warren.Bunnies.Count;
-        if (!fauna && !meadow && !plains)
+        if (!meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) warren.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (warren.Bunnies.Count != before) StreamCollision();
@@ -1436,9 +1684,9 @@ public sealed class WoodlandServer
             p.Input = new Intent { Aim = p.Input.Aim, Pitch = p.Input.Pitch, Mark = p.Input.Mark, Aimed = p.Input.Aimed };
         var input = p.Input;
         bool crouch = input.Crouch != 0;
-        bool swinging = p.Bag.NextStrike > Time.fixedTimeAsDouble;
+        bool swinging = p.Bag.NextStrike > Time.fixedTimeAsDouble || p.ToolSwing.Active(Time.fixedTimeAsDouble);
         bool moving = input.Move.sqrMagnitude > .01f;
-        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,Trial);
+        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,Trial,local && p.InfiniteStamina);
         if (!p.Life.Alive) return;
         bool sprint = p.Life.Sprinting;
         p.Look = WoodlandSight.Turn(p.Look, input.Aim, dt);
@@ -1458,6 +1706,7 @@ public sealed class WoodlandServer
         if (range && p.Input.Fire != 0 && WoodlandArms.Automatic(p.Bag.Equipped))
             FireHeld(p);
         float speed = WoodlandSight.Pace(crouch,swinging,sprint,p.Lean,drawing);
+        if (local) speed *= p.MoveMultiplier;
         var move = Vector2.ClampMagnitude(input.Move,1) * speed;
         var step = new Vector3(move.x,0,move.y) * dt;
         step = layout.LimitStep(body.transform.position,step,body.radius);
@@ -1562,7 +1811,7 @@ public sealed class WoodlandServer
             Sites = siteList.ToArray(), Beds = beds.ToArray(),
             Patches = resources.CapturePatches(),
             Loot = resources.CaptureLoot(OwnerOf,Time.fixedTimeAsDouble),
-            Deer = deer.ToArray(), Boars = boars.ToArray(), Bunnies = bunnies.ToArray(),
+            Deer = deer.ToArray(), Boars = boars.ToArray(), Bunnies = bunnies.ToArray(), Pois = pois.ToArray(),
             DeerCells = CopyCells(herd.SpawnedCells), BoarCells = CopyCells(sounder.SpawnedCells),
             BunnyCells = CopyCells(warren.SpawnedCells),
             Players = people.ToArray()

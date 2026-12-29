@@ -209,6 +209,36 @@ sealed class WoodlandGathering
                 Shape(art.Stone,new(.16f,.03f,.08f),new(.16f,.14f,.15f),0x3a3d40);
                 Shape(art.Stone,new(-.14f,.02f,-.06f),new(.14f,.12f,.13f),0x1c1e20);
                 break;
+            case Item.Laser:
+                art.Box(0,.045f,0,.065f,.07f,.145f,0x353c43);
+                art.Box(0,.015f,0,.084f,.028f,.09f,0x687078);
+                art.Box(0,.046f,.075f,.037f,.037f,.012f,0xe83229);
+                break;
+            case Item.Planter:
+                art.Box(0,.10f,0,.60f,.18f,.42f,0x785034);
+                art.Box(0,.19f,0,.51f,.025f,.33f,0x503720);
+                foreach(int side in new[] {-1,1})
+                {
+                    art.Box(0,.18f,side*.195f,.62f,.12f,.05f,0xa87549);
+                    art.Box(side*.28f,.18f,0,.05f,.12f,.40f,0x98633c);
+                }
+                break;
+            case Item.Fertilizer:
+                Shape(art.Stone,new(0,.11f,0),new(.25f,.22f,.33f),0xb9a57a);
+                art.Box(0,.22f,0,.13f,.06f,.11f,0x766140);
+                break;
+            case Item.BerrySeed:
+            case Item.CornSeed:
+            case Item.CoffeeSeed:
+            case Item.CoffeeBean:
+                for(int i=0;i<5;i++)
+                    Shape(art.Stone,new(.065f*Mathf.Cos(i*2.4f),.035f,.09f*Mathf.Sin(i*2.4f)),new(.05f,.06f,.08f),
+                        kind==Item.CornSeed ? 0xe7bd59 : kind==Item.BerrySeed ? 0x9d845a : kind==Item.CoffeeSeed ? 0x8caa72 : 0x6b402d);
+                break;
+            case Item.Corn:
+                art.Drum(0,.045f,0,.12f,.25f,0xe6be51);
+                Shape(art.Crown,new(0,.04f,0),new(.18f,.065f,.27f),0x6a8b41);
+                break;
             case Item.Axe:
             case Item.Pick:
                 art.Box(0,.13f,0,1,.09f,.09f,0x825631);
@@ -369,65 +399,33 @@ sealed class WoodlandGathering
         // A firearm is fitted once in its neutral model space. The animated
         // hands are then moved to the grips, instead of rotating a gun with
         // the arbitrary axes of the moving wrist.
-        if (WoodlandArms.Firearm(kind)) return Spawn(kind,false,figure);
+        if (WoodlandArms.Firearm(kind) || WoodlandToolSwing.IsTool(kind)) return Spawn(kind,false,figure);
+        if (kind == Item.Bow)
+        {
+            var bow = Spawn(kind,false,figure);
+            var arrow = Spawn(Item.Arrow,false,bow.transform);
+            arrow.name = "Nocked";
+            arrow.SetActive(false);
+            return bow;
+        }
         var go = Spawn(kind,false,hand);
-        float length = kind is Item.Axe or Item.Pick or Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Bow or Item.Spear ? .72f
+        float length = kind is Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Spear ? .72f
             : WoodlandArms.Known(kind) || WoodlandArms.MagItem(kind) ? WoodlandArms.Held(kind) : .32f;
         var held = go.transform.childCount > 0 ? go.transform.GetChild(0).gameObject : go;
         Fit(held,length);
         go.transform.localScale *= 1/Mathf.Max(.001f,Mathf.Abs(hand.lossyScale.x));
         go.transform.localRotation = Hold(kind);
         go.transform.localPosition = Vector3.zero;
-        if (kind == Item.Bow) Nock(go,0,false);
         return go;
     }
 
     static Quaternion Hold(Item kind) => kind switch
     {
-        Item.Bow => Quaternion.Euler(-12,90,78),
         Item.Spear => Quaternion.Euler(8,0,82),
         _ when WoodlandArms.Melee(kind) || WoodlandArms.Thrown(kind) => Quaternion.Euler(0,0,70),
         Item.Torch => Quaternion.Euler(0,0,70),
         _ => Quaternion.Euler(0,0,65)
     };
-
-    public void DrawBow(GameObject bow, float draw, bool nocked)
-    {
-        if (!bow) return;
-        float pull = Mathf.Clamp01(draw);
-        bow.transform.localRotation = Quaternion.Euler(-18*pull,90,78);
-        bow.transform.localPosition = new Vector3(0,0,-.06f*pull);
-        Nock(bow,pull,nocked);
-    }
-
-    void Nock(GameObject bow, float pull, bool nocked)
-    {
-        var arrow = bow.transform.Find("Nocked");
-        if (!nocked)
-        {
-            if (arrow) arrow.gameObject.SetActive(false);
-            return;
-        }
-        if (!arrow)
-        {
-            var mesh = art.ShowSurvival(bow.transform,"Kit","Arrow");
-            if (!mesh)
-            {
-                var fallback = new GameObject("Nocked");
-                fallback.transform.SetParent(bow.transform,false);
-                arrow = fallback.transform;
-            }
-            else
-            {
-                mesh.name = "Nocked";
-                FitLength(mesh,.72f);
-                arrow = mesh.transform;
-            }
-        }
-        arrow.gameObject.SetActive(true);
-        arrow.localRotation = Quaternion.Euler(0,0,0);
-        arrow.localPosition = new Vector3(0,.02f,-.12f*pull);
-    }
 
     public void Accept(ResourceNode node)
     {

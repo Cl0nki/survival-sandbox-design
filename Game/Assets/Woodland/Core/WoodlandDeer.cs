@@ -2,6 +2,38 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Shared animation and authoritative impact timing for the two harvesting tools.
+// One cycle retains the original strike interval; only the hit moves to contact.
+public struct WoodlandToolSwing
+{
+    public const float ImpactPhase = .64f;
+    public const float WindupPhase = .44f, FollowThroughPhase = .78f;
+    public Item Kind { get; private set; }
+    public double Start { get; private set; }
+    public double End => Start+WoodlandInventory.StrikeInterval;
+    public bool Pending { get; private set; }
+    public static bool IsTool(Item item) => item is Item.Axe or Item.Pick;
+    public bool Active(double now) => IsTool(Kind) && now < End;
+    public bool Begin(Item kind,double now,double cooldown)
+    {
+        if (!IsTool(kind) || Active(now) || Pending || now < cooldown) return false;
+        Kind = kind;
+        Start = now;
+        Pending = true;
+        return true;
+    }
+    public bool TakeImpact(Item equipped,double now)
+    {
+        if (equipped != Kind) { Cancel(); return false; }
+        if (!Pending || now < Start+WoodlandInventory.StrikeInterval*ImpactPhase) return false;
+        Pending = false;
+        return true;
+    }
+    public float Remaining(Item equipped,double now) => Kind == equipped && IsTool(Kind)
+        ? Mathf.Clamp01((float)((End-now)/WoodlandInventory.StrikeInterval)) : 0f;
+    public void Cancel() => this = default;
+}
+
 // First woodland hunt: deer flee when they see a player, melee kills, carcass yields meat.
 public static class WoodlandMelee
 {
@@ -322,7 +354,7 @@ public sealed class WoodlandHerd
     bool Place(float x, float z, Func<float,float,float> ground, Func<Vector3,bool> occupied,
         Func<Vector3,bool> claimed)
     {
-        if (layout.EdgeDistance(x,z) < 4 || layout.CanopyAt(x,z) < .35f) return false;
+        if (!WoodlandSurvivalMap.FaunaFits(layout,x,z,.35f)) return false;
         var point = new Vector3(x,ground(x,z),z);
         if (occupied != null && occupied(point)) return false;
         if (claimed != null && claimed(point)) return false;

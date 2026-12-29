@@ -17,24 +17,27 @@ public sealed class WoodlandWorld
     readonly HashSet<Vector2Int> needed = new();
     readonly List<Vector2Int> expired = new();
     readonly HashSet<int> cleared = new();
-    readonly Dictionary<int,CapsuleCollider> obstacles = new();
+    readonly Dictionary<int,Collider> obstacles = new();
     readonly Dictionary<Collider,int> obstacleColliders = new();
     readonly Dictionary<Vector2Int,List<int>> obstacleIds = new();
     public readonly uint Signature;
     readonly WoodlandMeadowHabitat meadow;
     readonly WoodlandPlainsHabitat plains;
-    public readonly bool Range, Fauna, Meadow, Plains;
-    public bool OpenYard => Range || Fauna;
+    public readonly bool Range, Meadow, Plains, Survival;
+    public bool OpenYard => Range;
     public WoodlandRange Yard { get; private set; }
+    public WoodlandPoiHut Hut { get; }
+    public WoodlandPoiCamp Camp { get; }
     public WoodlandLayout Layout => layout;
 
-    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool fauna = false, bool meadow = false, bool plains = false)
+    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool meadow = false, bool plains = false, bool survival = false)
     {
         this.layout = layout;
         Range = range;
-        Fauna = fauna;
         Meadow = meadow;
         Plains = plains;
+        Survival = survival;
+        WoodlandSurvivalMap.Bind(layout,survival);
         root = new GameObject("Woodland").transform;
         data = new TerrainData {
             heightmapResolution = WoodlandLayout.Resolution,
@@ -42,7 +45,6 @@ public sealed class WoodlandWorld
         };
         var heights = layout.Heights(out uint signature);
         if (range) signature ^= 0x52414E47;
-        if (fauna) signature ^= 0x4641554E;
         if (meadow)
         {
             signature ^= 0x4D454144;
@@ -53,8 +55,25 @@ public sealed class WoodlandWorld
             signature ^= 0x504C414E;
             WoodlandPlains.Carve(layout,heights,ref signature);
         }
+        if (survival)
+        {
+            signature ^= 0x53555256;
+            WoodlandMeadow.Carve(layout,heights,ref signature);
+            WoodlandPlains.Carve(layout,heights,ref signature);
+        }
+        // Include permanent POI geography in the handshake without invalidating
+        // existing layout.json or changing the seed's terrain.
+        bool hasHut = range || survival || !meadow && !plains;
+        if (hasHut) signature ^= 0x48555431 ^ 0x43414D31;
         Signature = signature;
         data.SetHeights(0, 0, heights);
+        if (hasHut)
+        {
+            var centre = range ? WoodlandPoi.RangeHutCentre : WoodlandPoi.HutCentre(layout);
+            Hut = new WoodlandPoiHut(root,new Vector3(centre.x,Ground(centre.x,centre.y),centre.y),!server);
+            var camp = range ? WoodlandPoi.RangeCampCentre : WoodlandPoi.CampCentre(layout);
+            Camp = new WoodlandPoiCamp(root,new Vector3(camp.x,Ground(camp.x,camp.y),camp.y),!server);
+        }
         var origin = new Vector3(-layout.TerrainSize * .5f, 0, -layout.TerrainSize * .5f);
         if (server)
         {
@@ -88,13 +107,7 @@ public sealed class WoodlandWorld
             DrawBoundary();
             return;
         }
-        if (fauna)
-        {
-            PaintFaunaGround();
-            DrawBoundary();
-            return;
-        }
-        foliage = new WoodlandFoliage(Populate, meadow || plains ? 3 : 2);
+        foliage = new WoodlandFoliage(Populate, meadow || plains || survival ? 3 : 2);
         art = new YardGeometry(natureOnly: true, emitInstance: foliage.Add);
         if (meadow)
         {
@@ -113,8 +126,68 @@ public sealed class WoodlandWorld
             return;
         }
         habitat = new WoodlandHabitat(layout,data,art,foliage,Ground);
+        if (survival)
+        {
+            this.meadow = new WoodlandMeadowHabitat(layout,data,art,foliage,Ground);
+            this.plains = new WoodlandPlainsHabitat(layout,data,art,foliage,Ground);
+            PaintSurvival();
+            this.meadow.PlaceWater(root);
+            this.plains.PlaceWater(root);
+            DrawBoundary();
+            return;
+        }
         habitat.Paint();
         DrawBoundary();
+    }
+
+    void PaintSurvival()
+    {
+        int n = layout.size > 2000 ? 2048 : 1024;
+        data.alphamapResolution = n;
+        var forestLayers = habitat.Layers();
+        var meadowLayers = meadow.Layers();
+        var plainsLayers = plains.Layers();
+        var layers = new TerrainLayer[forestLayers.Length+meadowLayers.Length+plainsLayers.Length];
+        forestLayers.CopyTo(layers,0);
+        meadowLayers.CopyTo(layers,forestLayers.Length);
+        plainsLayers.CopyTo(layers,forestLayers.Length+meadowLayers.Length);
+        data.terrainLayers = layers;
+        var weights = new float[n,n,layers.Length];
+        float spacing = (float)layout.TerrainSize/n, start = spacing*.5f - layout.TerrainSize*.5f;
+        var forest = new float[forestLayers.Length];
+        var grass = new float[meadowLayers.Length];
+        var open = new float[plainsLayers.Length];
+        for (int z=0; z<n; z++)
+        for (int x=0; x<n; x++)
+        {
+            float px = start + x*spacing, pz = start + z*spacing;
+            WoodlandSurvivalMap.Weights(layout,px,pz,out float fw,out float mw,out float pw);
+            if (fw > .001f) habitat.Sample(px,pz,forest,0);
+            else System.Array.Clear(forest,0,forest.Length);
+            if (mw > .001f) meadow.Sample(px,pz,grass,0);
+            else System.Array.Clear(grass,0,grass.Length);
+            if (pw > .001f) plains.Sample(px,pz,open,0);
+            else System.Array.Clear(open,0,open.Length);
+            float sum = 0;
+            for (int i=0; i<forest.Length; i++)
+            {
+                weights[z,x,i] = forest[i]*fw;
+                sum += weights[z,x,i];
+            }
+            for (int i=0; i<grass.Length; i++)
+            {
+                weights[z,x,forest.Length+i] = grass[i]*mw;
+                sum += weights[z,x,forest.Length+i];
+            }
+            for (int i=0; i<open.Length; i++)
+            {
+                weights[z,x,forest.Length+grass.Length+i] = open[i]*pw;
+                sum += weights[z,x,forest.Length+grass.Length+i];
+            }
+            if (sum < .001f) { weights[z,x,3] = 1; continue; }
+            for (int i=0; i<layers.Length; i++) weights[z,x,i] /= sum;
+        }
+        data.SetAlphamaps(0,0,weights);
     }
 
     void DrawBoundary()
@@ -136,33 +209,6 @@ public sealed class WoodlandWorld
             new Vector3(-edge,-edge,0), new Vector3(-edge,edge,0),
             new Vector3(edge,edge,0), new Vector3(edge,-edge,0)
         });
-    }
-
-    void PaintFaunaGround()
-    {
-        const int n = 64;
-        var texture = new Texture2D(n,n,TextureFormat.RGB24,true);
-        var pixels = new Color32[n*n];
-        var grass = new Color32(92,118,62,255);
-        var fleck = new Color32(78,104,52,255);
-        for (int i=0; i<pixels.Length; i++)
-            pixels[i] = (i*17+i/n*13)%7 == 0 ? fleck : grass;
-        texture.SetPixels32(pixels);
-        texture.Apply(true,true);
-        data.terrainLayers = new[] {
-            new TerrainLayer {
-                diffuseTexture = texture,
-                tileSize = new Vector2(4.2f,4.2f),
-                smoothness = 0,
-                metallic = 0
-            }
-        };
-        data.alphamapResolution = 32;
-        var weights = new float[32,32,1];
-        for (int z=0; z<32; z++)
-        for (int x=0; x<32; x++)
-            weights[z,x,0] = 1;
-        data.SetAlphamaps(0,0,weights);
     }
 
     void PaintRangeGround()
@@ -200,6 +246,7 @@ public sealed class WoodlandWorld
     {
         var point = new Vector3(x,0,z);
         float surface = Ground(x,z);
+        if (Hut != null && Hut.OnFloor(x,z)) surface = Mathf.Max(surface,Hut.Position.y+WoodlandPoi.Floor);
         foreach (var tile in floors.Values)
         {
             if (tile.Level > 0 && tile.Point.y > feet+.55f || tile.Point.y <= surface) continue;
@@ -226,7 +273,7 @@ public sealed class WoodlandWorld
     public bool BuildGround(Vector2 point, SiteKind kind, byte rotation, float feet, out Vector3 ground)
     {
         ground = default;
-        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || layout.EdgeDistance(point.x,point.y) < 1)
+        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || layout.EdgeDistance(point.x,point.y) < 1 || PoiReserved(point.x,point.y))
             return false;
         ground = new Vector3(point.x,Ground(point.x,point.y),point.y);
         if (kind == SiteKind.Flag)
@@ -264,6 +311,11 @@ public sealed class WoodlandWorld
 
     public bool Fits(SiteData tile)
     {
+        if (Hut != null)
+        {
+            var footprint = tile.Floor ? new Vector2(2,2) : tile.Edge ? new Vector2(2,.12f) : tile.Footprint;
+            if (PoiReserved(tile.Point.x,tile.Point.z,footprint.magnitude)) return false;
+        }
         // Test the snapped footprint, not the original cursor position and yaw.
         if (tile.Furniture || tile.Walkway || tile.Ladder || tile.WalkStair)
         {
@@ -284,12 +336,6 @@ public sealed class WoodlandWorld
         if (Range)
         {
             var spawn = WoodlandRange.Spawn(slot);
-            spawn.y = Ground(spawn.x,spawn.z)+.08f;
-            return spawn;
-        }
-        if (Fauna)
-        {
-            var spawn = WoodlandFaunaYard.Spawn(slot);
             spawn.y = Ground(spawn.x,spawn.z)+.08f;
             return spawn;
         }
@@ -338,6 +384,14 @@ public sealed class WoodlandWorld
     }
 
     public void Draw(Vector3 pos) => foliage?.Draw(CellAt(pos));
+
+    public bool PoiReserved(float x,float z,float pad = 0f) =>
+        (Hut != null && Mathf.Abs(x-Hut.Position.x)<WoodlandPoi.ReserveX+pad && Mathf.Abs(z-Hut.Position.z)<WoodlandPoi.ReserveZ+pad) ||
+        (Camp != null && Mathf.Abs(x-Camp.Position.x)<WoodlandPoi.CampReserve+pad && Mathf.Abs(z-Camp.Position.z)<WoodlandPoi.CampReserve+pad);
+    public bool PoiOpenView(Vector3 eye,Vector3 target) => (Hut == null || Hut.OpenView(eye,target)) &&
+        (Camp == null || Camp.OpenView(eye,target));
+    public bool PoiWoodFloor(Vector3 feet) => Hut != null && Hut.OnFloor(feet.x,feet.z) &&
+        Mathf.Abs(feet.y-Hut.Position.y-WoodlandPoi.Floor)<.35f;
 
     // Server collision must be complete before moving either player, independent of rendering.
     public void Include(Vector3 pos)
@@ -434,7 +488,11 @@ public sealed class WoodlandWorld
             int form = rock ? 0 : rng.Next(5);
             // Thin the transitions identically on both peers without consuming another draw.
             if (rock) scale *= RockScale;
-            else if (Mathf.Repeat(i*.618034f,1) >= layout.CanopyAt(x,z)) continue;
+            else if (Mathf.Repeat(i*.618034f,1) >= (Survival ? WoodlandSurvivalMap.ForestCanopy(layout,x,z) : layout.CanopyAt(x,z))) continue;
+            // Reserve the hut and its approach without changing the existing
+            // random stream or IDs of obstacles elsewhere in this cell.
+            if (PoiReserved(x,z)) continue;
+            if (Survival && !WoodlandSurvivalMap.Forest(layout,x,z)) continue;
             // Negative IDs encode the cell and the original candidate, not draw order.
             int id = -1 - ((key.x+128)*256 + key.y+128)*256 - i;
             if (cleared.Contains(id)) continue;
@@ -475,12 +533,18 @@ public sealed class WoodlandWorld
         }
         // Roots and saplings stay walk-through, but a swing still needs a hit volume.
         if (art == null && group != null) PlantGrowth(key,group);
+        if (Survival)
+        {
+            PopulateMeadow(key,resourceNodes,solidsOnly,group);
+            PopulatePlains(key,resourceNodes,solidsOnly,group);
+        }
         if (solidsOnly) return;
         if (resourceNodes != null)
         {
             WoodlandRoots.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z,_,_) =>
             {
                 if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+                if (Survival && !WoodlandSurvivalMap.Forest(layout,x,z)) return;
                 resourceNodes[id] = new WoodlandWire.ResourceNode {
                     Id = id, Position = new Vector3(x,Ground(x,z),z),
                     Tool = Item.Axe, Yield = new ItemStack(Item.Wood,1)
@@ -489,6 +553,7 @@ public sealed class WoodlandWorld
             WoodlandSaplings.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z) =>
             {
                 if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+                if (Survival && !WoodlandSurvivalMap.Forest(layout,x,z)) return;
                 resourceNodes[id] = new WoodlandWire.ResourceNode {
                     Id = id, Position = new Vector3(x,Ground(x,z),z),
                     Tool = Item.Axe, Yield = new ItemStack(Item.Fibre,WoodlandSaplings.Hits)
@@ -504,7 +569,15 @@ public sealed class WoodlandWorld
         {
             if (cleared.Contains(id)) return;
             float h = Ground(x,z);
-            if (resourceNodes != null) return;
+            if (resourceNodes != null)
+            {
+                if (!Survival || layout.EdgeDistance(x,z) < 0) return;
+                resourceNodes[id] = new WoodlandWire.ResourceNode {
+                    Id = id, Position = new Vector3(x,h,z),
+                    Tool = Item.Axe, Yield = new ItemStack(Item.Wood,5)
+                };
+                return;
+            }
             if (!solidsOnly && art != null)
             {
                 if (meadow == null || !meadow.Tree(x,h,z,yaw,scale,form,oak))
@@ -525,7 +598,15 @@ public sealed class WoodlandWorld
         {
             if (cleared.Contains(id)) return;
             float h = Ground(x,z);
-            if (resourceNodes != null) return;
+            if (resourceNodes != null)
+            {
+                if (!Survival || layout.EdgeDistance(x,z) < 0) return;
+                resourceNodes[id] = new WoodlandWire.ResourceNode {
+                    Id = id, Position = new Vector3(x,h,z),
+                    Tool = Item.Pick, Yield = new ItemStack(Item.Stone,4)
+                };
+                return;
+            }
             WoodlandMeadow.RockBody(form,scale,out float radius,out float height,out float sink);
             if (!solidsOnly && art != null)
             {
@@ -536,11 +617,7 @@ public sealed class WoodlandWorld
                 return;
             }
             if (group == null || !WoodlandMeadow.OnGrassland(layout,x,z,1f)) return;
-            var obstacle = group.AddComponent<CapsuleCollider>();
-            obstacle.radius = radius;
-            obstacle.height = Mathf.Max(height,radius*2f);
-            obstacle.center = new Vector3(x,h+obstacle.height*.5f-sink,z);
-            Bind(key,id,obstacle);
+            Bind(key,id,RockBlock(group,x,z,yaw,radius,height,sink));
         });
         if (!solidsOnly) meadow?.Populate(key,Cell,floors.Values);
     }
@@ -549,9 +626,18 @@ public sealed class WoodlandWorld
     {
         WoodlandPlains.Each(layout,key.x,key.y,Cell,(id,x,z,yaw,scale,form) =>
         {
+            if (Survival) id -= 1000000;
             if (cleared.Contains(id)) return;
             float h = Ground(x,z);
-            if (resourceNodes != null) return;
+            if (resourceNodes != null)
+            {
+                if (!Survival || layout.EdgeDistance(x,z) < 0) return;
+                resourceNodes[id] = new WoodlandWire.ResourceNode {
+                    Id = id, Position = new Vector3(x,h,z),
+                    Tool = Item.Axe, Yield = new ItemStack(Item.Wood,5)
+                };
+                return;
+            }
             if (!solidsOnly && art != null)
             {
                 if (plains == null || !plains.Tree(x,h,z,yaw,scale,form))
@@ -570,9 +656,18 @@ public sealed class WoodlandWorld
         });
         WoodlandPlains.EachRock(layout,key.x,key.y,Cell,(id,x,z,yaw,scale,form) =>
         {
+            if (Survival) id -= 1000000;
             if (cleared.Contains(id)) return;
             float h = Ground(x,z);
-            if (resourceNodes != null) return;
+            if (resourceNodes != null)
+            {
+                if (!Survival || layout.EdgeDistance(x,z) < 0) return;
+                resourceNodes[id] = new WoodlandWire.ResourceNode {
+                    Id = id, Position = new Vector3(x,h,z),
+                    Tool = Item.Pick, Yield = new ItemStack(Item.Stone,4)
+                };
+                return;
+            }
             WoodlandMeadow.RockBody(form,scale,out float radius,out float height,out float sink);
             if (!solidsOnly && art != null)
             {
@@ -583,25 +678,35 @@ public sealed class WoodlandWorld
                 return;
             }
             if (group == null || !WoodlandPlains.OnPlains(layout,x,z,1f)) return;
-            var obstacle = group.AddComponent<CapsuleCollider>();
-            obstacle.radius = radius;
-            obstacle.height = Mathf.Max(height,radius*2f);
-            obstacle.center = new Vector3(x,h+obstacle.height*.5f-sink,z);
-            Bind(key,id,obstacle);
+            Bind(key,id,RockBlock(group,x,z,yaw,radius,height,sink));
         });
         if (!solidsOnly) plains?.Populate(key,Cell,floors.Values);
     }
 
     public bool TryObstacle(Collider collider, out int id) => obstacleColliders.TryGetValue(collider,out id);
 
-    public bool HidesRoot(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors.Values);
+    public bool HidesRoot(float x, float z) => PoiReserved(x,z) || WoodlandRoots.Hidden(layout,x,z,floors.Values);
     public bool HidesRoot(Vector3 point) => HidesRoot(point.x,point.z);
 
-    void Bind(Vector2Int key, int id, CapsuleCollider obstacle)
+    void Bind(Vector2Int key, int id, Collider obstacle)
     {
         obstacles[id] = obstacle;
         obstacleColliders[obstacle] = id;
         obstacleIds[key].Add(id);
+    }
+
+    // Flat rocks are wider than they are tall. A capsule would become a sphere the player can walk up.
+    Collider RockBlock(GameObject group, float x, float z, float yaw, float radius, float height, float sink)
+    {
+        float h = Ground(x,z);
+        var block = new GameObject("Rock block");
+        block.transform.SetParent(group.transform,false);
+        block.transform.SetPositionAndRotation(new Vector3(x,h-sink,z),Quaternion.Euler(0,yaw,0));
+        var box = block.AddComponent<BoxCollider>();
+        float wide = radius*2f;
+        box.size = new Vector3(wide,Mathf.Max(height,.4f),wide);
+        box.center = new Vector3(0,box.size.y*.5f,0);
+        return box;
     }
 
     void PlantGrowth(Vector2Int key, GameObject group)
@@ -609,11 +714,13 @@ public sealed class WoodlandWorld
         WoodlandRoots.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z,_,scale) =>
         {
             if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+            if (Survival && !WoodlandSurvivalMap.Forest(layout,x,z)) return;
             Bind(key,id,HitVolume(group,x,z,.26f+.1f*scale,.4f));
         });
         WoodlandSaplings.Each(layout,key.x,key.y,Cell,(x,z) => HidesRoot(x,z),(id,x,z) =>
         {
             if (cleared.Contains(id) || layout.EdgeDistance(x,z) < 0) return;
+            if (Survival && !WoodlandSurvivalMap.Forest(layout,x,z)) return;
             Bind(key,id,HitVolume(group,x,z,.22f,1.15f));
         });
     }

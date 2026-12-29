@@ -60,40 +60,48 @@ sealed class WoodlandMeadowHabitat
         };
     }
 
+    public TerrainLayer[] Layers() => new[] {
+        Layer(0x6a7840,0x526030),
+        Layer(0x7c8a48,0x5e6c36),
+        Layer(0x8c9850,0x6a763a),
+        Layer(0x4a5830,0x384424),
+        Layer(0x6a5a3c,0x4a3e2a)
+    };
+
+    public void Sample(float px, float pz, float[] dest, int offset)
+    {
+        float meadow = PerlinNoise(px*.045f+19,pz*.045f+7);
+        float lush = PerlinNoise(px*.11f+41,pz*.11f+23);
+        float grove = WoodlandMeadow.CanopyAt(layout,px,pz);
+        float pond = WoodlandMeadow.PondAt(layout,px,pz);
+        float dry = SmoothStep(.48f,.86f,meadow);
+        float deep = SmoothStep(.28f,.04f,lush);
+        dest[offset] = dry*(1-grove);
+        dest[offset+1] = (1-dry)*(.45f+.55f*lush)*(1-grove);
+        dest[offset+2] = (1-dry)*(1-deep)*grove*.35f + (1-dry)*lush*.25f;
+        dest[offset+3] = grove*.72f + deep*.28f;
+        dest[offset+4] = pond*1.35f;
+        float keep = 1-pond*.82f;
+        for (int i=0; i<4; i++) dest[offset+i] *= keep;
+        float sum = 0;
+        for (int i=0; i<5; i++) sum += dest[offset+i];
+        if (sum < .001f) { dest[offset+1] = 1; return; }
+        for (int i=0; i<5; i++) dest[offset+i] /= sum;
+    }
+
     public void Paint()
     {
         int n = layout.size > 2000 ? 2048 : 1024;
         terrain.alphamapResolution = n;
-        terrain.terrainLayers = new[] {
-            Layer(0x6a7840,0x526030),
-            Layer(0x7c8a48,0x5e6c36),
-            Layer(0x8c9850,0x6a763a),
-            Layer(0x4a5830,0x384424),
-            Layer(0x6a5a3c,0x4a3e2a)
-        };
+        terrain.terrainLayers = Layers();
         var weights = new float[n,n,5];
         float spacing = (float)layout.TerrainSize/n, start = spacing*.5f - layout.TerrainSize*.5f;
+        var sample = new float[5];
         for (int z=0; z<n; z++)
         for (int x=0; x<n; x++)
         {
-            float px = start + x*spacing, pz = start + z*spacing;
-            float meadow = PerlinNoise(px*.045f+19,pz*.045f+7);
-            float lush = PerlinNoise(px*.11f+41,pz*.11f+23);
-            float grove = WoodlandMeadow.CanopyAt(layout,px,pz);
-            float pond = WoodlandMeadow.PondAt(layout,px,pz);
-            float dry = SmoothStep(.48f,.86f,meadow);
-            float deep = SmoothStep(.28f,.04f,lush);
-            weights[z,x,0] = dry*(1-grove);
-            weights[z,x,1] = (1-dry)*(.45f+.55f*lush)*(1-grove);
-            weights[z,x,2] = (1-dry)*(1-deep)*grove*.35f + (1-dry)*lush*.25f;
-            weights[z,x,3] = grove*.72f + deep*.28f;
-            weights[z,x,4] = pond*1.35f;
-            float keep = 1-pond*.82f;
-            for (int i=0; i<4; i++) weights[z,x,i] *= keep;
-            float sum = 0;
-            for (int i=0; i<5; i++) sum += weights[z,x,i];
-            if (sum < .001f) { weights[z,x,1] = 1; continue; }
-            for (int i=0; i<5; i++) weights[z,x,i] /= sum;
+            Sample(start + x*spacing, start + z*spacing, sample, 0);
+            for (int i=0; i<5; i++) weights[z,x,i] = sample[i];
         }
         terrain.SetAlphamaps(0,0,weights);
     }
@@ -126,7 +134,8 @@ sealed class WoodlandMeadowHabitat
 
     public void Populate(Vector2Int key, int cell, System.Collections.Generic.Dictionary<int,SiteData>.ValueCollection floors)
     {
-        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors);
+        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z)
+            || (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.Meadow(layout,x,z));
         var rng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x51c0ffee);
         float Next() => (float)rng.NextDouble();
         const float rock = WoodlandWorld.RockScale;
@@ -154,12 +163,22 @@ sealed class WoodlandMeadowHabitat
             float tall = WoodlandMeadow.TallGrassAt(layout,x,z);
             float gap = Next();
             if (gap > Lerp(.92f,.70f,grove) && tall < .35f) continue;
-            if (Covered(x,z) || WoodlandMeadow.PondAt(layout,x,z) > .10f) continue;
+            if (WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z)) continue;
+            float meadowWeight = 1f;
+            if (WoodlandSurvivalMap.On)
+            {
+                WoodlandSurvivalMap.Weights(layout,x,z,out _,out meadowWeight,out _);
+                if (!WoodlandSurvivalMap.GrassFits(meadowWeight,x,z)) continue;
+            }
+            else if (Covered(x,z)) continue;
+            if (WoodlandMeadow.PondAt(layout,x,z) > .10f) continue;
             if (WoodlandMeadow.NearRock(layout,x,z,.35f)) continue;
-            float width = 1.05f+Next()*.42f, height = tall > .4f ? 1.35f+Next()*.55f : .70f+Next()*.52f;
+            bool high = tall > .4f && meadowWeight > .52f;
+            float width = 1.05f+Next()*.42f, height = high ? 1.35f+Next()*.55f : .70f+Next()*.52f;
+            height *= Mathf.Lerp(.74f,1f,meadowWeight);
             var rotation = Quaternion.Euler(0,Next()*360,0);
-            var patch = tall > .4f ? tallGrass : grass;
-            var paint = tall > .45f ? dryGrass : grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
+            var patch = high ? tallGrass : grass;
+            var paint = high && tall > .45f ? dryGrass : grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
             foliage.AddGrass(patch, paint,
                 Matrix4x4.TRS(new(x,ground(x,z)-.04f,z),rotation,new(width,height,width)));
         }

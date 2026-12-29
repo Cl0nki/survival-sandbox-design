@@ -55,15 +55,15 @@ public sealed class WoodlandSession : MonoBehaviour
 #if UNITY_SERVER
         CreateNetwork(ushort.Parse(Option("-woodlandPort","7777")));
         bool range = Array.IndexOf(args,"-woodlandRange") >= 0;
-        bool fauna = Array.IndexOf(args,"-woodlandFauna") >= 0;
         bool meadow = Array.IndexOf(args,"-woodlandMeadow") >= 0;
         bool plains = Array.IndexOf(args,"-woodlandPlains") >= 0;
-        bool trial = range || fauna || meadow || plains;
-        string folder = Option("-woodlandSave", Path.Combine(Application.persistentDataPath,range ? "WoodlandRange" : fauna ? "WoodlandFauna" : meadow ? "WoodlandMeadow" : plains ? "WoodlandPlains" : "WoodlandTest"));
+        bool survival = Array.IndexOf(args,"-woodlandSurvival") >= 0;
+        bool trial = range || meadow || plains;
+        string folder = Option("-woodlandSave", Path.Combine(Application.persistentDataPath,range ? "WoodlandRange" : meadow ? "WoodlandMeadow" : plains ? "WoodlandPlains" : survival ? "WoodlandSurvival" : "WoodlandTest"));
         string file = Path.Combine(folder,"layout.json");
         bool reload = File.Exists(file);
         var layout = WoodlandLayout.Open(file,int.Parse(Option("-woodlandSeed","2031")),int.Parse(Option("-woodlandSize",trial ? "1000" : "2000")));
-        server = new WoodlandServer(net,layout,smoke,Array.IndexOf(args,"-localSession") >= 0,trial ? null : folder,range,fauna,meadow,plains);
+        server = new WoodlandServer(net,layout,smoke,Array.IndexOf(args,"-localSession") >= 0,trial ? null : folder,range,meadow,plains,survival);
         Debug.Log(reload ? "LAYOUT loaded" : "LAYOUT created");
         if (Array.IndexOf(args,"-restartCheck") >= 0) Application.Quit(reload && server.Restored ? 0 : 1);
 #else
@@ -86,7 +86,7 @@ public sealed class WoodlandSession : MonoBehaviour
         net = network.AddComponent<NetworkManager>();
         net.NetworkConfig = new NetworkConfig {
             NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 18, TickRate = 30
+            ProtocolVersion = 25, TickRate = 30 // Survival map flag in Welcome.Range.
         };
         network.SetActive(true);
     }
@@ -168,7 +168,7 @@ public sealed class WoodlandSession : MonoBehaviour
         {
             if (from != NetworkManager.ServerClientId || view != null) return;
             if (msg.Version != WoodlandLayout.Version) throw new InvalidDataException("Generator mismatch");
-            var world = new WoodlandWorld(new WoodlandLayout(msg.Seed,msg.Size),false,msg.Range == 1,msg.Range == 2,msg.Range == 3,msg.Range == 4);
+            var world = new WoodlandWorld(new WoodlandLayout(msg.Seed,msg.Size),false,msg.Range == 1,msg.Range == 3,msg.Range == 4,msg.Range == 5);
             if (world.Signature != msg.Signature) throw new InvalidDataException("Terrain mismatch");
             clientWorld = world;
             gathering = new WoodlandGathering();
@@ -176,8 +176,13 @@ public sealed class WoodlandSession : MonoBehaviour
             bag = new WoodlandBagUI(doc,request => Send(net,NetworkManager.ServerClientId,request),
                 world,request => Send(net,NetworkManager.ServerClientId,request),
                 night => Send(net,NetworkManager.ServerClientId,new ClockSkip { Night = night }),
-                charge => Send(net,NetworkManager.ServerClientId,new BuildCharge { Charge = charge }));
-            if (gotCharge) bag.Overlay.Accept(pendingCharge.Charge,pendingCharge.Local);
+                charge => Send(net,NetworkManager.ServerClientId,new BuildCharge { Charge = charge }),
+                (infinite,speed) => Send(net,NetworkManager.ServerClientId,new DebugMovement { InfiniteStam = infinite, Speed = speed }));
+            if (gotCharge)
+            {
+                bag.Overlay.Accept(pendingCharge.Charge,pendingCharge.Local);
+                bag.RefreshCraft();
+            }
             view = new WoodlandView(world,msg.Slot,overview: smoke && msg.Slot == 1);
             _ = new WoodlandAudio();
             menu?.Attach(bag);
@@ -186,7 +191,7 @@ public sealed class WoodlandSession : MonoBehaviour
             {
                 start.BringToFront();
                 menu?.BringToFront();
-                start.SetWorld(world.Range ? "Schießstand" : world.Fauna ? "Tierweide" : world.Meadow ? "Grasland" : world.Plains ? "Ebene" : "Waldwelt");
+                start.SetWorld(world.Range ? "Schießstand" : world.Meadow ? "Grasland" : world.Plains ? "Ebene" : world.Survival ? "Survival" : "Waldwelt");
                 start.SetReady(true);
                 bag.Cover(start.Open);
             }
@@ -213,6 +218,12 @@ public sealed class WoodlandSession : MonoBehaviour
             pendingCharge = msg;
             gotCharge = true;
             bag?.Overlay.Accept(msg.Charge,msg.Local);
+            bag?.RefreshCraft();
+        });
+        Listen<DebugMovement>(net, (from,msg) =>
+        {
+            if (from != NetworkManager.ServerClientId) return;
+            bag?.Overlay.AcceptMovement(msg.InfiniteStam,msg.Speed);
         });
         Listen<Probe>(net, (_,msg) => check?.ProbeReceived(msg));
         Listen<BagState>(net, (from,msg) =>

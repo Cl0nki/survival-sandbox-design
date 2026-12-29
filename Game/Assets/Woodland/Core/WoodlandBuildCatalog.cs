@@ -90,6 +90,7 @@ public static class WoodlandBuildCatalog
 
         new(SiteKind.Bed,"Schlafsack","Startpunkt","SM_Sleeping_Bag",new(.51f,1.22f),.24f,BuildTab.Furniture,BuildRole.Bed,cells:new(2,3)),
         new(SiteKind.BedB,"Einzelbett","Startpunkt","SM_Bed_01",new(.52f,1.00f),1.07f,BuildTab.Furniture,BuildRole.Bed,cells:new(2,3)),
+        new(SiteKind.Planter,"Beet","An der Werkbank herstellen und hier einsetzen","",new(.90f,.65f),.34f,BuildTab.Furniture,BuildRole.Furniture),
         new(SiteKind.WorkbenchA,"Werkbank","Werkbankrezepte öffnen","SM_Wood_Workbench",new(1.025f,.497f),1.48f,BuildTab.Furniture,BuildRole.Furniture,cells:new(3,2)),
 
         new(SiteKind.WoodBarrel,"Fass","20 Plätze","SM_Wood_Barrel",new(.24f,.24f),.79f,BuildTab.Storage,BuildRole.Storage,cells:new(2,2)),
@@ -114,6 +115,7 @@ public static class WoodlandBuildCatalog
     // Held back from building so the meshes can return later as world props.
     public static readonly BuildPiece[] Props =
     {
+        new(SiteKind.RobotWreck,"Roboterwrack","Beute","",new(.83f,.64f),.65f,BuildTab.Storage,BuildRole.Storage),
         new(SiteKind.Fire,"Lagerfeuer","Am Boden","SM_Bonfire_02",new(1.14f,.67f),1.4f,BuildTab.Parts,BuildRole.Light,WoodlandSight.FireLight),
         new(SiteKind.Chest,"Holzkiste","20 Plätze","SM_Box_02",new(.50f,.30f),.70f,BuildTab.Parts,BuildRole.Storage),
         new(SiteKind.BoxA,"Lagerkiste","20 Plätze","SM_Box_01",new(.51f,.49f),1.00f,BuildTab.Storage,BuildRole.Storage,cells:new(2,2)),
