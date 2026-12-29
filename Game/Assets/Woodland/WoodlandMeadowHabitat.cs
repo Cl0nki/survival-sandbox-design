@@ -1,0 +1,295 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static UnityEngine.Mathf;
+
+// Client-only meadow floor, tall grass, ponds and the oak trees.
+sealed class WoodlandMeadowHabitat
+{
+    const int GrassGrid = 34;
+    readonly WoodlandLayout layout;
+    readonly TerrainData terrain;
+    readonly YardGeometry art;
+    readonly WoodlandFoliage foliage;
+    readonly System.Func<float,float,float> ground;
+    readonly Mesh grass, tallGrass;
+    readonly Material shadeGrass, sunGrass, dryGrass;
+    readonly List<GameObject> water = new();
+
+    public WoodlandMeadowHabitat(WoodlandLayout layout, TerrainData terrain, YardGeometry art, WoodlandFoliage foliage,
+        System.Func<float,float,float> ground)
+    {
+        this.layout = layout;
+        this.terrain = terrain;
+        this.art = art;
+        this.foliage = foliage;
+        this.ground = ground;
+        grass = GrassPatch(34,.30f,.42f,1.85f);
+        tallGrass = GrassPatch(28,.62f,.78f,2.15f);
+        shadeGrass = art.Paint(0x4a5c2c);
+        sunGrass = art.Paint(0x7a8840);
+        dryGrass = art.Paint(0x9aa050);
+        shadeGrass.SetFloat("_Smoothness",0);
+        sunGrass.SetFloat("_Smoothness",0);
+        dryGrass.SetFloat("_Smoothness",0);
+    }
+
+    static TerrainLayer Layer(int color, int fleckColor)
+    {
+        const int n = 64;
+        var texture = new Texture2D(n,n,TextureFormat.RGB24,true);
+        var pixels = new Color32[n*n];
+        var rng = new System.Random(color);
+        Color baseColor = YardGeometry.RGB(color), fleck = YardGeometry.RGB(fleckColor);
+        for (int z=0; z<n; z++)
+        for (int x=0; x<n; x++)
+        {
+            float u = x*2*PI/n, v = z*2*PI/n;
+            float mottle = .16f*Sin(u*3 + 2*Cos(v*2)) + .1f*Cos(v*5 + u*2);
+            float grain = (float)rng.NextDouble();
+            pixels[z*n+x] = Color.Lerp(baseColor,fleck,mottle + grain*grain*.58f);
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(true,true);
+        return new TerrainLayer {
+            diffuseTexture = texture,
+            tileSize = new Vector2(3.6f,3.6f),
+            smoothnessSource = TerrainLayerSmoothnessSource.ConstantOnly,
+            smoothness = 0,
+            metallic = 0
+        };
+    }
+
+    public void Paint()
+    {
+        int n = layout.size > 2000 ? 2048 : 1024;
+        terrain.alphamapResolution = n;
+        terrain.terrainLayers = new[] {
+            Layer(0x6a7840,0x526030),
+            Layer(0x7c8a48,0x5e6c36),
+            Layer(0x8c9850,0x6a763a),
+            Layer(0x4a5830,0x384424),
+            Layer(0x6a5a3c,0x4a3e2a)
+        };
+        var weights = new float[n,n,5];
+        float spacing = (float)layout.TerrainSize/n, start = spacing*.5f - layout.TerrainSize*.5f;
+        for (int z=0; z<n; z++)
+        for (int x=0; x<n; x++)
+        {
+            float px = start + x*spacing, pz = start + z*spacing;
+            float meadow = PerlinNoise(px*.045f+19,pz*.045f+7);
+            float lush = PerlinNoise(px*.11f+41,pz*.11f+23);
+            float grove = WoodlandMeadow.CanopyAt(layout,px,pz);
+            float pond = WoodlandMeadow.PondAt(layout,px,pz);
+            float dry = SmoothStep(.48f,.86f,meadow);
+            float deep = SmoothStep(.28f,.04f,lush);
+            weights[z,x,0] = dry*(1-grove);
+            weights[z,x,1] = (1-dry)*(.45f+.55f*lush)*(1-grove);
+            weights[z,x,2] = (1-dry)*(1-deep)*grove*.35f + (1-dry)*lush*.25f;
+            weights[z,x,3] = grove*.72f + deep*.28f;
+            weights[z,x,4] = pond*1.35f;
+            float keep = 1-pond*.82f;
+            for (int i=0; i<4; i++) weights[z,x,i] *= keep;
+            float sum = 0;
+            for (int i=0; i<5; i++) sum += weights[z,x,i];
+            if (sum < .001f) { weights[z,x,1] = 1; continue; }
+            for (int i=0; i<5; i++) weights[z,x,i] /= sum;
+        }
+        terrain.SetAlphamaps(0,0,weights);
+    }
+
+    public void PlaceWater(Transform root)
+    {
+        var mesh = PondDisc();
+        var material = WaterMaterial();
+        WoodlandMeadow.EachPond(layout,(cx,cz,radius,depth) =>
+        {
+            float bed = ground(cx,cz);
+            float surface = bed + depth - .14f;
+            var go = new GameObject("Meadow pond");
+            go.transform.SetParent(root,false);
+            go.transform.SetPositionAndRotation(new Vector3(cx,surface,cz),Quaternion.identity);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            go.transform.localScale = new Vector3(radius*1.72f,1,radius*1.52f);
+            water.Add(go);
+        });
+    }
+
+    public bool Tree(float x, float y, float z, float yaw, float scale, int form, bool oak)
+    {
+        float size = form < 2 ? .54f : .66f;
+        return art.Nature("Oak",x,y-.06f,z,yaw,size*scale);
+    }
+
+    public void Populate(Vector2Int key, int cell, System.Collections.Generic.Dictionary<int,SiteData>.ValueCollection floors)
+    {
+        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors);
+        var rng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x51c0ffee);
+        float Next() => (float)rng.NextDouble();
+        const float rock = WoodlandWorld.RockScale;
+        for (int i=0; i<90; i++)
+        {
+            float x = cell*(key.x+Next()), z = cell*(key.y+Next());
+            float pick = Next(), scale = Next(), yaw = Next()*360;
+            if (Covered(x,z) || WoodlandMeadow.PondAt(layout,x,z) > .12f) continue;
+            if (WoodlandMeadow.NearRock(layout,x,z,.4f)) continue;
+            float grove = WoodlandMeadow.CanopyAt(layout,x,z);
+            float surface = ground(x,z);
+            if (pick < .045f && grove < .2f)
+                art.Nature("RockSmallA",x,surface-.04f*rock,z,yaw,(.42f+scale*.38f)*rock);
+            else if (pick < .11f && grove > .28f)
+                art.Nature(art.HasNatureMesh("Bush") ? "Bush" : "Juniper",x,surface-.03f,z,yaw,.55f+scale*.35f);
+            else if (pick < .48f)
+                art.Nature(pick < .34f ? "GrassB" : "GrassShort",x,surface-.01f,z,yaw,1.05f+scale*.75f);
+        }
+
+        for (int j=0; j<GrassGrid; j++)
+        for (int i=0; i<GrassGrid; i++)
+        {
+            float x = cell*(key.x+(i+Next())/GrassGrid), z = cell*(key.y+(j+Next())/GrassGrid);
+            float grove = WoodlandMeadow.CanopyAt(layout,x,z);
+            float tall = WoodlandMeadow.TallGrassAt(layout,x,z);
+            float gap = Next();
+            if (gap > Lerp(.92f,.70f,grove) && tall < .35f) continue;
+            if (Covered(x,z) || WoodlandMeadow.PondAt(layout,x,z) > .10f) continue;
+            if (WoodlandMeadow.NearRock(layout,x,z,.35f)) continue;
+            float width = 1.05f+Next()*.42f, height = tall > .4f ? 1.35f+Next()*.55f : .70f+Next()*.52f;
+            var rotation = Quaternion.Euler(0,Next()*360,0);
+            var patch = tall > .4f ? tallGrass : grass;
+            var paint = tall > .45f ? dryGrass : grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
+            foliage.AddGrass(patch, paint,
+                Matrix4x4.TRS(new(x,ground(x,z)-.04f,z),rotation,new(width,height,width)));
+        }
+
+        WoodlandMeadow.EachPond(layout,(cx,cz,radius,depth) =>
+        {
+            float waterY = ground(cx,cz) + depth - .14f;
+            int reeds = 18 + (int)(radius*1.6f);
+            var pondRng = new System.Random(layout.CellSeed(Mathf.RoundToInt(cx),Mathf.RoundToInt(cz)) ^ 0x51ee);
+            float PondNext() => (float)pondRng.NextDouble();
+            for (int i=0; i<reeds; i++)
+            {
+                float angle = PondNext()*2*PI;
+                float dist = radius*(.62f+PondNext()*.42f);
+                float x = cx+Sin(angle)*dist, z = cz+Cos(angle)*dist*(.9f);
+                if (x < cell*key.x || x >= cell*(key.x+1) || z < cell*key.y || z >= cell*(key.y+1)) continue;
+                if (Covered(x,z)) continue;
+                string mesh = PondNext() < .34f && art.HasNatureMesh("ReedTall")
+                    ? (PondNext() < .5f || !art.HasNatureMesh("ReedTallB") ? "ReedTall" : "ReedTallB")
+                    : PondNext() < .55f && art.HasNatureMesh("LakeReeds") ? "LakeReeds"
+                    : art.HasNatureMesh("Reeds") ? "Reeds" : "GrassB";
+                float scale = mesh is "ReedTall" or "ReedTallB" ? .85f+PondNext()*.35f : 1.05f+PondNext()*.45f;
+                art.Nature(mesh,x,ground(x,z)-.03f,z,PondNext()*360,scale);
+            }
+            int pads = 7 + (int)radius;
+            for (int i=0; i<pads; i++)
+            {
+                float angle = PondNext()*2*PI;
+                float dist = radius*PondNext()*.62f;
+                float x = cx+Sin(angle)*dist, z = cz+Cos(angle)*dist*(.9f);
+                if (x < cell*key.x || x >= cell*(key.x+1) || z < cell*key.y || z >= cell*(key.y+1)) continue;
+                string mesh = PondNext() < .45f && art.HasNatureMesh("WaterLeaf") ? "WaterLeaf"
+                    : PondNext() < .6f && art.HasNatureMesh("WaterLeafB") ? "WaterLeafB"
+                    : art.HasNatureMesh("WaterLilyPad") ? "WaterLilyPad" : null;
+                if (mesh == null) continue;
+                art.Nature(mesh,x,waterY+.01f,z,PondNext()*360,.9f+PondNext()*.55f);
+            }
+        });
+    }
+
+    static Material WaterMaterial()
+    {
+        var surface = Resources.Load<Material>("YardSurface");
+        var material = new Material(surface)
+        {
+            color = new Color(.16f,.38f,.40f,.74f)
+        };
+        material.SetColor("_BaseColor", material.color);
+        material.SetFloat("_Surface", 1);
+        material.SetFloat("_Blend", 0);
+        material.SetFloat("_Smoothness", .82f);
+        material.SetFloat("_Metallic", .04f);
+        material.SetOverrideTag("RenderType","Transparent");
+        material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        material.SetInt("_ZWrite", 0);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.renderQueue = 3000;
+        var normal = Resources.Load<Texture2D>("Animpic/Nature/WaterNormal");
+        if (normal) YardGeometry.ApplyBump(material, normal, .55f);
+        return material;
+    }
+
+    static Mesh PondDisc()
+    {
+        const int sides = 28;
+        var vertices = new Vector3[sides+1];
+        var normals = new Vector3[sides+1];
+        var uv = new Vector2[sides+1];
+        var triangles = new int[sides*3];
+        vertices[0] = Vector3.zero;
+        normals[0] = Vector3.up;
+        uv[0] = new Vector2(.5f,.5f);
+        for (int i=0; i<sides; i++)
+        {
+            float angle = i*2*PI/sides;
+            float wobble = .92f + .08f*Sin(angle*3);
+            vertices[i+1] = new Vector3(Cos(angle)*wobble,0,Sin(angle)*wobble);
+            normals[i+1] = Vector3.up;
+            uv[i+1] = new Vector2(.5f+Cos(angle)*.5f,.5f+Sin(angle)*.5f);
+            triangles[i*3] = 0;
+            triangles[i*3+1] = i+1;
+            triangles[i*3+2] = i+2 > sides ? 1 : i+2;
+        }
+        var mesh = new Mesh { name = "Meadow pond" };
+        mesh.SetVertices(vertices);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0,uv);
+        mesh.SetTriangles(triangles,0);
+        mesh.UploadMeshData(false);
+        return mesh;
+    }
+
+    static Mesh GrassPatch(int blades, float minHeight, float extraHeight, float spread)
+    {
+        var vertices = new List<Vector3>(blades*5);
+        var normals = new List<Vector3>(blades*5);
+        var triangles = new List<int>(blades*18);
+        var rng = new System.Random(419 + blades);
+        float Next() => (float)rng.NextDouble();
+        for (int i=0; i<blades; i++)
+        {
+            float angle = Next()*2*PI;
+            var lean = new Vector3(Sin(angle),0,Cos(angle));
+            var side = new Vector3(lean.z,0,-lean.x)*(.016f+Next()*.026f);
+            var foot = new Vector3(Next()-.5f,0,Next()-.5f)*spread;
+            float height = minHeight+Next()*extraHeight;
+            var bend = foot+Vector3.up*(height*.55f)+lean*(height*.18f);
+            int v = vertices.Count;
+            vertices.Add(foot-side);
+            vertices.Add(foot+side);
+            vertices.Add(bend+side*.62f);
+            vertices.Add(bend-side*.62f);
+            vertices.Add(foot+Vector3.up*height+lean*(height*.68f));
+            for (int j=0; j<5; j++) normals.Add((Vector3.up + lean*.55f).normalized);
+            Face(v,v+1,v+2);
+            Face(v,v+2,v+3);
+            Face(v+3,v+2,v+4);
+        }
+        var mesh = new Mesh { name = "Meadow grass clump" };
+        mesh.SetVertices(vertices);
+        mesh.SetNormals(normals);
+        mesh.SetTriangles(triangles,0);
+        mesh.UploadMeshData(true);
+        return mesh;
+
+        void Face(int a, int b, int c)
+        {
+            triangles.Add(a); triangles.Add(b); triangles.Add(c);
+            triangles.Add(c); triangles.Add(b); triangles.Add(a);
+        }
+    }
+}

@@ -59,12 +59,13 @@ public sealed class WoodlandSession : MonoBehaviour
 #if UNITY_SERVER
         bool range = Array.IndexOf(args,"-woodlandRange") >= 0;
         bool fauna = Array.IndexOf(args,"-woodlandFauna") >= 0;
-        bool trial = range || fauna;
-        string folder = Option("-woodlandSave", Path.Combine(Application.persistentDataPath,range ? "WoodlandRange" : fauna ? "WoodlandFauna" : "WoodlandTest"));
+        bool meadow = Array.IndexOf(args,"-woodlandMeadow") >= 0;
+        bool trial = range || fauna || meadow;
+        string folder = Option("-woodlandSave", Path.Combine(Application.persistentDataPath,range ? "WoodlandRange" : fauna ? "WoodlandFauna" : meadow ? "WoodlandMeadow" : "WoodlandTest"));
         string file = Path.Combine(folder,"layout.json");
         bool reload = File.Exists(file);
         var layout = WoodlandLayout.Open(file,int.Parse(Option("-woodlandSeed","2031")),int.Parse(Option("-woodlandSize",trial ? "1000" : "2000")));
-        server = new WoodlandServer(net,layout,smoke,Array.IndexOf(args,"-localSession") >= 0,trial ? null : folder,range,fauna);
+        server = new WoodlandServer(net,layout,smoke,Array.IndexOf(args,"-localSession") >= 0,trial ? null : folder,range,fauna,meadow);
         Debug.Log(reload ? "LAYOUT loaded" : "LAYOUT created");
         if (Array.IndexOf(args,"-restartCheck") >= 0) Application.Quit(reload && server.Restored ? 0 : 1);
 #else
@@ -134,7 +135,7 @@ public sealed class WoodlandSession : MonoBehaviour
         {
             if (from != NetworkManager.ServerClientId || view != null) return;
             if (msg.Version != WoodlandLayout.Version) throw new InvalidDataException("Generator mismatch");
-            var world = new WoodlandWorld(new WoodlandLayout(msg.Seed,msg.Size),false,msg.Range == 1,msg.Range == 2);
+            var world = new WoodlandWorld(new WoodlandLayout(msg.Seed,msg.Size),false,msg.Range == 1,msg.Range == 2,msg.Range == 3);
             if (world.Signature != msg.Signature) throw new InvalidDataException("Terrain mismatch");
             clientWorld = world;
             gathering = new WoodlandGathering();

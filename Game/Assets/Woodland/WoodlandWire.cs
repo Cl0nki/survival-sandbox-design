@@ -9,7 +9,7 @@ public static class WoodlandWire
     {
         public int Version, Seed, Size, Slot;
         public uint Signature;
-        public byte Range; // 0 woodland, 1 shooting range, 2 fauna yard
+        public byte Range; // 0 woodland, 1 shooting range, 2 fauna yard, 3 meadow
     }
 
     public struct Ready : INetworkSerializeByMemcpy { public uint Signature; }

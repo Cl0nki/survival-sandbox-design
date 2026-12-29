@@ -3012,6 +3012,145 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void MeadowKeepsSpawnOpenAndPlacesSparseOakCopses()
+    {
+        var layout = new WoodlandLayout(2031,1000);
+        var spawn = WoodlandMeadow.Spawn(0);
+        Assert.AreEqual(0f,WoodlandMeadow.CanopyAt(layout,spawn.x,spawn.z));
+        var showcase = WoodlandMeadow.Showcase(layout);
+        Assert.Greater(WoodlandMeadow.CanopyAt(layout,showcase.x,showcase.y),.55f);
+
+        int samples = 0, open = 0, groves = 0;
+        for (int z=-480; z<=480; z+=16)
+        for (int x=-480; x<=480; x+=16)
+        {
+            float cover = WoodlandMeadow.CanopyAt(layout,x,z);
+            samples++;
+            if (cover < .08f) open++;
+            if (cover > .45f) groves++;
+        }
+        Assert.Greater(open,samples*.68f);
+        Assert.Greater(groves,samples*.008f);
+        Assert.Less(groves,samples*.22f);
+
+        int trees = 0, oaks = 0, birches = 0;
+        var ids = new HashSet<int>();
+        int cells = Mathf.CeilToInt(layout.TerrainSize/32f);
+        int origin = -cells/2;
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandMeadow.Each(layout,cx,cz,32,(id,x,z,_,_,_,oak) =>
+            {
+                Assert.IsTrue(ids.Add(id));
+                float dx = x-spawn.x, dz = z-spawn.z;
+                Assert.Greater(dx*dx+dz*dz,WoodlandMeadow.SpawnKeep*WoodlandMeadow.SpawnKeep);
+                trees++;
+                if (oak) oaks++; else birches++;
+            });
+        Assert.Greater(trees,40);
+        Assert.Less(trees,720);
+        int lone = 0;
+        foreach (int id in ids) if (id <= -500000) lone++;
+        Assert.Greater(lone,8);
+        Assert.Less(lone,220);
+        Assert.AreEqual(trees,oaks);
+        Assert.AreEqual(0,birches);
+        int oasisTrees = 0, nearPond = 0;
+        foreach (int id in ids) if (id > -500000 && id <= -200000) oasisTrees++;
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandMeadow.Each(layout,cx,cz,32,(id,x,z,_,_,_,_) =>
+            {
+                if (id <= -500000 || id > -200000) return;
+                bool besidePond = false;
+                WoodlandMeadow.EachPond(layout,(cxPond,czPond,radius,_) =>
+                {
+                    float dx = x-cxPond, dz = z-czPond;
+                    if (dx*dx+dz*dz < (radius+16f)*(radius+16f)) besidePond = true;
+                });
+                if (besidePond) nearPond++;
+            });
+        Assert.Greater(oasisTrees,16);
+        Assert.AreEqual(oasisTrees,nearPond);
+
+        var again = new HashSet<int>();
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandMeadow.Each(layout,cx,cz,32,(id,_,_,_,_,_,_) => again.Add(id));
+        Assert.AreEqual(ids.Count,again.Count);
+        var other = new WoodlandLayout(77,1000);
+        int changed = 0;
+        for (int z=-480; z<=480; z+=24)
+        for (int x=-480; x<=480; x+=24)
+            if (Mathf.Abs(WoodlandMeadow.CanopyAt(layout,x,z)-WoodlandMeadow.CanopyAt(other,x,z)) > .2f)
+                changed++;
+        Assert.Greater(changed,8);
+    }
+
+    [Test]
+    public void MeadowPlacesRocksAndPondsAwayFromSpawn()
+    {
+        var layout = new WoodlandLayout(2031,1000);
+        var spawn = WoodlandMeadow.Spawn(0);
+        Assert.AreEqual(0f,WoodlandMeadow.PondAt(layout,spawn.x,spawn.z));
+        Assert.IsFalse(WoodlandMeadow.NearRock(layout,spawn.x,spawn.z,1.2f));
+
+        int rocks = 0, standing = 0;
+        var ids = new HashSet<int>();
+        int cells = Mathf.CeilToInt(layout.TerrainSize/32f);
+        int origin = -cells/2;
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandMeadow.EachRock(layout,cx,cz,32,(id,x,z,_,_,form) =>
+            {
+                Assert.IsTrue(ids.Add(id));
+                float dx = x-spawn.x, dz = z-spawn.z;
+                Assert.Greater(dx*dx+dz*dz,WoodlandMeadow.SpawnKeep*WoodlandMeadow.SpawnKeep);
+                Assert.Less(WoodlandMeadow.PondAt(layout,x,z),.08f);
+                rocks++;
+                if (form is 2 or 3 or 4 or 5) standing++;
+            });
+        Assert.Greater(rocks,28);
+        Assert.Less(rocks,700);
+        Assert.Greater(standing,4);
+
+        int ponds = 0;
+        var showcasePond = WoodlandMeadow.Showcase(layout);
+        WoodlandMeadow.EachPond(layout,(x,z,radius,depth) =>
+        {
+            float dx = x-spawn.x, dz = z-spawn.z;
+            float sx = x-showcasePond.x, sz = z-showcasePond.y;
+            if (sx*sx+sz*sz > 1f) Assert.Greater(dx*dx+dz*dz,70f*70f);
+            Assert.Greater(radius,6f);
+            Assert.Greater(depth,.5f);
+            ponds++;
+        });
+        Assert.Greater(ponds,3);
+        Assert.Less(ponds,40);
+        Assert.Greater(WoodlandMeadow.PondAt(layout,showcasePond.x,showcasePond.y),.7f);
+
+        int tall = 0, samples = 0;
+        for (int z=-480; z<=480; z+=16)
+        for (int x=-480; x<=480; x+=16)
+        {
+            if (WoodlandMeadow.PondAt(layout,x,z) > .10f) continue;
+            samples++;
+            if (WoodlandMeadow.TallGrassAt(layout,x,z) > .35f) tall++;
+        }
+        Assert.Greater(tall,samples*.92f);
+
+        var heights = layout.Heights(out uint signature);
+        float flat = heights[0,0];
+        WoodlandMeadow.Carve(layout,heights,ref signature);
+        int hx = Mathf.RoundToInt((showcasePond.x/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        int hz = Mathf.RoundToInt((showcasePond.y/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        Assert.Less(heights[hz,hx],flat-.002f);
+        int sx = Mathf.RoundToInt((spawn.x/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        int sz = Mathf.RoundToInt((spawn.z/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        Assert.AreEqual(flat,heights[sz,sx]);
+    }
+
+    [Test]
     public void CampfireCooksMeatAndCookedMeatFeedsLonger()
     {
         var hearth = new WoodlandHearth();

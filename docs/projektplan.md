@@ -8,7 +8,7 @@ Techniktest: [Waldtest](waldtest.md). Kameraprobe: [Grafiktest](grafiktest.md). 
 
 Eigenständiges PvPvE-Survival in einer persistenten Welt, erzeugt aus einem Seed. Der Spieler startet leer, mit Hunger ab dem Spawn. Essen heilt nicht. Es gibt keine sicheren Zonen. Baurecht ist exklusiv je Flagge. Zuerst kommt der Bauplan, dann das Material, später das Upgrade am selben Objekt.
 
-Das erste Biom ist der Wald. Wald begrenzt diese erste Karte auf allen Seiten. Der Einstieg liegt auf einer Lichtung. Weitere Biome folgen später.
+Das erste Biom ist der Wald. Wald begrenzt diese erste Karte auf allen Seiten. Der Einstieg liegt auf einer Lichtung. Das gemäßigte Grasland steht zuerst als eigene lokale Karte zum Gestalten. Weitere Biome folgen später in der Seed-Welt.
 
 Nexus bleibt die spätere Bedrohung: Maschinen der abgezogenen Firma bewachen und betreiben ehemalige Standorte. Der Waldtest spielt bisher ohne Nexus.
 
@@ -124,6 +124,8 @@ Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, einer Reihe Lochwä
 
 Tierweide: eigene lokale Karte zum Prüfen von Reh, Wildschwein und Hase. Start mit `.\tools\fauna.ps1`. Offenes Gras, drei Tiere je Art in Blickrichtung, Hunger steht still, kein Weltspeicher. Dieselbe Kamera und dieselbe Jagd wie im Wald.
 
+Grasland: eigene lokale Karte für das gemäßigte Grasland. Start mit `.\tools\meadow.ps1`. Die ganze Karte ist eine grünere Wiese mit durchgehend hohem Gras, kleinen Oasen aus Eichen um einen Teich, vereinzelten Einzelbäumen und einzelnen Felsen. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald.
+
 Tiere im ersten Biom:
 
 - Reh: flieht bei Sicht, 4 Fleisch, drei Axttreffer.
@@ -171,7 +173,7 @@ Zurückgestellte Meshes bleiben für spätere Deko und weitere Teile erhalten, d
 
 ## Was schon spielbar ist
 
-Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben und die Tierweide sind eigene lokale Karten. Start über `Start.cmd` mit Kartenwahl im Launcher, oder weiter mit `.\tools\range.ps1` und `.\tools\fauna.ps1`.
+Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben, die Tierweide und das Grasland sind eigene lokale Karten. Start über `Start.cmd` mit Kartenwahl im Launcher, oder weiter mit `.\tools\range.ps1`, `.\tools\fauna.ps1` und `.\tools\meadow.ps1`.
 
 Start: `Start.cmd`. Der Launcher wählt die Karte und baut Vorschau oder Standard. Wald ohne Launcher: `.\tools\woodland.ps1 -Play`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
 
@@ -179,6 +181,6 @@ Start: `Start.cmd`. Der Launcher wählt die Karte und baut Vorschau oder Standar
 
 - Die Welt läuft weiter, auch nach einer Serverpause.
 - Durst und Temperatur kommen später.
-- Weitere Biome nach dem Wald.
+- Weitere Biome nach dem Wald. Das Grasland ist zuerst eine eigene Gestaltungskarte.
 - Nexus als spätere Bedrohung.
 - Hochofen mit Schmelzen und Brennen.

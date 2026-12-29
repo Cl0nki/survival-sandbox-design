@@ -166,7 +166,7 @@ sealed class WoodlandBagUI
         prompt = Add<Label>(layer,"prompt");
         hoverName = Add<Label>(layer,"item-tip");
         Hud = new WoodlandHud(layer);
-        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge);
+        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,world.Meadow);
         Show(prompt,false);
         Show(hoverName,false);
         Show(cells[Cursor],false);

@@ -283,13 +283,24 @@ public sealed class YardGeometry
             "Fern" when label.Contains("Fem") => "Fern_1",
             "BroadFern" when label.Contains("Fem") => "Fern_2",
             "Wildflower" => "Wild_Flower_01",
+            "WildflowerPink" => "Wild_Flower_02",
+            "Lavender" => "Lavender",
+            "Goldenrod" => "Goldenrod",
+            "GrassFlowers" => "grass_with_flowers",
+            "Reeds" => "Reeds",
+            "LakeReeds" => "Lake_reeds",
+            "WaterLeaf" => "Water_leafs_Limnobium",
+            "WaterLeafB" => "Water_leafs_Salvinia",
             "Juniper" => "Juniper_Leafs",
             "Bush" when label.Contains("Bush") || label.Contains("leaf") || label.Contains("Leaf") => "Bush_leafs_1",
             "Bush" => "Tree_02",
             "Raspberry" when label.Contains("Raspberry") => "Raspberry",
             "Raspberry" => "RaspberryStem",
             "GrassShort" => "grass_short",
-            "RockLarge" or "RockMedium" => meshName,
+            "RockLarge" or "RockMedium" or "MeadowRockUpright" => meshName == "MeadowRockUpright" ? "RockLarge" : meshName,
+            "MeadowRockBoulder" => "MeadowRockBoulder",
+            "MeadowRockStand" or "MeadowRockShelf" or "MeadowRockMound" => "MeadowRockStand",
+            "MeadowRockPillar" or "MeadowRockCluster" or "MeadowRockSlab" => "MeadowRockLayer",
             "RockSmallA" or "RockSmallB" => "RockAtlas",
             "Limb" => "LimbWood",
             _ when label.Contains("Tree") => "Tree_02",
@@ -321,7 +332,7 @@ public sealed class YardGeometry
             natureMats[key] = limb;
             return limb;
         }
-        bool opaque = key is "Tree_02" or "Palette" or "LimbWood" || key.StartsWith("Rock");
+        bool opaque = key is "Tree_02" or "Palette" or "LimbWood" || key.StartsWith("Rock") || key.StartsWith("MeadowRock");
         var material = new Material(opaque ? surface : leaves)
         {
             mainTexture = Resources.Load<Texture2D>("Animpic/Nature/" + key)
