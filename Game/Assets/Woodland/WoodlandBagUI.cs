@@ -26,7 +26,8 @@ sealed class WoodlandBagUI
     readonly VisualElement[] kilnCells = new VisualElement[WoodlandFurnace.Size];
     readonly Image[] kilnIcons = new Image[WoodlandFurnace.Size];
     readonly Label[] kilnCounts = new Label[WoodlandFurnace.Size];
-    readonly Label capacity, prompt, chestTitle, chestCapacity, fireStatus, fireToggle, cookFill, hoverName;
+    readonly Label capacity, prompt, chestTitle, chestCapacity, fireStatus, fireToggle, cookFill, kilnStatus, hoverName;
+    readonly VisualElement kilnFlameFill, kilnCookFill;
     readonly WoodlandWorld world;
     readonly System.Action<SiteRequest> build;
     readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
@@ -63,6 +64,7 @@ sealed class WoodlandBagUI
         Item.Rifle => "Jagdgewehr", Item.RifleRound => "Gewehrpatrone",
         Item.MagPistol => "Pistolenmagazin", Item.MagRifle => "Gewehrmagazin",
         Item.Mushrooms => "Steinpilze", Item.CookedMushrooms => "Gebratene Pilze",
+        Item.Charcoal => "Kohle",
         _ => WoodlandArms.Title(item) ?? ""
     };
 
@@ -139,24 +141,38 @@ sealed class WoodlandBagUI
         furnace.AddToClassList("hearth");
         var kilnHeader = Add<VisualElement>(furnace,"heading");
         Add<Label>(kilnHeader,"title").text = "Hochofen";
-        Add<Label>(kilnHeader,"capacity").text = "kalt";
-        Add<Label>(furnace,"detail").text = "Vier Eingänge, ein Brennstoffplatz, drei Ausgänge. Noch ohne Funktion.";
+        kilnStatus = Add<Label>(kilnHeader,"capacity");
+        kilnStatus.text = "kalt";
+        Add<Label>(furnace,"detail").text = "Holz wird zu Kohle. Brennstoff: Holz, Kohle oder Äste.";
         Add<VisualElement>(furnace,"rule");
-        void KilnRow(string title, int start, int count)
+        var kilnBoard = Add<VisualElement>(furnace,"kiln-board");
+        var kilnLeft = Add<VisualElement>(kilnBoard,"kiln-side");
+        Add<VisualElement>(kilnLeft,"kiln-gap");
+        var kilnFlame = Add<VisualElement>(kilnLeft,"kiln-gauge");
+        kilnFlameFill = Add<VisualElement>(kilnFlame,"kiln-gauge-fill");
+        kilnFlameFill.AddToClassList("flame");
+        Add<VisualElement>(kilnLeft,"kiln-gap");
+        var kilnGrid = Add<VisualElement>(kilnBoard,"kiln-grid");
+        string[] kilnNames = { "Eingang", "Brennstoff", "Ausgang" };
+        for (int rowIndex=0; rowIndex<WoodlandFurnace.Columns; rowIndex++)
         {
-            Add<Label>(furnace,"hearth-label").text = title;
-            var row = Add<VisualElement>(furnace,"hearth-row");
-            for (int i=0; i<count; i++)
+            var line = Add<VisualElement>(kilnGrid,"kiln-line");
+            Add<Label>(line,"kiln-label").text = kilnNames[rowIndex];
+            var kilnRow = Add<VisualElement>(line,"hearth-row");
+            for (int col=0; col<WoodlandFurnace.Columns; col++)
             {
-                int slot = start+i;
-                kilnCells[slot] = Add<VisualElement>(row,"slot");
+                int slot = rowIndex*WoodlandFurnace.Columns+col;
+                kilnCells[slot] = Add<VisualElement>(kilnRow,"slot");
                 kilnIcons[slot] = Add<Image>(kilnCells[slot],"icon");
                 kilnCounts[slot] = Add<Label>(kilnCells[slot],"count");
+                if (!WoodlandFurnace.OpenSlot(slot)) kilnCells[slot].AddToClassList("locked");
             }
         }
-        KilnRow("Eingang",0,WoodlandFurnace.Inputs);
-        KilnRow("Brennstoff",WoodlandFurnace.Fuel,1);
-        KilnRow("Ausgang",WoodlandFurnace.Output,WoodlandFurnace.Outputs);
+        var kilnRight = Add<VisualElement>(kilnBoard,"kiln-side");
+        Add<VisualElement>(kilnRight,"kiln-gap");
+        Add<VisualElement>(kilnRight,"kiln-gap");
+        var kilnCook = Add<VisualElement>(kilnRight,"kiln-gauge");
+        kilnCookFill = Add<VisualElement>(kilnCook,"kiln-gauge-fill");
         Show(furnace,false);
         VisualElement row = null;
         for (int i=0; i<Total; i++)
@@ -174,7 +190,7 @@ sealed class WoodlandBagUI
         prompt = Add<Label>(layer,"prompt");
         hoverName = Add<Label>(layer,"item-tip");
         Hud = new WoodlandHud(layer);
-        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,world.Meadow);
+        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,world.Meadow,world.Plains);
         Show(prompt,false);
         Show(hoverName,false);
         Show(cells[Cursor],false);
@@ -260,6 +276,18 @@ sealed class WoodlandBagUI
             fireStatus.text = state.Lit != 0 ? $"brennt · {Mathf.CeilToInt(state.FuelLeft)} s" : "kalt";
             fireToggle.text = state.Lit != 0 ? "Löschen" : "Anzünden";
             cookFill.text = state.CookLeft > 0 ? $"Garen {Mathf.Clamp01(state.CookLeft/WoodlandHearth.CookSeconds)*100:0} %" : "";
+        }
+        if (kiln)
+        {
+            kilnStatus.text = state.Lit != 0 ? $"brennt · {Mathf.CeilToInt(state.FuelLeft)} s" : "kalt";
+            float fuelSpan = WoodlandFurnace.WoodSeconds;
+            if (state.Slots.Length > WoodlandChest.Start+WoodlandFurnace.Fuel)
+            {
+                float span = WoodlandFurnace.BurnSeconds(state.Slots[WoodlandChest.Start+WoodlandFurnace.Fuel].Kind);
+                if (span > 0) fuelSpan = span;
+            }
+            kilnFlameFill.style.height = Length.Percent(state.Lit != 0 ? Mathf.Clamp01(state.FuelLeft/fuelSpan)*100 : 0);
+            kilnCookFill.style.height = Length.Percent(Mathf.Clamp01(state.CookLeft/WoodlandFurnace.CharSeconds)*100);
         }
         Show(cells[Cursor],Open && state.Slots[Cursor].Count > 0);
         PaintAccessory();

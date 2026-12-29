@@ -22,18 +22,20 @@ public sealed class WoodlandWorld
     readonly Dictionary<Vector2Int,List<int>> obstacleIds = new();
     public readonly uint Signature;
     readonly WoodlandMeadowHabitat meadow;
-    public readonly bool Range, Fauna, Meadow;
+    readonly WoodlandPlainsHabitat plains;
+    public readonly bool Range, Fauna, Meadow, Plains;
     public bool OpenYard => Range || Fauna;
     public WoodlandRange Yard { get; private set; }
     public WoodlandPoiHut Hut { get; }
     public WoodlandLayout Layout => layout;
 
-    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool fauna = false, bool meadow = false)
+    public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool fauna = false, bool meadow = false, bool plains = false)
     {
         this.layout = layout;
         Range = range;
         Fauna = fauna;
         Meadow = meadow;
+        Plains = plains;
         root = new GameObject("Woodland").transform;
         data = new TerrainData {
             heightmapResolution = WoodlandLayout.Resolution,
@@ -47,12 +49,18 @@ public sealed class WoodlandWorld
             signature ^= 0x4D454144;
             WoodlandMeadow.Carve(layout,heights,ref signature);
         }
+        if (plains)
+        {
+            signature ^= 0x504C414E;
+            WoodlandPlains.Carve(layout,heights,ref signature);
+        }
         // Include permanent POI geography in the handshake without invalidating
         // existing layout.json or changing the seed's terrain.
-        if (!range && !fauna && !meadow) signature ^= 0x48555431;
+        bool hasHut = !range && !fauna && !meadow && !plains;
+        if (hasHut) signature ^= 0x48555431;
         Signature = signature;
         data.SetHeights(0, 0, heights);
-        if (!range && !fauna && !meadow)
+        if (hasHut)
         {
             var centre = WoodlandPoi.HutCentre(layout);
             Hut = new WoodlandPoiHut(root,new Vector3(centre.x,Ground(centre.x,centre.y),centre.y),!server);
@@ -96,13 +104,21 @@ public sealed class WoodlandWorld
             DrawBoundary();
             return;
         }
-        foliage = new WoodlandFoliage(Populate, meadow ? 3 : 2);
+        foliage = new WoodlandFoliage(Populate, meadow || plains ? 3 : 2);
         art = new YardGeometry(natureOnly: true, emitInstance: foliage.Add);
         if (meadow)
         {
             this.meadow = new WoodlandMeadowHabitat(layout,data,art,foliage,Ground);
             this.meadow.Paint();
             this.meadow.PlaceWater(root);
+            DrawBoundary();
+            return;
+        }
+        if (plains)
+        {
+            this.plains = new WoodlandPlainsHabitat(layout,data,art,foliage,Ground);
+            this.plains.Paint();
+            this.plains.PlaceWater(root);
             DrawBoundary();
             return;
         }
@@ -299,6 +315,12 @@ public sealed class WoodlandWorld
             spawn.y = Ground(spawn.x,spawn.z)+.08f;
             return spawn;
         }
+        if (Plains)
+        {
+            var spawn = WoodlandPlains.Spawn(slot);
+            spawn.y = Ground(spawn.x,spawn.z)+.08f;
+            return spawn;
+        }
         float x = slot == 0 ? -1.5f : 1.5f;
         return new Vector3(x, Ground(x,layout.ClearingZ) + .08f, layout.ClearingZ);
     }
@@ -399,6 +421,11 @@ public sealed class WoodlandWorld
         if (Meadow)
         {
             PopulateMeadow(key,resourceNodes,solidsOnly,group);
+            return;
+        }
+        if (Plains)
+        {
+            PopulatePlains(key,resourceNodes,solidsOnly,group);
             return;
         }
         // Keep the original scatter and fill the woods with a jittered second
@@ -540,6 +567,53 @@ public sealed class WoodlandWorld
             Bind(key,id,obstacle);
         });
         if (!solidsOnly) meadow?.Populate(key,Cell,floors.Values);
+    }
+
+    void PopulatePlains(Vector2Int key, Dictionary<int,WoodlandWire.ResourceNode> resourceNodes, bool solidsOnly, GameObject group)
+    {
+        WoodlandPlains.Each(layout,key.x,key.y,Cell,(id,x,z,yaw,scale,form) =>
+        {
+            if (cleared.Contains(id)) return;
+            float h = Ground(x,z);
+            if (resourceNodes != null) return;
+            if (!solidsOnly && art != null)
+            {
+                if (plains == null || !plains.Tree(x,h,z,yaw,scale,form))
+                {
+                    art.Drum(x,h+2,z,.38f,4,0xd8d2c4);
+                    art.Place(art.Crown,new Vector3(x,h+3.4f,z),new Vector3(2.6f,4.6f,2.6f),art.Paint(0x6a9a3c),Quaternion.identity);
+                }
+                return;
+            }
+            if (group == null || !WoodlandPlains.OnPlains(layout,x,z,1f)) return;
+            var obstacle = group.AddComponent<CapsuleCollider>();
+            obstacle.height = 7.2f*scale;
+            obstacle.radius = .28f*scale;
+            obstacle.center = new Vector3(x,h+obstacle.height*.5f-.15f,z);
+            Bind(key,id,obstacle);
+        });
+        WoodlandPlains.EachRock(layout,key.x,key.y,Cell,(id,x,z,yaw,scale,form) =>
+        {
+            if (cleared.Contains(id)) return;
+            float h = Ground(x,z);
+            if (resourceNodes != null) return;
+            WoodlandMeadow.RockBody(form,scale,out float radius,out float height,out float sink);
+            if (!solidsOnly && art != null)
+            {
+                string mesh = WoodlandMeadow.RockMesh(form);
+                if (!art.HasNatureMesh(mesh)) mesh = "RockLarge";
+                if (!art.Nature(mesh,x,h-sink,z,yaw,scale))
+                    art.Box(x,h+height*.5f,z,radius*1.6f,height,radius*1.6f,0x6d6a62,yaw);
+                return;
+            }
+            if (group == null || !WoodlandPlains.OnPlains(layout,x,z,1f)) return;
+            var obstacle = group.AddComponent<CapsuleCollider>();
+            obstacle.radius = radius;
+            obstacle.height = Mathf.Max(height,radius*2f);
+            obstacle.center = new Vector3(x,h+obstacle.height*.5f-sink,z);
+            Bind(key,id,obstacle);
+        });
+        if (!solidsOnly) plains?.Populate(key,Cell,floors.Values);
     }
 
     public bool TryObstacle(Collider collider, out int id) => obstacleColliders.TryGetValue(collider,out id);

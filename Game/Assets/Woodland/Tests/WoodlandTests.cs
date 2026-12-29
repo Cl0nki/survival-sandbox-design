@@ -3351,6 +3351,110 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void PlainsKeepsSpawnOpenAndPlacesBirchCopses()
+    {
+        var layout = new WoodlandLayout(2031,1000);
+        var spawn = WoodlandPlains.Spawn(0);
+        Assert.AreEqual(0f,WoodlandPlains.CanopyAt(layout,spawn.x,spawn.z));
+
+        int samples = 0, open = 0, groves = 0;
+        for (int z=-480; z<=480; z+=16)
+        for (int x=-480; x<=480; x+=16)
+        {
+            float cover = WoodlandPlains.CanopyAt(layout,x,z);
+            samples++;
+            if (cover < .08f) open++;
+            if (cover > .45f) groves++;
+        }
+        Assert.Greater(open,samples*.62f);
+        Assert.Greater(groves,samples*.01f);
+        Assert.Less(groves,samples*.28f);
+
+        int trees = 0;
+        var ids = new HashSet<int>();
+        int cells = Mathf.CeilToInt(layout.TerrainSize/32f);
+        int origin = -cells/2;
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandPlains.Each(layout,cx,cz,32,(id,x,z,_,_,_) =>
+            {
+                Assert.IsTrue(ids.Add(id));
+                float dx = x-spawn.x, dz = z-spawn.z;
+                Assert.Greater(dx*dx+dz*dz,WoodlandPlains.SpawnKeep*WoodlandPlains.SpawnKeep);
+                trees++;
+            });
+        Assert.Greater(trees,36);
+        Assert.Less(trees,900);
+        int lone = 0;
+        foreach (int id in ids) if (id <= -500000) lone++;
+        Assert.Greater(lone,10);
+        Assert.Less(lone,280);
+
+        var again = new HashSet<int>();
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandPlains.Each(layout,cx,cz,32,(id,_,_,_,_,_) => again.Add(id));
+        Assert.AreEqual(ids.Count,again.Count);
+    }
+
+    [Test]
+    public void PlainsPlacesMoreRocksAndDeeperLakesThanMeadow()
+    {
+        var layout = new WoodlandLayout(2031,1000);
+        var spawn = WoodlandPlains.Spawn(0);
+        Assert.AreEqual(0f,WoodlandPlains.LakeAt(layout,spawn.x,spawn.z));
+        Assert.IsFalse(WoodlandPlains.NearRock(layout,spawn.x,spawn.z,1.2f));
+
+        int rocks = 0, standing = 0;
+        var ids = new HashSet<int>();
+        int cells = Mathf.CeilToInt(layout.TerrainSize/32f);
+        int origin = -cells/2;
+        for (int cz=origin; cz<=origin+cells; cz++)
+        for (int cx=origin; cx<=origin+cells; cx++)
+            WoodlandPlains.EachRock(layout,cx,cz,32,(id,x,z,_,_,form) =>
+            {
+                Assert.IsTrue(ids.Add(id));
+                float dx = x-spawn.x, dz = z-spawn.z;
+                Assert.Greater(dx*dx+dz*dz,WoodlandPlains.SpawnKeep*WoodlandPlains.SpawnKeep);
+                Assert.Less(WoodlandPlains.LakeAt(layout,x,z),.08f);
+                rocks++;
+                if (form is 2 or 3 or 4 or 5) standing++;
+            });
+        Assert.Greater(rocks,70);
+        Assert.Less(rocks,2800);
+        Assert.Greater(standing,8);
+
+        int lakes = 0;
+        var showcase = WoodlandPlains.Showcase(layout);
+        WoodlandPlains.EachLake(layout,(x,z,radius,depth) =>
+        {
+            float dx = x-spawn.x, dz = z-spawn.z;
+            float sx = x-showcase.x, sz = z-showcase.y;
+            if (sx*sx+sz*sz > 1f) Assert.Greater(dx*dx+dz*dz,110f*110f);
+            Assert.Greater(radius,32f);
+            Assert.Greater(depth,2.4f);
+            lakes++;
+        });
+        Assert.Greater(lakes,1);
+        Assert.Less(lakes,16);
+        Assert.Greater(WoodlandPlains.ShowcaseRadius,WoodlandMeadowPondRadius()*4.5f);
+        Assert.Greater(WoodlandPlains.LakeDepth,WoodlandMeadow.PondDepth*3f);
+        Assert.Greater(WoodlandPlains.LakeAt(layout,showcase.x,showcase.y),.7f);
+
+        var heights = layout.Heights(out uint signature);
+        float flat = heights[0,0];
+        WoodlandPlains.Carve(layout,heights,ref signature);
+        int hx = Mathf.RoundToInt((showcase.x/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        int hz = Mathf.RoundToInt((showcase.y/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        Assert.Less(heights[hz,hx],flat-.02f);
+        int sx0 = Mathf.RoundToInt((spawn.x/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        int sz0 = Mathf.RoundToInt((spawn.z/layout.TerrainSize+.5f)*(WoodlandLayout.Resolution-1));
+        Assert.AreEqual(flat,heights[sz0,sx0]);
+    }
+
+    static float WoodlandMeadowPondRadius() => 9.4f;
+
+    [Test]
     public void CampfireCooksMeatAndCookedMeatFeedsLonger()
     {
         var hearth = new WoodlandHearth();
@@ -3767,7 +3871,7 @@ public sealed class WoodlandTests
     }
 
     [Test]
-    public void FurnaceSnapsOutdoorsHoldsEightSlotsAndStaysCold()
+    public void FurnaceSnapsOutdoorsHoldsNineSlotsAndStaysCold()
     {
         Assert.IsTrue(WoodlandBuildCatalog.Known(SiteKind.Furnace));
         Assert.IsTrue(WoodlandBuildCatalog.Furnace(SiteKind.Furnace));
@@ -3775,6 +3879,8 @@ public sealed class WoodlandTests
         Assert.AreEqual("Hochofen",WoodlandBuildCatalog.Get(SiteKind.Furnace).Title);
         Assert.AreEqual("SM_Furnace",WoodlandBuildCatalog.Get(SiteKind.Furnace).Mesh);
         Assert.AreEqual(new Vector2Int(3,3),WoodlandBuildCatalog.Get(SiteKind.Furnace).Cells);
+        Assert.AreEqual(9,WoodlandFurnace.Size);
+        Assert.AreEqual(50,ItemStack.Limit(Item.Charcoal));
 
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         var origin = new Vector3(17,2,-42);
@@ -3797,20 +3903,83 @@ public sealed class WoodlandTests
 
         var load = new WoodlandInventory();
         load.Receive(new ItemStack(Item.Stone,3));
-        load.Receive(new ItemStack(Item.Wood,2));
+        load.Receive(new ItemStack(Item.Wood,3));
         load.Receive(new ItemStack(Item.Berries,2));
-        Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Stone),default));
+        load.Receive(new ItemStack(Item.Branch,2));
+        Assert.AreEqual(BagResult.Gone,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Stone),default));
+        Assert.AreEqual(BagResult.Gone,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Berries),default));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Branch),default));
         Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Wood),default));
-        Assert.AreEqual(BagResult.Ok,load.Exchange(site.Furnace,BagAction.Transfer,Slot(load,Item.Berries),default));
-        Assert.AreEqual(Item.Stone,site.Furnace[0].Kind);
-        Assert.AreEqual(Item.Wood,site.Furnace[WoodlandFurnace.Fuel].Kind);
-        Assert.AreEqual(Item.Berries,site.Furnace[1].Kind);
+        Assert.AreEqual(Item.Branch,site.Furnace[WoodlandFurnace.Fuel].Kind);
+        Assert.AreEqual(2,site.Furnace[WoodlandFurnace.Fuel].Count);
+        Assert.AreEqual(Item.Wood,site.Furnace[WoodlandFurnace.Input].Kind);
+        Assert.AreEqual(3,site.Furnace[WoodlandFurnace.Input].Count);
         load.Receive(new ItemStack(Item.Berries,1));
         load.Edit(BagAction.Click,Slot(load,Item.Berries));
         Assert.AreEqual(BagResult.Gone,load.Exchange(site.Furnace,BagAction.Click,WoodlandChest.Start+WoodlandFurnace.Fuel,
             site.Furnace[WoodlandFurnace.Fuel]));
-        Assert.AreEqual(Item.Wood,site.Furnace[WoodlandFurnace.Fuel].Kind);
+        Assert.AreEqual(BagResult.Gone,load.Exchange(site.Furnace,BagAction.Click,WoodlandChest.Start+1,site.Furnace[1]));
+        Assert.AreEqual(Item.Branch,site.Furnace[WoodlandFurnace.Fuel].Kind);
         Assert.AreEqual(2,site.Furnace[WoodlandFurnace.Fuel].Count);
+        Assert.IsFalse(site.Furnace.Lit);
+        Assert.IsFalse(WoodlandBuildCatalog.Lit(site.Data));
+    }
+
+    [Test]
+    public void FurnaceCharsWoodWithWoodCharcoalOrBranches()
+    {
+        var furnace = new WoodlandFurnace();
+        var load = new WoodlandInventory();
+        load.Receive(new ItemStack(Item.Branch,1));
+        load.Receive(new ItemStack(Item.Wood,2));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Branch),default));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Wood),default));
+        Assert.IsTrue(furnace.Tick(.01f));
+        Assert.IsTrue(furnace.Lit);
+        Assert.AreEqual(0,furnace[WoodlandFurnace.Fuel].Count);
+        furnace.Tick(WoodlandFurnace.CharSeconds);
+        Assert.AreEqual(Item.Charcoal,furnace[WoodlandFurnace.Output].Kind);
+        Assert.AreEqual(1,furnace[WoodlandFurnace.Output].Count);
+        Assert.AreEqual(1,furnace[WoodlandFurnace.Input].Count);
+        furnace.Tick(WoodlandFurnace.CharSeconds);
+        Assert.AreEqual(2,furnace[WoodlandFurnace.Output].Count);
+        Assert.AreEqual(0,furnace[WoodlandFurnace.Input].Count);
+        Assert.IsFalse(furnace.Lit);
+
+        furnace = new WoodlandFurnace();
+        load = new WoodlandInventory();
+        load.Receive(new ItemStack(Item.Wood,1));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Wood),default));
+        Assert.AreEqual(Item.Wood,furnace[WoodlandFurnace.Input].Kind);
+        load.Receive(new ItemStack(Item.Wood,1));
+        load.Edit(BagAction.Click,Slot(load,Item.Wood));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(furnace,BagAction.Click,WoodlandChest.Start+WoodlandFurnace.Fuel,
+            furnace[WoodlandFurnace.Fuel]));
+        Assert.AreEqual(Item.Wood,furnace[WoodlandFurnace.Fuel].Kind);
+        furnace.Tick(WoodlandFurnace.CharSeconds);
+        Assert.AreEqual(1,furnace[WoodlandFurnace.Output].Count);
+        Assert.AreEqual(Item.Charcoal,furnace[WoodlandFurnace.Output].Kind);
+
+        furnace = new WoodlandFurnace();
+        load = new WoodlandInventory();
+        load.Receive(new ItemStack(Item.Charcoal,1));
+        load.Receive(new ItemStack(Item.Wood,1));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Charcoal),default));
+        Assert.AreEqual(BagResult.Ok,load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Wood),default));
+        furnace.Tick(WoodlandFurnace.CharSeconds);
+        Assert.AreEqual(1,furnace[WoodlandFurnace.Output].Count);
+        Assert.Greater(furnace.Burn,WoodlandFurnace.WoodSeconds);
+
+        var old = new ItemStack[8];
+        old[0] = new ItemStack(Item.Wood,1);
+        old[4] = new ItemStack(Item.Branch,2);
+        old[5] = new ItemStack(Item.Charcoal,1);
+        furnace = new WoodlandFurnace();
+        furnace.Restore(old);
+        Assert.AreEqual(Item.Wood,furnace[WoodlandFurnace.Input].Kind);
+        Assert.AreEqual(Item.Branch,furnace[WoodlandFurnace.Fuel].Kind);
+        Assert.AreEqual(2,furnace[WoodlandFurnace.Fuel].Count);
+        Assert.AreEqual(Item.Charcoal,furnace[WoodlandFurnace.Output].Kind);
     }
 
     [Test]
@@ -3825,9 +3994,9 @@ public sealed class WoodlandTests
         var furnace = sites.Get(2).Furnace;
         var load = new WoodlandInventory();
         load.Receive(new ItemStack(Item.Wood,2));
-        load.Receive(new ItemStack(Item.Stone,3));
+        load.Receive(new ItemStack(Item.Branch,3));
+        load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Branch),default);
         load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Wood),default);
-        load.Exchange(furnace,BagAction.Transfer,Slot(load,Item.Stone),default);
         Assert.AreEqual(SiteResult.Marked,sites.Interact(1,spot,2,SiteAction.Mark,bag));
         Assert.AreEqual(SiteResult.Demolished,sites.Interact(1,spot,2,SiteAction.Demolish,bag));
         Assert.AreEqual(5,drops);

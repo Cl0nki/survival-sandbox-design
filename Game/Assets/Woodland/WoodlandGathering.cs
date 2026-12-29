@@ -204,6 +204,11 @@ sealed class WoodlandGathering
             case Item.Wood:
                 for (int i=-1; i<=1; i++) art.Box(0,.15f,.19f*i,.83f,.18f,.18f,0x996740,0);
                 break;
+            case Item.Charcoal:
+                Shape(art.Stone,new(0,.05f,0),new(.28f,.22f,.24f),0x2a2c2e);
+                Shape(art.Stone,new(.16f,.03f,.08f),new(.16f,.14f,.15f),0x3a3d40);
+                Shape(art.Stone,new(-.14f,.02f,-.06f),new(.14f,.12f,.13f),0x1c1e20);
+                break;
             case Item.Axe:
             case Item.Pick:
                 art.Box(0,.13f,0,1,.09f,.09f,0x825631);

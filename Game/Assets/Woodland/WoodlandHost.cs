@@ -9,7 +9,7 @@ using UnityEngine;
 // Starts the local dedicated server that belongs to this client build.
 static class WoodlandHost
 {
-    public static int Port(string map) => map == "range" ? 7788 : map == "fauna" ? 7789 : map == "meadow" ? 7790 : 7777;
+    public static int Port(string map) => map == "range" ? 7788 : map == "fauna" ? 7789 : map == "meadow" ? 7790 : map == "plains" ? 7791 : 7777;
 
     public static string TokenPrefix(string map) => map == "wood" ? "local" : map;
 
@@ -88,6 +88,7 @@ static class WoodlandHost
         if (map == "range") args.Append(" -woodlandRange");
         if (map == "fauna") args.Append(" -woodlandFauna");
         if (map == "meadow") args.Append(" -woodlandMeadow");
+        if (map == "plains") args.Append(" -woodlandPlains");
         args.Append(" -woodlandSave \"").Append(save).Append("\"");
         args.Append(" -woodlandSeed ").Append(seed);
         args.Append(" -woodlandSize ").Append(size);
