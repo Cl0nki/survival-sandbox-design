@@ -15,6 +15,7 @@ sealed class WoodlandFirearmPose
     ArmSpec spec;
     Quaternion modelBasis;
     Vector3 grip, support, modelForward, modelRight;
+    Vector3 laserOrigin;
     bool pistol;
     float raised, moving;
     BowVisual bow;
@@ -110,6 +111,7 @@ sealed class WoodlandFirearmPose
         bow = null;
         tool = null;
         weapon = null;
+        spec = default;
         raised = moving = 0f;
         bowPull = bowRelease = 0f;
         wasNocked = false;
@@ -152,10 +154,21 @@ sealed class WoodlandFirearmPose
             return point + modelRight*side;
         }
         grip = Point(profile.grip,profile.height,.019f);
+        // The laser is a stat-only accessory; calculate a virtual beam origin
+        // near the muzzle without adding or altering any weapon geometry.
+        laserOrigin = Point(1f,pistol ? .76f : .68f,0);
         if (pistol)
             support = grip + modelForward*.015f - modelRight*.044f - Vector3.up*.013f;
         else
             support = Point(profile.support,profile.supportHeight,-.018f)-Vector3.up*.025f;
+    }
+
+    public bool LaserEmitter(bool fitted,out Vector3 emitter)
+    {
+        emitter=default;
+        if (!weapon || !spec.Firearm || !fitted) return false;
+        emitter=weapon.transform.TransformPoint(laserOrigin);
+        return true;
     }
 
     // Use the source model bounding box in its equipment-root coordinate system.

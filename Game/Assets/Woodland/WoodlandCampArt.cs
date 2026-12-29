@@ -29,6 +29,7 @@ sealed class WoodlandCampArt
     readonly Dictionary<int,Model> models = new();
     readonly WoodlandWorld world;
     readonly Dictionary<SiteKind,GameObject> templates = new(), previews = new();
+    readonly Dictionary<Item,GameObject> cropTemplates = new();
     readonly Dictionary<WallState,GameObject> walls = new(), wallPreviews = new();
     readonly Dictionary<WallState,GameObject> stoneWalls = new(), stonePreviews = new();
     GameObject stoneFloor, stoneFlag, stoneFloorPreview, stoneFlagPreview;
@@ -234,6 +235,55 @@ sealed class WoodlandCampArt
         g.Box(0,1.95f,0,.48f,.92f,.48f,0x61686f);
         g.Box(0,.62f,-.78f,.62f,.58f,.22f,0x2a2e32);
         templates.Add(SiteKind.Furnace,g.Flush(root,"Hochofen").gameObject);
+
+        // Low wooden growing bed: planked sides and slightly recessed soil.
+        g.Box(0,.14f,0,1.63f,.27f,1.13f,0x443020);
+        foreach (int side in new[] {-1,1})
+        {
+            g.Box(0,.16f,side*.60f,1.8f,.32f,.11f,0x90623d);
+            g.Box(side*.84f,.16f,0,.12f,.32f,1.20f,0xa57549);
+            foreach(int end in new[] {-1,1}) g.Box(side*.82f,.17f,end*.57f,.15f,.34f,.15f,0x624229);
+        }
+        g.Box(0,.27f,0,1.54f,.04f,1.04f,0x65462f);
+        for(int i=0;i<5;i++) g.Box(-.6f+i*.30f,.287f,0,.12f,.022f,.92f,0x79543b);
+        templates.Add(SiteKind.Planter,g.Flush(root,"Beet").gameObject);
+
+        // Each crop has a distinct silhouette and fruit. The bed stays unchanged
+        // while the cached crop model scales up across the growth stages.
+        foreach(var seed in new[] {Item.BerrySeed,Item.CornSeed,Item.CoffeeSeed})
+        {
+            for(int i=0;i<3;i++)
+            {
+                float x=-.54f+i*.54f;
+                if(seed==Item.CornSeed)
+                {
+                    float h=1.04f+i%2*.14f;
+                    g.Box(x,h*.5f,0,.055f,h,.055f,0x5c7736);
+                    for(int j=0;j<4;j++)
+                        g.Place(g.Crown,new(x+(j%2==0?-.13f:.13f),.24f+j*.19f,0),new(.32f,.10f,.13f),
+                            g.Paint(j%2==0?0x739246:0x4e7339),Quaternion.Euler(0,30*j,20*(j%2==0?1:-1)));
+                    g.Drum(x+.09f,h*.70f,0,.12f,.25f,0xe6be51);
+                    g.Drum(x,h+.035f,0,.055f,.12f,0xc0ad62);
+                }
+                else
+                {
+                    bool coffee=seed==Item.CoffeeSeed;
+                    float h=coffee?.78f:.44f;
+                    g.Box(x,h*.34f,0,.045f,h*.68f,.045f,0x755037);
+                    for(int j=0;j<5;j++)
+                    {
+                        float a=j*Mathf.PI*2/5;
+                        var p=new Vector3(x+.14f*Mathf.Cos(a),h*.63f+.05f*(j%2),.15f*Mathf.Sin(a));
+                        g.Place(g.Crown,p,new(.26f,h*.52f,.26f),g.Paint(coffee?0x386f3a:0x567d3c),Quaternion.Euler(0,j*54,0));
+                        g.Place(g.Stone,p+new Vector3(.06f,.045f,.06f),new(.065f,.067f,.065f),
+                            g.Paint(coffee?0xb33e36:0xc22532),Quaternion.identity);
+                    }
+                }
+            }
+            var crop=g.Flush(root,seed.ToString()).gameObject;
+            crop.SetActive(false);
+            cropTemplates.Add(seed,crop);
+        }
 
         // Planked lid, iron bands and a brass clasp on the front.
         g.Box(0,.34f,0,1.01f,.6f,.59f,0x493124);
@@ -522,6 +572,7 @@ sealed class WoodlandCampArt
         foreach (var piece in WoodlandBuildCatalog.Pieces) Remember(piece);
         // Saved worlds can still hold pieces that left the build list.
         foreach (var piece in WoodlandBuildCatalog.Props) Remember(piece);
+        templates.Add(SiteKind.RobotWreck,WoodlandPoiCamp.WreckTemplate(root,g));
         DressPalisadeFence(g);
     }
 
@@ -1302,6 +1353,14 @@ sealed class WoodlandCampArt
         if (!upper) ShowRail(go,!data.WalkStair && data.Kind is SiteKind.StraightStair or SiteKind.OuterStair && data.Room == 0);
         var model = new Model { Root = go, Data = data, Cover = data.Opening };
         models.Add(data.Id,model);
+        if (data.Complete && data.Planter && cropTemplates.TryGetValue(data.CropSeed,out var crop))
+        {
+            var plants=Object.Instantiate(crop,go.transform,false);
+            plants.transform.localPosition=Vector3.up*.29f;
+            plants.transform.localRotation=Quaternion.identity;
+            plants.transform.localScale=new Vector3(1,.13f+.87f*Mathf.Clamp01(data.CropProgress),1);
+            plants.SetActive(true);
+        }
         if (data.Complete && (upper || data.Edge))
         {
             var caster = upper ? deckShadows[shape] :

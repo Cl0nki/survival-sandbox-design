@@ -7,6 +7,7 @@ public sealed class WoodlandSurvival
     public const double FullSeconds = 30 * 60, BerrySeconds = 3 * 60, CookedBerrySeconds = 5 * 60, StarveSeconds = 120;
     public const double MushroomSeconds = 4 * 60, CookedMushroomSeconds = 7 * 60;
     public const double MeatSeconds = 6 * 60, CookedMeatSeconds = 10 * 60;
+    public const double CornSeconds = 5 * 60;
     public const double BandageHeal = .25;
     public double Food { get; private set; } = FullSeconds;
     public double Health { get; private set; } = 1;
@@ -65,6 +66,7 @@ public sealed class WoodlandSurvival
             Item.Mushrooms => MushroomSeconds,
             Item.CookedBerries => CookedBerrySeconds,
             Item.Berries => BerrySeconds,
+            Item.Corn => CornSeconds,
             _ => 0
         };
         if (meal <= 0) return BagResult.Ok;

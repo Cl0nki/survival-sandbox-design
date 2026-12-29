@@ -7,13 +7,14 @@ sealed class WoodlandDebugUI
 {
     const int MapPixels = 384;
     readonly WoodlandLayout layout;
-    readonly bool meadow, plains;
-    readonly VisualElement layer, panel, map, marker, facing, dayRow, buildRow, staminaRow, speedRow;
+    readonly bool meadow, plains, hasPois, range;
+    readonly VisualElement layer, panel, map, marker, facing, dayRow, buildRow, staminaRow, speedRow, seedRow;
     readonly Label place, time, phase, camera, dayValue, buildValue, staminaValue, speedValue, speedMinus, speedPlus;
     readonly Image chart;
     readonly System.Action<byte> skipClock;
     readonly System.Action<byte> setCharge;
     readonly System.Action<byte,byte> setMovement;
+    readonly System.Action giveSeeds;
     byte infiniteStam, moveSpeed = 1;
     Texture2D picture;
     string lastPlace, lastTime, lastPhase, lastCamera, lastDay, lastBuild;
@@ -24,15 +25,18 @@ sealed class WoodlandDebugUI
 
     public WoodlandDebugUI(VisualElement layer, WoodlandLayout layout,
         System.Action<byte> skipClock, System.Action<byte> setCharge,
-        System.Action<byte,byte> setMovement, bool meadow = false, bool plains = false)
+        System.Action<byte,byte> setMovement, System.Action giveSeeds, bool meadow = false, bool plains = false, bool hasPois = false,bool range = false)
     {
         this.layer = layer;
         this.layout = layout;
         this.meadow = meadow;
         this.plains = plains;
+        this.hasPois = hasPois;
+        this.range = range;
         this.skipClock = skipClock;
         this.setCharge = setCharge;
         this.setMovement = setMovement;
+        this.giveSeeds = giveSeeds;
         panel = Add<VisualElement>(layer,"debug-panel");
         Add<Label>(panel,"debug-title").text = "Debug";
         place = Add<Label>(panel,"debug-line");
@@ -50,6 +54,8 @@ sealed class WoodlandDebugUI
         speedValue = Add<Label>(speedControls,"debug-speed-value");
         speedPlus = Add<Label>(speedControls,"debug-step");
         speedPlus.text = "+";
+        seedRow = Choice(panel,"Saatgut",out var seedValue);
+        seedValue.text = "Mais & Kaffee";
         AcceptMovement(0,1);
         map = Add<VisualElement>(layer,"debug-map");
         Add<Label>(map,"debug-title").text = "Weltkarte";
@@ -60,12 +66,14 @@ sealed class WoodlandDebugUI
         Add<VisualElement>(facing,"debug-facing-needle");
         marker = Add<VisualElement>(view,"debug-player");
         Add<Label>(view,"debug-north").text = "N";
+        if (hasPois) Add<Label>(map,"debug-caption").text = "T0 Hütte (blau) · T1 Lager (orange)";
         Show(panel,false);
         Show(map,false);
         Show(dayRow,false);
         Show(buildRow,false);
         Show(staminaRow,false);
         Show(speedRow,false);
+        Show(seedRow,false);
     }
 
     static VisualElement Choice(VisualElement parent, string name, out Label value)
@@ -84,6 +92,7 @@ sealed class WoodlandDebugUI
         Show(buildRow,Open && Local);
         Show(staminaRow,Open && Local);
         Show(speedRow,Open && Local);
+        Show(seedRow,Open && Local);
     }
 
     public void AcceptMovement(byte infinite, byte speed)
@@ -111,6 +120,7 @@ sealed class WoodlandDebugUI
         Show(buildRow,Open && Local);
         Show(staminaRow,Open && Local);
         Show(speedRow,Open && Local);
+        Show(seedRow,Open && Local);
         if (!Open)
         {
             PaintHover(-1);
@@ -134,6 +144,7 @@ sealed class WoodlandDebugUI
             else if (staminaRow.worldBound.Contains(pointer)) over = 2;
             else if (moveSpeed > 1 && speedMinus.worldBound.Contains(pointer)) over = 3;
             else if (moveSpeed < 5 && speedPlus.worldBound.Contains(pointer)) over = 4;
+            else if (seedRow.worldBound.Contains(pointer)) over = 5;
         }
         if (hover != over) PaintHover(over);
         if (!interactive || !Application.isFocused || !Local || over < 0 ||
@@ -144,6 +155,7 @@ sealed class WoodlandDebugUI
         else if (over == 2) setMovement((byte)(infiniteStam == 0 ? 1 : 0),moveSpeed);
         else if (over == 3) setMovement(infiniteStam,(byte)(moveSpeed-1));
         else if (over == 4) setMovement(infiniteStam,(byte)(moveSpeed+1));
+        else if (over == 5) giveSeeds();
     }
 
     float seconds;
@@ -205,6 +217,7 @@ sealed class WoodlandDebugUI
         staminaRow.EnableInClassList("hovered",over == 2);
         speedMinus.EnableInClassList("hovered",over == 3);
         speedPlus.EnableInClassList("hovered",over == 4);
+        seedRow.EnableInClassList("hovered",over == 5);
         hover = over;
     }
 
@@ -247,6 +260,18 @@ sealed class WoodlandDebugUI
             float sx = openGrass ? wx-start.x : wx;
             if (sx*sx+dz*dz < 18*18) color = spawn;
             pixels[y*MapPixels+x] = color;
+        }
+        if (hasPois)
+        {
+            void Dot(Vector2 point,Color32 color)
+            {
+                var uv=layout.MapUv(point.x,point.y);
+                int px=Mathf.RoundToInt(uv.x*(MapPixels-1)), py=Mathf.RoundToInt(uv.y*(MapPixels-1));
+                for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++)
+                    if (Mathf.Abs(x)+Mathf.Abs(y)<=3) pixels[Mathf.Clamp(py+y,0,MapPixels-1)*MapPixels+Mathf.Clamp(px+x,0,MapPixels-1)]=color;
+            }
+            Dot(range ? WoodlandPoi.RangeHutCentre : WoodlandPoi.HutCentre(layout),new Color32(88,191,255,255));
+            Dot(range ? WoodlandPoi.RangeCampCentre : WoodlandPoi.CampCentre(layout),new Color32(255,132,52,255));
         }
         texture.SetPixels32(pixels);
         texture.Apply(false,true);

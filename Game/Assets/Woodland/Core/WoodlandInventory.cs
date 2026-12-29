@@ -1,21 +1,21 @@
 using System;
 using System.Collections.Generic;
 
-public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper, Charcoal }
-public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload, Accessory }
+public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper, Charcoal, Laser, Planter, BerrySeed, Fertilizer, Corn, CornSeed, CoffeeBean, CoffeeSeed }
+public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload, Accessory, Salvage, TakeAll, FarmCheat }
 public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed, InvalidAccessory, AccessoryOccupied }
 
 public static class WoodlandAccessories
 {
-    // Future accessory items are registered here with their compatible
-    // weapons. No accessory items or effects are enabled yet.
     static readonly Dictionary<Item,Item[]> compatible = new();
     public static bool HasSlot(Item weapon) => weapon != Item.Bow &&
         (weapon == Item.Spear || WoodlandArms.Known(weapon));
     public static bool Fits(Item weapon,Item accessory) =>
         HasSlot(weapon) && accessory != Item.None &&
-        ItemStack.Limit(weapon) == 1 && compatible.TryGetValue(accessory,out var weapons) &&
-        Array.IndexOf(weapons,weapon) >= 0;
+        ItemStack.Limit(weapon) == 1 && (accessory == Item.Laser ? WoodlandArms.Firearm(weapon) :
+        compatible.TryGetValue(accessory,out var weapons) && Array.IndexOf(weapons,weapon) >= 0);
+
+    public static bool LaserActive(ItemStack weapon,bool aiming) => aiming && weapon.Accessory == Item.Laser && Fits(weapon.Kind,Item.Laser);
 }
 
 public readonly struct ItemStack
@@ -34,11 +34,11 @@ public readonly struct ItemStack
     }
 
     public static int Limit(Item kind) => kind switch {
-        Item.Axe or Item.Pick or Item.StoneTool or Item.Bow or Item.Spear => 1,
-        Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow => 20,
+        Item.Axe or Item.Pick or Item.StoneTool or Item.Bow or Item.Spear or Item.Laser or Item.Planter => 1,
+        Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow or Item.Corn or Item.CoffeeBean => 20,
         _ when WoodlandArms.Stack(kind) > 0 => WoodlandArms.Stack(kind),
         Item.Torch or Item.Bandage => 5,
-        Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle or Item.Charcoal => 50,
+        Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle or Item.Charcoal or Item.BerrySeed or Item.CornSeed or Item.CoffeeSeed or Item.Fertilizer => 50,
         Item.Pebble => 50,
         _ => 0
     };
@@ -261,6 +261,82 @@ public sealed class WoodlandInventory
         return BagResult.Ok;
     }
 
+    // Take as much as fits, never discard unfinished stacks or split magazines.
+    public BagResult TakeAll(WoodlandChest chest) => TakeAll(chest?.Slots);
+    public BagResult TakeAll(WoodlandHearth hearth) => TakeAll(hearth?.Slots);
+    public BagResult TakeAll(WoodlandFurnace furnace) => TakeAll(furnace?.Slots);
+    BagResult TakeAll(ItemStack[] source)
+    {
+        if (source == null) return BagResult.Gone;
+        if (slots[Cursor].Count != 0) return BagResult.PutAway;
+        bool moved = false, left = false;
+        for (int i=0; i<source.Length; i++)
+        {
+            int before = source[i].Count;
+            if (before == 0) continue;
+            if (!source[i].Whole || Free(source[i].Kind) >= before)
+                Store(ref source[i],slots,0,Size);
+            moved |= source[i].Count != before;
+            left |= source[i].Count != 0;
+        }
+        return left ? moved ? BagResult.Partial : BagResult.Full : moved ? BagResult.Looted : BagResult.Gone;
+    }
+
+    // The preview and authoritative operation use the exact same recipe math.
+    // Salvage an entire hovered stack; aggregate repeated ingredients before rounding.
+    public static List<ItemStack> SalvageYield(ItemStack stack, WoodlandRecipes.Recipe recipe)
+    {
+        var result = new List<ItemStack>();
+        if (recipe == null || recipe.Output != stack.Kind || stack.Count == 0 || recipe.Costs == null) return result;
+        var costs = new Dictionary<Item,int>();
+        foreach (var cost in recipe.Costs)
+        {
+            if (ItemStack.Limit(cost.Kind) <= 0 || cost.Amount <= 0) continue;
+            costs.TryGetValue(cost.Kind,out int prev);
+            costs[cost.Kind] = prev+cost.Amount;
+        }
+        int count = WoodlandArms.MagItem(stack.Kind) ? 1 : stack.Count;
+        foreach (var cost in costs)
+        {
+            int remaining = (int)((long)cost.Value*count/(2L*recipe.Yield));
+            while (remaining > 0)
+            {
+                int amount = Math.Min(remaining,ItemStack.Limit(cost.Key));
+                result.Add(new ItemStack(cost.Key,amount));
+                remaining -= amount;
+            }
+        }
+        return result;
+    }
+
+    public BagResult Salvage(int index, ItemStack expected, WoodlandRecipes.Recipe recipe, ItemStack returned = default)
+    {
+        if ((uint)index >= Size || !slots[index].Same(expected) || expected.Count == 0) return BagResult.Gone;
+        if (slots[Cursor].Count != 0) return BagResult.PutAway;
+        var yields = SalvageYield(expected,recipe);
+        if (yields.Count == 0) return BagResult.Missing;
+        var staged = new WoodlandInventory();
+        Array.Copy(slots,staged.slots,Size);
+        staged.slots[index] = default;
+        if (returned.Count > 0 && staged.Receive(returned) != BagResult.Ok) return BagResult.Full;
+        if (WoodlandArms.MagItem(expected.Kind) && expected.Fill > 0)
+        {
+            var ammo = WoodlandArms.AmmoOf(expected.Kind);
+            int left = expected.Fill;
+            while(left > 0)
+            {
+                int n = Math.Min(left,ItemStack.Limit(ammo));
+                if (n <= 0 || staged.Receive(new ItemStack(ammo,n)) != BagResult.Ok) return BagResult.Full;
+                left -= n;
+            }
+        }
+        if (expected.Accessory != Item.None && staged.Receive(new ItemStack(expected.Accessory,1)) != BagResult.Ok) return BagResult.Full;
+        foreach (var stack in yields)
+            if (staged.Receive(stack) != BagResult.Ok) return BagResult.Full;
+        Array.Copy(staged.slots,slots,Size);
+        return BagResult.Ok;
+    }
+
     public BagResult Consume(Item kind, int count)
     {
         if (count <= 0 || Count(kind) < count) return BagResult.Missing;
@@ -283,6 +359,7 @@ public sealed class WoodlandInventory
         foreach (var stack in new[] {
             new ItemStack(Item.Axe,1), new ItemStack(Item.StoneTool,1),
             new ItemStack(Item.Spear,1), new ItemStack(Item.Bow,1),
+            new ItemStack(Item.Laser,1),
             new ItemStack(Item.Arrow,ItemStack.Limit(Item.Arrow)),
             new ItemStack(Item.Pistol,1),
             WoodlandArms.Packed(Item.MagPistol,WoodlandArms.Capacity(Item.MagPistol)),
@@ -317,6 +394,25 @@ public sealed class WoodlandInventory
             return tool == Item.Axe ? BagResult.NeedAxe : BagResult.NeedPick;
         if (Free(stack.Kind) < stack.Count) return BagResult.Full;
         Store(ref stack,slots,0,Size);
+        return BagResult.Ok;
+    }
+
+    public BagResult ReceivePair(ItemStack first, ItemStack second) => Receive(first,second,Item.None);
+
+    // Available only through the local F1 debug action, not the starting kit.
+    public BagResult GardenKit()
+    {
+        if (slots[Cursor].Count != 0) return BagResult.PutAway;
+        var staged = new WoodlandInventory();
+        Array.Copy(slots,staged.slots,Size);
+        foreach (var seed in new[] {Item.CornSeed,Item.CoffeeSeed})
+        {
+            int missing = 3-staged.Count(seed);
+            if (missing <= 0) continue;
+            var result = staged.Receive(new ItemStack(seed,missing));
+            if (result != BagResult.Ok) return result;
+        }
+        Array.Copy(staged.slots,slots,Size);
         return BagResult.Ok;
     }
 

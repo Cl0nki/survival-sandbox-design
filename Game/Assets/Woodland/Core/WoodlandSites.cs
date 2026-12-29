@@ -16,7 +16,7 @@ public enum SiteKind : byte
     BoxA, BoxB, BoxC, BoxD, BoxE, BoxF, BoxG, BarrelA, BarrelB,
     Cabinet, Cupboard, DresserA, DresserB, FloorCabinetA, FloorCabinetB,
     FoodShelfA, FoodShelfB, Bookshelf, ToolCabinetA, ToolCabinetB,
-    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace, Walkway, Ladder
+    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace, Walkway, Ladder, RobotWreck, Planter
 }
 public enum WallState : byte { Solid, Doorway, Door, Window, Glass, Bars }
 public enum SiteAction : byte
@@ -31,7 +31,57 @@ public enum SiteResult : byte
     ChestOpened, BedSet, Obstructed, BedBlocked, NeedRoom, NeedLanding, NeedOutside, HeightLimit,
     WallChanged, Repaired, NeedSolid, NeedDoorway, NeedWindow, NeedInsert, NeedEmpty,
     Marked, Unmarked, Demolished, NeedMark, HearthOpened, BenchOpened, Lit, Doused,
-    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag, NeedOpen, FurnaceOpened, NeedFence, NeedWalkway
+    Upgraded, NeedWall, AlreadyUpgraded, NeedUpgrade, HasFlag, NeedOpen, FurnaceOpened, NeedFence, NeedWalkway,
+    Planted, Fertilized, Harvested, CropGrowing, NeedSeed, NeedFertilizer, CropFull
+}
+
+public static class WoodlandFarming
+{
+    public const float FertilizerMultiplier = 2f;
+    public const double BerrySeedChance = .10;
+    public static bool Seed(Item kind) => kind is Item.BerrySeed or Item.CornSeed or Item.CoffeeSeed;
+    public static bool BerrySeedRoll(double sample) => sample >= 0 && sample < BerrySeedChance;
+    public static float Seconds(Item seed) => seed switch {
+        Item.BerrySeed => 300, Item.CornSeed => 480, Item.CoffeeSeed => 600, _ => 0
+    };
+    public static Item Crop(Item seed) => seed switch {
+        Item.BerrySeed => Item.Berries, Item.CornSeed => Item.Corn, Item.CoffeeSeed => Item.CoffeeBean, _ => Item.None
+    };
+    public static int Yield(Item seed) => seed switch {
+        Item.BerrySeed => 6, Item.CornSeed => 4, Item.CoffeeSeed => 4, _ => 0
+    };
+    public static float Grow(Item seed,float progress,float dt,bool fertilized) =>
+        Seconds(seed) <= 0 ? 0 : Math.Clamp(progress+Math.Max(0,dt)*(fertilized ? FertilizerMultiplier : 1f)/Seconds(seed),0,1);
+    public static int Percent(float progress) => Math.Clamp((int)(progress*100),0,100);
+
+    public static SiteResult Use(ref SiteData crop,WoodlandInventory bag)
+    {
+        if (!crop.Planter || !crop.Complete) return SiteResult.Gone;
+        if (crop.CropSeed == Item.None)
+        {
+            var seed = bag.Equipped;
+            if (!Seed(seed) || bag.Consume(seed,1) != BagResult.Ok) return SiteResult.NeedSeed;
+            crop.CropSeed = seed;
+            crop.CropProgress = 0;
+            crop.Fertilized = 0;
+            return SiteResult.Planted;
+        }
+        if (!Seed(crop.CropSeed)) return SiteResult.Gone;
+        if (crop.CropProgress >= 1)
+        {
+            // Harvest atomically: a full inventory cannot destroy crops or seeds.
+            if (bag.ReceivePair(new ItemStack(Crop(crop.CropSeed),Yield(crop.CropSeed)),
+                new ItemStack(crop.CropSeed,1)) != BagResult.Ok) return SiteResult.CropFull;
+            crop.CropSeed = Item.None;
+            crop.CropProgress = 0;
+            crop.Fertilized = 0;
+            return SiteResult.Harvested;
+        }
+        if (crop.Fertilized != 0) return SiteResult.CropGrowing;
+        if (bag.Equipped != Item.Fertilizer || bag.Consume(Item.Fertilizer,1) != BagResult.Ok) return SiteResult.NeedFertilizer;
+        crop.Fertilized = 1;
+        return SiteResult.Fertilized;
+    }
 }
 
 // Public world state. Ownership keys never leave the server.
@@ -48,6 +98,9 @@ public struct SiteData
     // Straight stairs sit on one 1 m lane: -1, 0 or 1.
     public sbyte Lane;
     public byte Mark, Grade;
+    public Item CropSeed;
+    public float CropProgress;
+    public byte Fertilized;
     public bool Floor => Kind is SiteKind.Flag or SiteKind.Floor or SiteKind.Deck;
     public bool Stair => Kind is SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair;
     public bool Edge => WoodlandBuildCatalog.Wall(Kind);
@@ -58,6 +111,7 @@ public struct SiteData
     public bool Light => WoodlandBuildCatalog.Light(Kind);
     public bool Hearth => WoodlandBuildCatalog.Hearth(Kind);
     public bool Furnace => WoodlandBuildCatalog.Furnace(Kind);
+    public bool Planter => Kind == SiteKind.Planter;
     public bool Workbench => WoodlandBuildCatalog.Workbench(Kind);
     public bool Gate => WoodlandBuildCatalog.Gate(Kind);
     public bool Walkway => Kind == SiteKind.Walkway;
@@ -89,24 +143,24 @@ public struct SiteData
     public int ListedWood => Kind == SiteKind.Deck ? 0 : Kind switch {
         SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair or SiteKind.Walkway => 5,
         SiteKind.Flag => 7, SiteKind.Floor or SiteKind.Chest => 5, SiteKind.Bed => 2,
-        SiteKind.Furnace => 0, _ => 3
+        SiteKind.Furnace or SiteKind.Planter => 0, _ => 3
     };
     public int ListedOther => Kind switch {
-        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, SiteKind.Furnace => 8, _ => 0
+        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, SiteKind.Furnace => 8, SiteKind.Planter => 1, _ => 0
     };
     public int WoodCost => Kind == SiteKind.Deck ? 0 : ListedWood;
     public int OtherCost => ListedOther;
-    public int SalvageWood => ListedWood/2+(WoodlandBuildCatalog.Palisade(this) && WoodlandBuildCatalog.Fence(Kind)
+    public int SalvageWood => Planter ? 4 : ListedWood/2+(WoodlandBuildCatalog.Palisade(this) && WoodlandBuildCatalog.Fence(Kind)
         ? WoodlandBuildCatalog.FenceUpgradeWood/2 : 0);
     public int SalvageOther => ListedOther/2;
-    public int SalvageStone => Stone ? WoodlandBuildCatalog.UpgradeStone(this)/2 : 0;
+    public int SalvageStone => Planter ? 1 : Stone ? WoodlandBuildCatalog.UpgradeStone(this)/2 : 0;
     public bool Stone => Grade != 0 && (Edge || Stair || Kind is SiteKind.Flag or SiteKind.Floor);
     public bool Palisade => WoodlandBuildCatalog.Palisade(this);
-    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire or SiteKind.Furnace => Item.Stone, _ => Item.None };
+    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire or SiteKind.Furnace => Item.Stone, SiteKind.Planter => Item.Planter, _ => Item.None };
     public bool Complete => Kind == SiteKind.Deck || Kind != SiteKind.None &&
         Wood == WoodCost && Other == OtherCost;
     // Ceilings appear with a closed room. Every other finished piece on the claim can be marked.
-    public bool Demolishable => Complete && Kind != SiteKind.Deck;
+    public bool Demolishable => Complete && Kind is not (SiteKind.Deck or SiteKind.RobotWreck);
 
     public float DistanceSquared(Vector3 position, bool horizontal = false)
     {
@@ -213,6 +267,25 @@ public sealed class WoodlandSites
         sites[id] = site;
         created = true;
         return site;
+    }
+
+    public Site PlantWreck(Vector3 point, byte rotation, ItemStack[] loot)
+    {
+        var data = new SiteData { Id = ++nextId, Kind = SiteKind.RobotWreck, Point = point, Rotation = rotation };
+        data.Wood = (byte)data.WoodCost;
+        data.Other = (byte)data.OtherCost;
+        var chest = new WoodlandChest(); chest.Load(loot);
+        var site = new Site { Owner = 0, Revision = 1, Data = data, Chest = chest };
+        sites[data.Id] = site;
+        return site;
+    }
+
+    public void RemoveWreck(int id)
+    {
+        var site = Get(id);
+        if (site == null || site.Owner != 0 || site.Data.Kind != SiteKind.RobotWreck) return;
+        sites.Remove(id);
+        Removed?.Invoke(id);
     }
 
     // Saved walk stairs used to stamp their lane onto the house deck above the flag.
@@ -795,6 +868,19 @@ public sealed class WoodlandSites
     {
         var site = Get(id);
         if (site == null) return SiteResult.Gone;
+        if (action == SiteAction.Use && site.Data.Complete && site.Data.Planter)
+        {
+            if (site.Owner != owner) return SiteResult.NotOwner;
+            if (!(site.Data.DistanceSquared(player) <= Reach*Reach)) return SiteResult.TooFar;
+            var crop = site.Data;
+            var result = WoodlandFarming.Use(ref crop,bag);
+            if (result is SiteResult.Planted or SiteResult.Fertilized or SiteResult.Harvested)
+            {
+                site.Data = crop;
+                site.Revision++;
+            }
+            return result;
+        }
         if (action == SiteAction.Use && site.Data.Complete &&
             (site.Data.Storage || site.Data.Bedroll || site.Data.Hearth || site.Data.Furnace || site.Data.Workbench))
         {
@@ -900,6 +986,19 @@ public sealed class WoodlandSites
         if (plan.Complete && plan.Kind == SiteKind.Flag) ResolveClaims(site);
         if (plan.Complete && plan.Grid != 0 && !plan.Furniture) UpdateDecks(plan);
         return plan.Complete ? SiteResult.Completed : SiteResult.Paid;
+    }
+
+    public void TickPlants(float dt)
+    {
+        foreach (var site in All)
+        {
+            var plan = site.Data;
+            if (!plan.Planter || !plan.Complete || !WoodlandFarming.Seed(plan.CropSeed) || plan.CropProgress >= 1) continue;
+            int before = WoodlandFarming.Percent(plan.CropProgress)/5;
+            plan.CropProgress = WoodlandFarming.Grow(plan.CropSeed,plan.CropProgress,dt,plan.Fertilized != 0);
+            site.Data = plan;
+            if (WoodlandFarming.Percent(plan.CropProgress)/5 != before) site.Revision++;
+        }
     }
 
     // A ceiling is a real tile, but never a paid plan. Negative IDs keep the

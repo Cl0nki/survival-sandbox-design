@@ -27,6 +27,7 @@ public sealed class WoodlandWorld
     public bool OpenYard => Range || Fauna;
     public WoodlandRange Yard { get; private set; }
     public WoodlandPoiHut Hut { get; }
+    public WoodlandPoiCamp Camp { get; }
     public WoodlandLayout Layout => layout;
 
     public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool fauna = false, bool meadow = false, bool plains = false)
@@ -56,14 +57,16 @@ public sealed class WoodlandWorld
         }
         // Include permanent POI geography in the handshake without invalidating
         // existing layout.json or changing the seed's terrain.
-        bool hasHut = !range && !fauna && !meadow && !plains;
-        if (hasHut) signature ^= 0x48555431;
+        bool hasHut = range || !fauna && !meadow && !plains;
+        if (hasHut) signature ^= 0x48555431 ^ 0x43414D31;
         Signature = signature;
         data.SetHeights(0, 0, heights);
         if (hasHut)
         {
-            var centre = WoodlandPoi.HutCentre(layout);
+            var centre = range ? WoodlandPoi.RangeHutCentre : WoodlandPoi.HutCentre(layout);
             Hut = new WoodlandPoiHut(root,new Vector3(centre.x,Ground(centre.x,centre.y),centre.y),!server);
+            var camp = range ? WoodlandPoi.RangeCampCentre : WoodlandPoi.CampCentre(layout);
+            Camp = new WoodlandPoiCamp(root,new Vector3(camp.x,Ground(camp.x,camp.y),camp.y),!server);
         }
         var origin = new Vector3(-layout.TerrainSize * .5f, 0, -layout.TerrainSize * .5f);
         if (server)
@@ -355,8 +358,11 @@ public sealed class WoodlandWorld
 
     public void Draw(Vector3 pos) => foliage?.Draw(CellAt(pos));
 
-    public bool PoiReserved(float x,float z,float pad = 0f) => Hut != null && WoodlandPoi.Reserved(layout,x,z,pad);
-    public bool PoiOpenView(Vector3 eye,Vector3 target) => Hut == null || Hut.OpenView(eye,target);
+    public bool PoiReserved(float x,float z,float pad = 0f) =>
+        (Hut != null && Mathf.Abs(x-Hut.Position.x)<WoodlandPoi.ReserveX+pad && Mathf.Abs(z-Hut.Position.z)<WoodlandPoi.ReserveZ+pad) ||
+        (Camp != null && Mathf.Abs(x-Camp.Position.x)<WoodlandPoi.CampReserve+pad && Mathf.Abs(z-Camp.Position.z)<WoodlandPoi.CampReserve+pad);
+    public bool PoiOpenView(Vector3 eye,Vector3 target) => (Hut == null || Hut.OpenView(eye,target)) &&
+        (Camp == null || Camp.OpenView(eye,target));
     public bool PoiWoodFloor(Vector3 feet) => Hut != null && Hut.OnFloor(feet.x,feet.z) &&
         Mathf.Abs(feet.y-Hut.Position.y-WoodlandPoi.Floor)<.35f;
 

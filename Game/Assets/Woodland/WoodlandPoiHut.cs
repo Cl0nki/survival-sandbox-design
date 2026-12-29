@@ -169,3 +169,99 @@ public sealed class WoodlandPoiHut
         roof = g.Flush(root,"Roof and gables");
     }
 }
+
+// Small permanent wilderness camp. The wrecks themselves are server-owned sites.
+public sealed class WoodlandPoiCamp
+{
+    readonly Transform root;
+    readonly List<BoxCollider> sight = new();
+    public Vector3 Position => root.position;
+    public Vector3 LootSlot(int index) => Position+WoodlandPoi.CampLootSlot(index);
+    public Vector3 GuardSlot(int index) => Position+WoodlandPoi.CampGuardSlot(index);
+
+    public WoodlandPoiCamp(Transform parent,Vector3 position,bool visual)
+    {
+        root = new GameObject("POI 02 - Verlassenes Überlebendenlager").transform;
+        root.SetParent(parent,false); root.position = position;
+        YardGeometry art = visual ? new YardGeometry(natureOnly:true) : null;
+        void Panel(Vector3 point,Vector3 size,Quaternion rotation,int colour,bool solid=true)
+        {
+            if (solid)
+            {
+                var part = new GameObject("Camp collision").transform;
+                part.SetParent(root,false); part.localPosition=point; part.localRotation=rotation;
+                var box=part.gameObject.AddComponent<BoxCollider>(); box.size=size; sight.Add(box);
+            }
+            if (art != null) art.Place(art.Cube,point,size,art.Paint(colour),rotation);
+        }
+        int canvas=0x6a7050, frame=0x57534a, wood=0x735336;
+        foreach (int side in new[] {-1,1})
+        {
+            float x=side*6.3f, z=5.1f;
+            // A-frame shelters with an open front and usable interior.
+            foreach (int slope in new[] {-1,1})
+            {
+                var rot=Quaternion.Euler(0,0,-slope*51f);
+                Panel(new(x+slope*.86f,1.08f,z),new(2.77f,.085f,3.55f),rot,side<0 ? canvas : 0x77705a);
+                Panel(new(x+slope*1.72f,.08f,z),new(.13f,.16f,3.6f),Quaternion.identity,frame);
+                Panel(new(x+slope*.86f,1.08f,z-1.78f),new(2.77f,.10f,.12f),rot,frame);
+                Panel(new(x+slope*.86f,1.08f,z+1.78f),new(2.77f,.10f,.12f),rot,frame);
+            }
+            Panel(new(x,2.18f,z),new(.12f,.10f,3.7f),Quaternion.identity,frame);
+            // Bedroll and scattered cargo (non-interactive dressing).
+            Panel(new(x,.10f,z+.50f),new(.78f,.18f,1.55f),Quaternion.identity,0x927c60,false);
+            Panel(new(x,.22f,z+1.13f),new(.72f,.20f,.30f),Quaternion.identity,0xb5a180,false);
+            Panel(new(side*8.15f,.47f,-1.7f),new(.23f,.94f,.23f),Quaternion.identity,wood);
+            Panel(new(side*8.15f,.47f,1.6f),new(.23f,.94f,.23f),Quaternion.identity,wood);
+            for(int i=0;i<2;i++) Panel(new(side*8.15f,.35f+i*.32f,-.05f),new(.16f,.22f,3.48f),Quaternion.identity,wood);
+        }
+        // Cold campfire; the center of the camp stays walkable.
+        if (art != null)
+        {
+            art.Drum(0,.035f,.1f,.72f,.07f,0x373532);
+            for (int i=0;i<10;i++)
+            {
+                float a=i*Mathf.PI/5;
+                art.Place(art.Stone,new(.84f*Mathf.Cos(a),.12f,.1f+.84f*Mathf.Sin(a)),new(.29f,.22f,.33f),art.Paint(0x85827b),Quaternion.Euler(0,i*51,0));
+            }
+            art.Box(0,.11f,.1f,1.03f,.12f,.18f,0x463d34,35);
+            art.Box(0,.15f,.1f,1.03f,.12f,.18f,0x53463a,-35);
+            art.Flush(root,"Tents, barricades and cold campfire");
+        }
+    }
+
+    public bool OpenView(Vector3 eye,Vector3 target)
+    {
+        var delta=target-eye; float length=delta.magnitude;
+        if (length<.08f) return true;
+        var ray=new Ray(eye,delta/length);
+        foreach(var box in sight) if(box.Raycast(ray,out _,length-.065f)) return false;
+        return true;
+    }
+
+    // Original low-poly wreck: low chassis, exposed service bay, four bent legs,
+    // detached armor panel and a broken sensor head. No purchased mesh required.
+    public static GameObject WreckTemplate(Transform parent,YardGeometry g)
+    {
+        void B(float x,float y,float z,float w,float h,float d,int colour,float yaw=0) => g.Box(x,y,z,w,h,d,colour,yaw);
+        B(0,.27f,0,.91f,.38f,1.2f,0x484f55);
+        B(0,.42f,-.37f,.87f,.21f,.45f,0x687078);
+        B(-.31f,.43f,.10f,.23f,.20f,.62f,0x737b80);
+        B(.31f,.43f,.10f,.23f,.20f,.62f,0x737b80);
+        B(0,.44f,.13f,.42f,.06f,.55f,0x242a2e);
+        for(int i=0;i<3;i++) B(-.12f+i*.12f,.48f,.13f,.065f,.09f,.35f,i==1?0x9a7043:0x555d5d);
+        // Open, bent-up maintenance hatch.
+        g.Place(g.Cube,new Vector3(.02f,.56f,-.09f),new Vector3(.49f,.07f,.52f),g.Paint(0x707980),Quaternion.Euler(-64,0,9));
+        foreach(int sx in new[]{-1,1}) foreach(int sz in new[]{-1,1})
+        {
+            float z=sz*.40f;
+            B(sx*.48f,.26f,z,.30f,.24f,.27f,0x626971);
+            g.Place(g.Cube,new Vector3(sx*.59f,.16f,z+sz*.12f),new Vector3(.17f,.17f,.49f),g.Paint(0x353d43),Quaternion.Euler(sz*20,sx*32,0));
+            B(sx*.66f,.075f,z+sz*.25f,.28f,.12f,.27f,0x565c60,sx*20);
+        }
+        B(0,.20f,.66f,.42f,.26f,.26f,0x555c60,14);
+        B(-.06f,.22f,.80f,.17f,.09f,.06f,0x55382d,14);
+        B(.70f,.06f,-.12f,.23f,.08f,.48f,0x899093,-24);
+        var go=g.Flush(parent,"Roboterwrack").gameObject; go.SetActive(false); return go;
+    }
+}

@@ -1,5 +1,21 @@
 # Waldwelt – lokaler Techniktest
 
+## POIs, Beute und Zerlegen
+
+In der regulären Waldwelt liegen zwei feste POIs. Auf der F1-Debugkarte ist die T0-Hütte blau und das T1-Überlebendenlager orange markiert. Das Lager liegt bei `x=-64, z=ClearingZ+82` (nordwestlich des Starts); es hat zwei Zelte, Barrikaden, eine kalte Feuerstelle, zwei Wildschwein-Wächter und zerstörte Kampfroboter als Beutecontainer. Auch auf dem Schießstand stehen beide POIs als Teststationen rechts neben den Schussbahnen (T0 bei x=21, z=-5; T1 bei x=41, z=4). Fauna-, Wiesen- und Plains-Testwelten bleiben unverändert.
+
+- T0: eine Truhe, garantierter Bogen und zehn Pfeile, zusätzlich ein Wurf aus dem T0-Pool (Holz, Stein, Beeren, Pfeile, Bogen, Axt, Spitzhacke). Kein eigener Gegner. Ein leerer, bereits vorhandener Speicherstand wird nicht sofort befüllt.
+- T1: ein Wrack mit 40 %, zwei mit 40 %, drei mit 20 % Wahrscheinlichkeit; die verfügbaren Standorte werden zufällig belegt. Pro Wrack gibt es zwei unabhängige Lootwürfe. Der enthaltene Pool umfasst 70 % T0 (Holz 15 %, Stein 15 %, Beeren 12 %, Pfeile 12 %, Bogen 6 %, Axt 5 %, Spitzhacke 5 %) und 30 % T1 (Pistole 6 %, Kohle 12 %, Pistolenmunition 12 %). Eine Pistole liefert zusätzlich ihr notwendiges leeres Magazin. Spätere Tiers können die kumulative Tabelle erweitern; T2–T4 erlauben höchstens drei, T5 höchstens fünf Crates.
+- Nach der ersten Entnahme oder dem Tod eines Wächters beginnt der Ressourcenzyklus (T0: 8 Minuten wie lose Funde; T1: 12 Minuten wie Wildtiere). Er setzt Loot und Gegner erst zurück, wenn keine fertige Flaggenfläche die Spawnpunkte überdeckt und kein lebender Spieler in 30 m Entfernung oder Containerbetrachter den POI blockiert. Inhalt, verbleibende Zeit und Wächter werden im Weltspeicher erhalten. POI-Container nehmen keine eingelagerten Spieleritems an.
+- **S** über einem herstellbaren Inventar-/Hotbarstapel zerlegt diesen vollständig. 50 % der tatsächlich pro Stück verbrauchten Rezeptmaterialien, abgerundet; die Vorschau zeigt die Rückgabe. Bei keinem rückgewinnbaren Material wird nicht zerlegt. Zubehör und eingesetzte Magazine werden nicht zerstört. Bei Platzmangel wird gar nichts verändert. Rückwärtslaufen ist beim Hover über einem Inventarplatz unterdrückt; die übrige vorhandene Inventarbewegung bleibt erhalten.
+- **R** bzw. **Alles nehmen [R]** in Lagerbehältern, Wracks, Feuerstellen und Hochöfen verschiebt sämtliche Gegenstände, die noch in das Inventar passen. Der Rest bleibt am Ort. Danach schließt sich der Container samt Inventar automatisch. Der Server prüft den aktuell geöffneten Behälter und seine Reichweite.
+
+- Laseraufsatz: am rechten Waffenständer des Schießstands oder im lokalen F1-Waffenpaket. Per Rechtsklick auf eine Schusswaffe den Zubehörslot öffnen und den Laser einsetzen/entfernen. Der Aufsatz verändert das Waffenmodell nicht. Beim Zielen leuchtet eine rote Linie zum Cursorpunkt bis zum ersten Hindernis; der serverseitige Streukegel wird gegenüber dem Zielen ohne Laser halbiert. Kein Bonus beim Hüftschuss. Der Laser ist noch nicht im regulären Lootpool enthalten.
+
+Beim erfolgreichen Nachladen erscheint über dem Kopf der eigenen Spielfigur ein kleiner gelber Fortschrittsring. Er folgt der echten serverseitigen Nachladezeit und verschwindet nach Abschluss, beim Wechsel des ausgerüsteten Gegenstands oder beim Tod. Gegner sehen diese Anzeige nicht.
+
+Netzwerkprotokoll 24: Client und Dedicated Server gemeinsam neu bauen. Für den Sichttest F1 öffnen, zum orangefarbenen Marker gehen, beide Wildschweine prüfen, Wracks öffnen, R ausprobieren und anschließend einen herstellbaren Gegenstand per S zerlegen. Für den Respawntest die Entnahme durchführen, den Bereich verlassen und die entsprechende Ressourcenzeit abwarten.
+
 Die Spielszene `Game/Assets/Woodland.unity` ist unabhängig vom Forstposten in `Yard.unity`. Der Wald ist das erste Biom. Gültige Planung: [projektplan.md](projektplan.md). Bauen verbraucht die gelisteten Materialien. Wald begrenzt die erste Karte auf allen Seiten. Der Einstieg liegt mitten auf einer Lichtung, 10 % der spielbaren Kantenlänge nördlich der Südgrenze. Rundherum steht Wald. Der Blick geht zunächst über die Lichtung in den Bestand. Der Pfad ist vorerst deaktiviert. Zum Wiedereinschalten `TrailEnabled` in `WoodlandRoots.cs` auf `true` setzen und Client sowie Server neu bauen.
 
 Derzeit wachsen im Wald ausschließlich die Tannenmodelle `Spruce` und `TallSpruce`, auch in den Jungbaumgruppen. Der Bodenbewuchs variiert weiterhin je nach Standort. Für gemischte Bestände `TreeOverride` in `WoodlandHabitat.cs` auf `null` setzen und den Client neu bauen. Die Modelle stammen aus dem lokalen Nature Pack (`tools/export_nature.py`).
@@ -168,6 +184,20 @@ Hütte mit Fahne, Feuer, langer Lagerkiste und Schlafsack: **27 Holz und 9 Faser
 **F** am fertigen Lagerfeuer oder Grill öffnet drei Plätze: Eingang, Brennstoff und Ausgang. Holz kommt in den Brennstoff, Waldbeeren oder rohes Fleisch in den Eingang. **Anzünden** startet das Feuer nur mit Holz. Ein Holz brennt 60 Sekunden. Solange das Feuer brennt, gart jede Beere in 8 Sekunden zu gebratenen Beeren und jedes Fleisch zu gebratenem Fleisch. Ohne weiteres Holz geht das Feuer aus. Licht und Nachtsicht gelten nur, solange es brennt. Gebratene Beeren geben 5 Minuten Sättigung, roh bleiben es 3 Minuten. Gebratenes Fleisch gibt 10 Minuten, roh 6 Minuten. Essen heilt weiterhin nicht.
 
 Den Verband in die Hotbar legen, stehen bleiben und die Platzzahl drücken. Er stellt 25 % Gesundheit wieder her und wird dabei verbraucht. In Bewegung bleibt er erhalten. Verbände stapeln bis 5, mehrere lassen sich nacheinander herstellen.
+
+## Anbau
+
+An der Werkbank unter **Anbau**: Beet aus 8 Holz und 2 Stein (6 s), Dünger aus 3 Pflanzenfasern, 2 Waldbeeren und 1 Kohle (3 s). Das fertige Beet im Baumenü unter **Einrichtung** innerhalb der eigenen Baufläche auswählen und mit **F** fertigstellen; dabei wird genau ein Beet-Item verbraucht. Im kostenlosen F1-Baumodus gelten die üblichen Debugregeln.
+
+Samen auf die Hotbar legen, auswählen und am leeren Beet **F** drücken. Ein Beet zieht jeweils eine Kultur. Die Wachstumsanzeige zeigt den Fortschritt; über die Hotbar ausgewählter Dünger wird mit **F** einmal pro Kultur optional eingesetzt und verdoppelt ab dann die Wachstumsgeschwindigkeit. Sobald die Ernte reif ist, **F** drücken. Ernte und ein Samen gehen gemeinsam ins Inventar; wenn nicht genügend Platz für beides ist, bleibt die Pflanze erntereif. Das Beet kann erneut bepflanzt werden. Der Fortschritt wird mit der Welt gespeichert und läuft nur während der Server läuft.
+
+| Kultur | Quelle des ersten Samens | Dauer ohne / mit Dünger ab Start | Ernte |
+| --- | --- | --- | --- |
+| Waldbeeren | 10 % pro tatsächlich verzehrter roher Beere | 5 / 2,5 min | 6 Beeren + 1 Samen |
+| Mais | F1, Saatgut: Mais & Kaffee (3 Samen) | 8 / 4 min | 4 Mais + 1 Samen |
+| Kaffee | F1, Saatgut: Mais & Kaffee (3 Samen) | 10 / 5 min | 4 Kaffeebohnen + 1 Samen |
+
+Mais sättigt 5 Minuten; Kaffeebohnen sind vorerst eine Ressource ohne Trank oder Ausdauerbonus. Mais- und Kaffeesamen erscheinen noch nicht im regulären Lootpool. Der Saatgut-Knopf ist ausschließlich in lokalen Tests freigegeben.
 
 ## Überleben
 
