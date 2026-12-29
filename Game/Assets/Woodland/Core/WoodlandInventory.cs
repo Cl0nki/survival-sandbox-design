@@ -1,18 +1,36 @@
 using System;
+using System.Collections.Generic;
 
 public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper }
-public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload }
-public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed }
+public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload, Accessory }
+public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed, InvalidAccessory, AccessoryOccupied }
+
+public static class WoodlandAccessories
+{
+    // Future accessory items are registered here with their compatible
+    // weapons. No accessory items or effects are enabled yet.
+    static readonly Dictionary<Item,Item[]> compatible = new();
+    public static bool HasSlot(Item weapon) => weapon != Item.Bow &&
+        (weapon == Item.Spear || WoodlandArms.Known(weapon));
+    public static bool Fits(Item weapon,Item accessory) =>
+        HasSlot(weapon) && accessory != Item.None &&
+        ItemStack.Limit(weapon) == 1 && compatible.TryGetValue(accessory,out var weapons) &&
+        Array.IndexOf(weapons,weapon) >= 0;
+}
 
 public readonly struct ItemStack
 {
     public readonly Item Kind;
     public readonly byte Count;
-    public ItemStack(Item kind, int count)
+    public readonly Item Accessory;
+    public ItemStack(Item kind, int count, Item accessory = Item.None)
     {
         if (count < 0 || count > Limit(kind)) throw new ArgumentOutOfRangeException(nameof(count));
+        if (count > 0 && accessory != Item.None && (count != 1 || !WoodlandAccessories.Fits(kind,accessory)))
+            throw new ArgumentException("Incompatible weapon accessory",nameof(accessory));
         Kind = count == 0 ? Item.None : kind;
         Count = (byte)count;
+        Accessory = count == 0 ? Item.None : accessory;
     }
 
     public static int Limit(Item kind) => kind switch {
@@ -30,7 +48,10 @@ public readonly struct ItemStack
     public int Space(Item kind) => WoodlandArms.MagItem(kind)
         ? (Kind == Item.None ? Limit(kind) : 0)
         : Kind == Item.None || Kind == kind ? Limit(kind) - Count : 0;
-    public ItemStack Less(int count) => new(Kind,Count-count);
+    public ItemStack WithCount(int count) => new(Kind,count,Accessory);
+    public ItemStack Less(int count) => WithCount(Count-count);
+    public ItemStack WithAccessory(Item accessory) => new(Kind,Count,accessory);
+    public bool Same(ItemStack other) => Kind == other.Kind && Count == other.Count && Accessory == other.Accessory;
 }
 
 public sealed class WoodlandChest
@@ -125,6 +146,10 @@ public sealed class WoodlandInventory
     public const float StrikeInterval = .65f;
     public double NextStrike { get; private set; }
 
+    // The server resolves a scheduled tool strike at the animation's contact
+    // frame. Keep the cooldown anchored to the beginning of that same swing.
+    public void CompleteToolSwing(double end) => NextStrike = end;
+
     public BagResult Swing(double now)
     {
         if (now < NextStrike) return BagResult.Busy;
@@ -188,7 +213,7 @@ public sealed class WoodlandInventory
     {
         int amount = Math.Min(limit,Math.Min(from.Count,to.Space(from.Kind)));
         if (amount == 0) return;
-        to = new ItemStack(from.Kind,to.Count+amount);
+        to = to.Count == 0 ? from.WithCount(amount) : to.WithCount(to.Count+amount);
         from = from.Less(amount);
     }
 
@@ -316,7 +341,7 @@ public sealed class WoodlandInventory
         var value = slots[index];
         int amount = whole || value.Whole ? value.Count : 1;
         slots[index] = value.Less(amount);
-        return new ItemStack(value.Kind,amount);
+        return value.WithCount(amount);
     }
 
     public BagResult Exchange(WoodlandChest chest, BagAction action, int index, ItemStack expected)
@@ -337,7 +362,7 @@ public sealed class WoodlandInventory
         if ((uint)index >= WoodlandChest.Size) return BagResult.Gone;
         ref var slot = ref chest.Slots[index];
         // A second viewer may have replaced the stack since the click.
-        if (slot.Kind != expected.Kind || slot.Count != expected.Count) return BagResult.Gone;
+        if (!slot.Same(expected)) return BagResult.Gone;
         if (action == BagAction.Transfer)
         {
             var result = Receive(slot);
@@ -375,7 +400,7 @@ public sealed class WoodlandInventory
         index -= WoodlandChest.Start;
         if ((uint)index >= WoodlandHearth.Size) return BagResult.Gone;
         ref var slot = ref hearth.Slots[index];
-        if (slot.Kind != expected.Kind || slot.Count != expected.Count) return BagResult.Gone;
+        if (!slot.Same(expected)) return BagResult.Gone;
         if (action == BagAction.Transfer)
         {
             var result = Receive(slot);
@@ -426,7 +451,7 @@ public sealed class WoodlandInventory
         index -= WoodlandChest.Start;
         if ((uint)index >= WoodlandFurnace.Size) return BagResult.Gone;
         ref var slot = ref furnace.Slots[index];
-        if (slot.Kind != expected.Kind || slot.Count != expected.Count) return BagResult.Gone;
+        if (!slot.Same(expected)) return BagResult.Gone;
         if (action == BagAction.Transfer)
         {
             var result = Receive(slot);
@@ -462,6 +487,31 @@ public sealed class WoodlandInventory
             Move(ref stack,ref furnace.Slots[i],stack.Count);
         }
         return stack.Count < before;
+    }
+
+    // Accessory belongs to this single weapon stack, never to the weapon
+    // type or the player's selected hotbar number.
+    public BagResult EditAccessory(int index,ItemStack expected)
+    {
+        if ((uint)index >= Size) return BagResult.Gone;
+        ref var weapon = ref slots[index];
+        ref var held = ref slots[Cursor];
+        if (weapon.Count == 0 || !weapon.Same(expected) || !WoodlandAccessories.HasSlot(weapon.Kind)) return BagResult.Gone;
+        if (held.Count == 0)
+        {
+            if (weapon.Accessory == Item.None) return BagResult.Ok;
+            var accessory = new ItemStack(weapon.Accessory,1);
+            if (Free(accessory.Kind) < 1) return BagResult.Full;
+            weapon = weapon.WithAccessory(Item.None);
+            held = accessory;
+            origin = index;
+            return BagResult.Ok;
+        }
+        if (weapon.Count != 1 || !WoodlandAccessories.Fits(weapon.Kind,held.Kind)) return BagResult.InvalidAccessory;
+        if (weapon.Accessory != Item.None) return BagResult.AccessoryOccupied;
+        weapon = weapon.WithAccessory(held.Kind);
+        held = held.Less(1);
+        return BagResult.Ok;
     }
 
     public BagResult Edit(BagAction action, int index = 0, int hotkey = 0)

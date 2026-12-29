@@ -193,6 +193,28 @@ public sealed class WoodlandSites
         return site;
     }
 
+    // Public, persistent POI loot. An emptied chest is still the same site.
+    public Site EnsureHutChest(Vector3 point, out bool created)
+    {
+        foreach (var existing in sites.Values)
+        {
+            if (existing.Owner != 0 || existing.Data.Kind != SiteKind.Chest ||
+                !existing.Data.Complete || (existing.Data.Point-point).sqrMagnitude > .0001f) continue;
+            created = false;
+            return existing;
+        }
+        int id = ++nextId;
+        var data = new SiteData { Id = id, Kind = SiteKind.Chest, Point = point };
+        data.Wood = (byte)data.WoodCost;
+        data.Other = (byte)data.OtherCost;
+        var chest = new WoodlandChest();
+        chest.Load(new[] { new ItemStack(Item.Bow,1), new ItemStack(Item.Arrow,10) });
+        var site = new Site { Owner = 0, Revision = 1, Data = data, Chest = chest };
+        sites[id] = site;
+        created = true;
+        return site;
+    }
+
     // Saved walk stairs used to stamp their lane onto the house deck above the flag.
     public void RepairDeckOpenings()
     {
@@ -677,6 +699,60 @@ public sealed class WoodlandSites
         if (piece.Grade != 0) return SiteResult.AlreadyUpgraded;
         next.Grade = 1;
         return SiteResult.Upgraded;
+    }
+
+    // House stairs keep the foundation in their own grid cell. Never treat a
+    // neighbouring floor, upper deck or fence walkway as their foundation.
+    public static bool HostsStair(SiteData foundation,SiteData stair) =>
+        foundation.Complete && foundation.Kind is SiteKind.Flag or SiteKind.Floor &&
+        stair.Complete && stair.Stair && !stair.WalkStair && foundation.Grid != 0 &&
+        foundation.Grid == stair.Grid && foundation.Level == stair.Level && foundation.Cell == stair.Cell;
+
+    public static Site FoundationUnder(IEnumerable<Site> nearby,Site stair)
+    {
+        if (stair == null) return null;
+        foreach (var site in nearby)
+            if (site.Owner == stair.Owner && HostsStair(site.Data,stair.Data)) return site;
+        return null;
+    }
+
+    // The full height bounding box of a staircase covers the floor beneath
+    // it, even where there are no steps. For upgrading use the actual flights
+    // and landing instead of that oversized demolish selection volume.
+    public static bool UpgradeHit(SiteData data,Ray ray,out float distance)
+    {
+        if (data.Floor)
+        {
+            distance = 0f;
+            if (!data.Complete) return false;
+            var inverse = Quaternion.Inverse(data.Basis);
+            var floorRay = new Ray(inverse*(ray.origin-data.Point),inverse*ray.direction);
+            bool floorHit = false;
+            var span = data.Footprint*2f;
+            Consider(new Bounds(new Vector3(0,-.3f,0),new Vector3(span.x,1f,span.y)),floorRay,ref distance,ref floorHit);
+            if (data.Kind == SiteKind.Flag)
+                Consider(new Bounds(new Vector3(0,WoodlandGrid.FlagHeight*.5f,0),
+                    new Vector3(.45f,WoodlandGrid.FlagHeight,.45f)),floorRay,ref distance,ref floorHit);
+            return floorHit;
+        }
+        if (!data.Stair) return DemolishHit(data,ray,out distance);
+        distance = 0f;
+        if (!data.Complete) return false;
+        var inv = Quaternion.Inverse(data.Basis);
+        var local = new Ray(inv*(ray.origin-data.Point),inv*ray.direction);
+        bool hit = false;
+        float width = data.WalkStair ? WoodlandWalkway.StairWidth : WoodlandStairs.Width;
+        foreach (var flight in data.WalkStair ? WoodlandWalkway.StairFlights(data) : WoodlandStairs.Flights(data.Kind))
+        {
+            var delta = flight.End-flight.Start;
+            var centre = (flight.Start+flight.End)*.5f;
+            var inverse = Quaternion.Inverse(Quaternion.LookRotation(delta));
+            var ramp = new Ray(inverse*(local.origin-centre),inverse*local.direction);
+            Consider(new Bounds(Vector3.down*.08f,new Vector3(width,.16f,delta.magnitude)),ramp,ref distance,ref hit);
+        }
+        var landing = data.WalkStair ? WoodlandWalkway.StairLanding(data) : WoodlandStairs.Landing(data.Kind);
+        Consider(landing,local,ref distance,ref hit);
+        return hit;
     }
 
     // The same volumes the demolish cursor uses. Walls keep their wide panel;

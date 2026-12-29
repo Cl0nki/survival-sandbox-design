@@ -85,7 +85,7 @@ public sealed class WoodlandSession : MonoBehaviour
         net = network.AddComponent<NetworkManager>();
         net.NetworkConfig = new NetworkConfig {
             NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 18, TickRate = 30
+            ProtocolVersion = 19, TickRate = 30 // ItemStack now carries its weapon accessory.
         };
         network.SetActive(true);
     }
@@ -175,7 +175,8 @@ public sealed class WoodlandSession : MonoBehaviour
             bag = new WoodlandBagUI(doc,request => Send(net,NetworkManager.ServerClientId,request),
                 world,request => Send(net,NetworkManager.ServerClientId,request),
                 night => Send(net,NetworkManager.ServerClientId,new ClockSkip { Night = night }),
-                charge => Send(net,NetworkManager.ServerClientId,new BuildCharge { Charge = charge }));
+                charge => Send(net,NetworkManager.ServerClientId,new BuildCharge { Charge = charge }),
+                (infinite,speed) => Send(net,NetworkManager.ServerClientId,new DebugMovement { InfiniteStam = infinite, Speed = speed }));
             if (gotCharge) bag.Overlay.Accept(pendingCharge.Charge,pendingCharge.Local);
             view = new WoodlandView(world,msg.Slot,overview: smoke && msg.Slot == 1);
             _ = new WoodlandAudio();
@@ -212,6 +213,11 @@ public sealed class WoodlandSession : MonoBehaviour
             pendingCharge = msg;
             gotCharge = true;
             bag?.Overlay.Accept(msg.Charge,msg.Local);
+        });
+        Listen<DebugMovement>(net, (from,msg) =>
+        {
+            if (from != NetworkManager.ServerClientId) return;
+            bag?.Overlay.AcceptMovement(msg.InfiniteStam,msg.Speed);
         });
         Listen<Probe>(net, (_,msg) => check?.ProbeReceived(msg));
         Listen<BagState>(net, (from,msg) =>

@@ -9,6 +9,9 @@ sealed class WoodlandBagUI
     const int Columns = WoodlandInventory.Columns, Bar = WoodlandInventory.Bar, Size = WoodlandInventory.Size;
     internal static int PressedSlot() => WoodlandBinds.PressedHotbar();
     readonly VisualElement layer, contents, inventory, chest, hearth, furnace;
+    readonly VisualElement accessoryPanel, accessoryCell;
+    readonly Image accessoryIcon;
+    readonly Label accessoryWeapon, accessoryEmpty, accessoryStatus;
     public readonly WoodlandHud Hud;
     public readonly WoodlandBuildUI Build;
     public readonly WoodlandDebugUI Overlay;
@@ -30,6 +33,8 @@ sealed class WoodlandBagUI
     readonly System.Action<BagRequest> send;
     readonly PanelSettings panel;
     int hovered = -1, drag = -1, previous = -1;
+    int inspectedWeapon = -1;
+    Item inspectedKind;
     int promptId;
     Item promptTool;
     float lastClick;
@@ -73,7 +78,8 @@ sealed class WoodlandBagUI
         element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
 
     public WoodlandBagUI(UIDocument doc, System.Action<BagRequest> send, WoodlandWorld world,
-        System.Action<SiteRequest> build, System.Action<byte> skipClock, System.Action<byte> setCharge)
+        System.Action<SiteRequest> build, System.Action<byte> skipClock, System.Action<byte> setCharge,
+        System.Action<byte,byte> setMovement)
     {
         this.send = send;
         this.build = build;
@@ -91,6 +97,16 @@ sealed class WoodlandBagUI
         Add<Label>(header,"title").text = "Inventar";
         capacity = Add<Label>(header,"capacity");
         Add<VisualElement>(contents,"rule");
+        accessoryPanel = Add<VisualElement>(contents,"accessory-panel");
+        var accessoryText = Add<VisualElement>(accessoryPanel,"accessory-text");
+        accessoryWeapon = Add<Label>(accessoryText,"accessory-title");
+        accessoryStatus = Add<Label>(accessoryText,"accessory-status");
+        accessoryCell = Add<VisualElement>(accessoryPanel,"slot");
+        accessoryCell.AddToClassList("accessory-slot");
+        accessoryIcon = Add<Image>(accessoryCell,"icon");
+        accessoryEmpty = Add<Label>(accessoryCell,"accessory-empty");
+        accessoryEmpty.text = "Leer";
+        Show(accessoryPanel,false);
         chest = Add<VisualElement>(inventory,"recipes");
         var chestHeader = Add<VisualElement>(chest,"heading");
         chestTitle = Add<Label>(chestHeader,"title");
@@ -158,7 +174,7 @@ sealed class WoodlandBagUI
         prompt = Add<Label>(layer,"prompt");
         hoverName = Add<Label>(layer,"item-tip");
         Hud = new WoodlandHud(layer);
-        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,world.Meadow);
+        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,world.Meadow);
         Show(prompt,false);
         Show(hoverName,false);
         Show(cells[Cursor],false);
@@ -187,6 +203,7 @@ sealed class WoodlandBagUI
         Show(hoverName,false);
         PaintHover(hovered,false);
         hovered = drag = previous = -1;
+        InspectWeapon(open && IsWeaponSlot(State.Selected) ? State.Selected : -1);
         WoodlandAudio.Current?.HearBagOpen(open);
         if (!open)
         {
@@ -197,7 +214,8 @@ sealed class WoodlandBagUI
 
     public void Request(BagAction action, int index = 0, int key = 0) =>
         send(new BagRequest { Action = action, Index = index, Hotkey = key, Chest = State.Chest,
-            Expected = index > Cursor && index < State.Slots.Length ? State.Slots[index] : default });
+            Expected = (index > Cursor || action == BagAction.Accessory) && index >= 0 && index < State.Slots.Length
+                ? State.Slots[index] : default });
 
     public void Accept(BagState state)
     {
@@ -244,7 +262,44 @@ sealed class WoodlandBagUI
             cookFill.text = state.CookLeft > 0 ? $"Garen {Mathf.Clamp01(state.CookLeft/WoodlandHearth.CookSeconds)*100:0} %" : "";
         }
         Show(cells[Cursor],Open && state.Slots[Cursor].Count > 0);
+        PaintAccessory();
+        if (inspectedWeapon >= 0)
+        {
+            if (state.Result == BagResult.InvalidAccessory) accessoryStatus.text = "Nicht kompatibles Zubehör";
+            else if (state.Result == BagResult.AccessoryOccupied) accessoryStatus.text = "Zubehör zuerst entfernen";
+        }
         PaintHoverName();
+    }
+
+    bool IsWeaponSlot(int index) => index >= 0 && index < Size && index < State.Slots.Length &&
+        State.Slots[index].Count > 0 && WoodlandAccessories.HasSlot(State.Slots[index].Kind);
+
+    void InspectWeapon(int index)
+    {
+        if (inspectedWeapon >= 0) cells[inspectedWeapon].EnableInClassList("accessory-selected",false);
+        inspectedWeapon = IsWeaponSlot(index) ? index : -1;
+        inspectedKind = inspectedWeapon >= 0 ? State.Slots[inspectedWeapon].Kind : Item.None;
+        PaintAccessory();
+    }
+
+    void PaintAccessory()
+    {
+        if (!Open || !IsWeaponSlot(inspectedWeapon) || State.Slots[inspectedWeapon].Kind != inspectedKind)
+        {
+            if (inspectedWeapon >= 0) cells[inspectedWeapon].EnableInClassList("accessory-selected",false);
+            inspectedWeapon = -1;
+            inspectedKind = Item.None;
+            Show(accessoryPanel,false);
+            return;
+        }
+        var weapon = State.Slots[inspectedWeapon];
+        cells[inspectedWeapon].EnableInClassList("accessory-selected",true);
+        accessoryWeapon.text = Name(weapon.Kind)+"  ·  Zubehör";
+        accessoryStatus.text = weapon.Accessory == Item.None
+            ? "Zubehör einsetzen" : Name(weapon.Accessory)+"  ·  Zum Entfernen klicken";
+        accessoryIcon.image = pictures[(int)weapon.Accessory];
+        Show(accessoryEmpty,weapon.Accessory == Item.None);
+        Show(accessoryPanel,true);
     }
 
     Vector2 PanelPoint(Vector2 screen) =>
@@ -295,10 +350,13 @@ sealed class WoodlandBagUI
             SetOpen(!Open);
         int over = -1;
         bool craftClick = false;
+        bool accessoryOver = false;
         var pointer = default(Vector2);
         if (Open && mouse != null && !Overlay.BlocksPointer)
         {
             pointer = PanelPoint(mouse.position.ReadValue());
+            accessoryOver = inspectedWeapon >= 0 && accessoryCell.worldBound.Contains(pointer);
+            accessoryCell.EnableInClassList("hovered",accessoryOver);
             bool bench = WoodlandBuildCatalog.Workbench(State.Station);
             bool fire = WoodlandBuildCatalog.Hearth(State.Station);
             bool kiln = WoodlandBuildCatalog.Furnace(State.Station);
@@ -360,6 +418,20 @@ sealed class WoodlandBagUI
         if (!Open || mouse == null || Overlay.BlocksPointer) return;
         // The carried stack follows the pointer. Letting go outside the window drops it.
         bool outside = over < 0 && !inventory.worldBound.Contains(pointer);
+        if (accessoryOver && mouse.leftButton.wasPressedThisFrame)
+        {
+            previous = drag = -1;
+            if (held.Count > 0 || State.Slots[inspectedWeapon].Accessory != Item.None)
+                Request(BagAction.Accessory,inspectedWeapon);
+            else accessoryStatus.text = "Noch kein Zubehör eingesetzt";
+            return;
+        }
+        if (accessoryOver && mouse.leftButton.wasReleasedThisFrame && drag >= 0)
+        {
+            Request(BagAction.Accessory,inspectedWeapon);
+            previous = drag = -1;
+            return;
+        }
         if (!craftClick && over >= 0 && mouse.leftButton.wasPressedThisFrame)
         {
             bool gather = over < Size && previous == over && Time.unscaledTime-lastClick < .32f;
@@ -381,7 +453,8 @@ sealed class WoodlandBagUI
         if (mouse.rightButton.wasPressedThisFrame)
         {
             previous = -1;
-            if (over >= 0) Request(BagAction.Split,over);
+            if (held.Count == 0 && IsWeaponSlot(over)) InspectWeapon(over == inspectedWeapon ? -1 : over);
+            else if (over >= 0) Request(BagAction.Split,over);
             else if (outside && held.Count > 0) Request(BagAction.Drop,Cursor);
         }
     }
@@ -416,7 +489,7 @@ sealed class WoodlandBagUI
         bool visible = Open && cell != null && title.Length > 0;
         Show(hoverName,visible);
         if (!visible) return;
-        hoverName.text = title;
+        hoverName.text = title+(IsWeaponSlot(hovered) ? "  ·  Rechtsklick: Zubehör" : "");
         var bound = cell.worldBound;
         hoverName.style.left = Mathf.Clamp(bound.center.x,80,layer.resolvedStyle.width-80);
         hoverName.style.top = Mathf.Max(28,bound.yMin-6);

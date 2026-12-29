@@ -76,12 +76,15 @@ sealed class WoodlandHabitat
         };
         var weights = new float[n,n,4];
         float spacing = (float)layout.TerrainSize/n, start = spacing*.5f - layout.TerrainSize*.5f;
+        var hut = WoodlandPoi.HutCentre(layout);
         for (int z=0; z<n; z++)
         for (int x=0; x<n; x++)
         {
             float px = start + x*spacing, pz = start + z*spacing;
             float moss = Moss(px,pz), grove = Cover(px,pz);
             float track = SmoothStep(1,0,(Trail(px,pz) + .65f*(moss-.5f) + .35f)/1.45f);
+            float verge = Max(Abs(px-hut.x)-WoodlandPoi.ReserveX,Abs(pz-hut.y)-WoodlandPoi.ReserveZ);
+            track = Max(track,1-SmoothStep(0,1,verge/1.4f));
             float canopy = layout.CanopyAt(px,pz);
             float duff = SmoothStep(0,.38f,(moss + grove*.7f - .68f)/.54f);
             float green = Lerp(.60f,.04f,canopy) + (.5f-grove)*.52f + (.5f-moss)*.24f;
@@ -172,7 +175,7 @@ sealed class WoodlandHabitat
     public void Populate(Vector2Int key, int cell, System.Collections.Generic.Dictionary<int,SiteData>.ValueCollection floors,
         System.Func<int,bool> gone = null)
     {
-        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors);
+        bool Covered(float x, float z) => WoodlandPoi.Reserved(layout,x,z) || WoodlandRoots.Hidden(layout,x,z,floors);
         var rng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x327af42d);
         float Next() => (float)rng.NextDouble();
         const float rock = WoodlandWorld.RockScale;

@@ -8,11 +8,13 @@ sealed class WoodlandDebugUI
     const int MapPixels = 384;
     readonly WoodlandLayout layout;
     readonly bool meadow;
-    readonly VisualElement layer, panel, map, marker, facing, dayRow, buildRow;
-    readonly Label place, time, phase, camera, dayValue, buildValue;
+    readonly VisualElement layer, panel, map, marker, facing, dayRow, buildRow, staminaRow, speedRow;
+    readonly Label place, time, phase, camera, dayValue, buildValue, staminaValue, speedValue, speedMinus, speedPlus;
     readonly Image chart;
     readonly System.Action<byte> skipClock;
     readonly System.Action<byte> setCharge;
+    readonly System.Action<byte,byte> setMovement;
+    byte infiniteStam, moveSpeed = 1;
     Texture2D picture;
     string lastPlace, lastTime, lastPhase, lastCamera, lastDay, lastBuild;
     int hover = -1;
@@ -21,13 +23,15 @@ sealed class WoodlandDebugUI
     public bool BlocksPointer { get; private set; }
 
     public WoodlandDebugUI(VisualElement layer, WoodlandLayout layout,
-        System.Action<byte> skipClock, System.Action<byte> setCharge, bool meadow = false)
+        System.Action<byte> skipClock, System.Action<byte> setCharge,
+        System.Action<byte,byte> setMovement, bool meadow = false)
     {
         this.layer = layer;
         this.layout = layout;
         this.meadow = meadow;
         this.skipClock = skipClock;
         this.setCharge = setCharge;
+        this.setMovement = setMovement;
         panel = Add<VisualElement>(layer,"debug-panel");
         Add<Label>(panel,"debug-title").text = "Debug";
         place = Add<Label>(panel,"debug-line");
@@ -36,6 +40,16 @@ sealed class WoodlandDebugUI
         camera = Add<Label>(panel,"debug-line");
         dayRow = Choice(panel,"Tageszeit",out dayValue);
         buildRow = Choice(panel,"Bauressourcen",out buildValue);
+        staminaRow = Choice(panel,"Infinite Stam",out staminaValue);
+        speedRow = Add<VisualElement>(panel,"debug-choice");
+        Add<Label>(speedRow,"debug-choice-name").text = "Mvm Speed";
+        var speedControls = Add<VisualElement>(speedRow,"debug-speed-controls");
+        speedMinus = Add<Label>(speedControls,"debug-step");
+        speedMinus.text = "-";
+        speedValue = Add<Label>(speedControls,"debug-speed-value");
+        speedPlus = Add<Label>(speedControls,"debug-step");
+        speedPlus.text = "+";
+        AcceptMovement(0,1);
         map = Add<VisualElement>(layer,"debug-map");
         Add<Label>(map,"debug-title").text = "Weltkarte";
         Add<Label>(map,"debug-caption").text = $"Seed {layout.seed}  ·  {layout.size} m  ·  Norden oben";
@@ -49,6 +63,8 @@ sealed class WoodlandDebugUI
         Show(map,false);
         Show(dayRow,false);
         Show(buildRow,false);
+        Show(staminaRow,false);
+        Show(speedRow,false);
     }
 
     static VisualElement Choice(VisualElement parent, string name, out Label value)
@@ -65,6 +81,19 @@ sealed class WoodlandDebugUI
         Local = local != 0;
         Show(dayRow,Open && Local);
         Show(buildRow,Open && Local);
+        Show(staminaRow,Open && Local);
+        Show(speedRow,Open && Local);
+    }
+
+    public void AcceptMovement(byte infinite, byte speed)
+    {
+        if (infinite > 1 || speed < 1 || speed > 5) return;
+        infiniteStam = infinite;
+        moveSpeed = speed;
+        staminaValue.text = infinite != 0 ? "An" : "Aus";
+        speedValue.text = $"×{speed}";
+        speedMinus.EnableInClassList("disabled",speed == 1);
+        speedPlus.EnableInClassList("disabled",speed == 5);
     }
 
     public void Toggle()
@@ -79,6 +108,8 @@ sealed class WoodlandDebugUI
         Show(map,Open);
         Show(dayRow,Open && Local);
         Show(buildRow,Open && Local);
+        Show(staminaRow,Open && Local);
+        Show(speedRow,Open && Local);
         if (!Open)
         {
             PaintHover(-1);
@@ -99,13 +130,19 @@ sealed class WoodlandDebugUI
         {
             if (dayRow.worldBound.Contains(pointer)) over = 0;
             else if (buildRow.worldBound.Contains(pointer)) over = 1;
+            else if (staminaRow.worldBound.Contains(pointer)) over = 2;
+            else if (moveSpeed > 1 && speedMinus.worldBound.Contains(pointer)) over = 3;
+            else if (moveSpeed < 5 && speedPlus.worldBound.Contains(pointer)) over = 4;
         }
         if (hover != over) PaintHover(over);
         if (!interactive || !Application.isFocused || !Local || over < 0 ||
             !mouse.leftButton.wasPressedThisFrame) return;
         WoodlandAudio.Current?.Play("UiClick");
         if (over == 0) skipClock((byte)(WoodlandClock.Night(seconds) ? 0 : 1));
-        else setCharge((byte)(WoodlandBuildCatalog.ChargeMaterials ? 0 : 1));
+        else if (over == 1) setCharge((byte)(WoodlandBuildCatalog.ChargeMaterials ? 0 : 1));
+        else if (over == 2) setMovement((byte)(infiniteStam == 0 ? 1 : 0),moveSpeed);
+        else if (over == 3) setMovement(infiniteStam,(byte)(moveSpeed-1));
+        else if (over == 4) setMovement(infiniteStam,(byte)(moveSpeed+1));
     }
 
     float seconds;
@@ -164,6 +201,9 @@ sealed class WoodlandDebugUI
     {
         dayRow.EnableInClassList("hovered",over == 0);
         buildRow.EnableInClassList("hovered",over == 1);
+        staminaRow.EnableInClassList("hovered",over == 2);
+        speedMinus.EnableInClassList("hovered",over == 3);
+        speedPlus.EnableInClassList("hovered",over == 4);
         hover = over;
     }
 

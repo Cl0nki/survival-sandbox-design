@@ -140,6 +140,9 @@ sealed class WoodlandResources
             if (patchSave.Nodes != null)
             foreach (var node in patchSave.Nodes)
             {
+                // Older saves can have natural scatter at the new hut site.
+                // Preserve player drops and bags; only place natural resources outside it.
+                if (node.Dropped == 0 && node.Loot == 0 && world.PoiReserved(node.Position.x,node.Position.z)) continue;
                 if (node.Yield.Kind == (byte)Item.Pebble && node.Dropped == 0 && node.Loot == 0) continue;
                 patch.Nodes[node.Id] = new ResourceNode {
                     Id = node.Id, Position = node.Position, Yield = node.Yield.ToStack(),
@@ -150,6 +153,7 @@ sealed class WoodlandResources
             if (patchSave.Spent != null)
             foreach (var item in patchSave.Spent)
             {
+                if (world.PoiReserved(item.Position.x,item.Position.z)) continue;
                 patch.Spent.Add(new Spent {
                     Node = new ResourceNode {
                         Id = item.Id, Position = item.Position, Yield = item.Yield.ToStack(),
@@ -289,6 +293,7 @@ sealed class WoodlandResources
                 item.Left = Mathf.Max(0,item.Left-dt);
                 if (item.Left > 0) continue;
                 var point = item.Node.Position;
+                if (world.PoiReserved(point.x,point.z)) continue;
                 if (claimed != null && claimed(point)) continue;
                 if (covered != null && covered(point)) continue;
                 if (item.Obstacle && world.HidesRoot(point)) continue;
@@ -456,7 +461,7 @@ sealed class WoodlandResources
         {
             float x = WoodlandWorld.Cell*(key.x+(float)random.NextDouble());
             float z = WoodlandWorld.Cell*(key.y+(float)random.NextDouble());
-            if (layout.EdgeDistance(x,z)<1 ||
+            if (layout.EdgeDistance(x,z)<1 || world.PoiReserved(x,z) ||
                 (Mathf.Abs(x)<10 && Mathf.Abs(z-layout.ClearingZ)<7)) continue;
             var point = new Vector3(x,world.Ground(x,z),z);
             if (covered != null && covered(point) || Crowded(patch,point)) continue;

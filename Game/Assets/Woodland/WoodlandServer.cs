@@ -15,6 +15,9 @@ public sealed class WoodlandServer
         public Intent Input;
         public float LastInput, Lean, Draw, Look, LookPitch;
         public bool Ready, FastForward, Nocked;
+        public bool InfiniteStamina;
+        public byte MoveMultiplier = 1;
+        public WoodlandToolSwing ToolSwing;
         public double NockAt;
         public Vitals LastVitals;
         public double NextSpike, NextGore;
@@ -85,6 +88,15 @@ public sealed class WoodlandServer
         sounder = new WoodlandSounder(layout);
         warren = new WoodlandWarren(layout);
         if (save != null) Restore(save);
+        if (world.Hut != null)
+        {
+            var chest = sites.EnsureHutChest(world.Hut.LootSlot(0),out bool created);
+            if (created)
+            {
+                structures.Build(chest.Data);
+                Physics.SyncTransforms();
+            }
+        }
         resources.WatchBuildings(point =>
         {
             foreach (var site in sites.All)
@@ -137,6 +149,7 @@ public sealed class WoodlandServer
             player.Ready = true;
             SendBag(from,player,BagResult.Ok,default);
             SendCharge(from);
+            SendDebugMovement(from,player);
             Debug.Log($"READY slot={player.Slot}");
         });
         Listen<SiteRequest>(net, (from,msg) =>
@@ -170,6 +183,12 @@ public sealed class WoodlandServer
                 SendBag(from,player,BagResult.Ok,default);
                 return;
             }
+            if (msg.Action == BagAction.Accessory)
+            {
+                var attachmentResult = player.Bag.EditAccessory(msg.Index,msg.Expected);
+                SendBag(from,player,attachmentResult,default);
+                return;
+            }
             if (msg.Index >= WoodlandChest.Start && msg.Action is BagAction.Click or BagAction.Split ||
                 msg.Action == BagAction.Transfer && (msg.Chest != 0 || player.Chest != 0))
             {
@@ -177,6 +196,16 @@ public sealed class WoodlandServer
                 return;
             }
             if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Shoot or BagAction.Swing && player.Life.Sprinting) return;
+            if (msg.Action is BagAction.Harvest or BagAction.Strike or BagAction.Butcher or BagAction.Swing)
+            {
+                double now = Time.fixedTimeAsDouble;
+                if (WoodlandToolSwing.IsTool(player.Bag.Equipped))
+                {
+                    player.ToolSwing.Begin(player.Bag.Equipped,now,player.Bag.NextStrike);
+                    return;
+                }
+                if (player.ToolSwing.Active(now) || player.ToolSwing.Pending) return;
+            }
             ItemStack received = default, extra = default;
             var pos = player.Body.transform.position;
             BagResult result;
@@ -225,6 +254,14 @@ public sealed class WoodlandServer
             WoodlandBuildCatalog.ChargeMaterials = msg.Charge != 0;
             foreach (var id in players.Keys) SendCharge(id);
             Persist();
+        });
+        Listen<DebugMovement>(net, (from,msg) =>
+        {
+            if (!local || !players.TryGetValue(from,out var player) || !player.Ready ||
+                msg.InfiniteStam > 1 || msg.Speed < 1 || msg.Speed > 5) return;
+            player.InfiniteStamina = msg.InfiniteStam != 0;
+            player.MoveMultiplier = msg.Speed;
+            SendDebugMovement(from,player);
         });
         Debug.Log($"LISTEN seed={layout.seed} size={layout.size} terrain={world.Signature}");
         Persist();
@@ -313,7 +350,8 @@ public sealed class WoodlandServer
         }
         bool inReach = site.Data.DistanceSquared(pos) <= WoodlandSites.Reach*WoodlandSites.Reach ||
             (pos-site.Data.Point).sqrMagnitude <= WoodlandSites.Reach*WoodlandSites.Reach;
-        if (inReach && !WoodlandStructures.Sees(pos,site.Data)) return SiteResult.Obstructed;
+        if (inReach && !(request.Action == SiteAction.Upgrade ?
+            WoodlandStructures.SeesUpgrade(pos,site,sites.All) : WoodlandStructures.Sees(pos,site.Data))) return SiteResult.Obstructed;
         if (request.Action == SiteAction.Pay && site.Owner == player.Owner && !site.Data.Complete && !structures.Free(site.Data))
             return SiteResult.Blocked;
         bool fillsOpening = request.Action == SiteAction.Toggle && site.Data.Open != 0 ||
@@ -486,6 +524,10 @@ public sealed class WoodlandServer
         Local = (byte)(local ? 1 : 0)
     });
 
+    void SendDebugMovement(ulong id, Player player) => Send(net,id,new DebugMovement {
+        InfiniteStam = (byte)(player.InfiniteStamina ? 1 : 0), Speed = player.MoveMultiplier
+    });
+
     int FreeSlot()
     {
         bool[] used = new bool[2];
@@ -645,10 +687,15 @@ public sealed class WoodlandServer
             if (!player.Ready) continue;
             if (player.Life.Alive)
             {
+                ResolveToolSwing(id,player);
                 if (player.Craft.Complete(player.Bag,Time.fixedTimeAsDouble,out var result,out var made))
                     SendBag(id,player,result,made);
             }
-            else if (player.Body.enabled) Die(id,player);
+            else
+            {
+                player.ToolSwing.Cancel();
+                if (player.Body.enabled) Die(id,player);
+            }
             SendVitals(id,player);
             if (sentClock < 0 || Mathf.Abs(clock-sentClock) >= .2f)
                 Send(net,id,new Clock { Seconds = clock },NetworkDelivery.UnreliableSequenced);
@@ -676,6 +723,7 @@ public sealed class WoodlandServer
                     continue;
                 float swing = WoodlandArms.Firearm(p.Bag.Equipped)
                     ? Mathf.Clamp01(p.Recoil)
+                    : WoodlandToolSwing.IsTool(p.Bag.Equipped) ? p.ToolSwing.Remaining(p.Bag.Equipped,Time.fixedTimeAsDouble)
                     : Mathf.Clamp01((float)(p.Bag.NextStrike-Time.fixedTimeAsDouble)/WoodlandMelee.Interval(p.Bag.Equipped));
                 Send(net,id,new WoodlandWire.Pose {
                     Slot = p.Slot, Position = pos, Aim = p.Look, Pitch = p.LookPitch, Lean = p.Lean,
@@ -995,6 +1043,14 @@ public sealed class WoodlandServer
             if ((bunny.Position-point).sqrMagnitude > scareRange*scareRange) continue;
             bunny.Scare();
         }
+    }
+
+    void ResolveToolSwing(ulong id,Player player)
+    {
+        if (!player.ToolSwing.TakeImpact(player.Bag.Equipped,Time.fixedTimeAsDouble)) return;
+        var result = StrikeWorld(player,out var received,out var extra);
+        player.Bag.CompleteToolSwing(player.ToolSwing.End);
+        if (result != BagResult.Busy) SendBag(id,player,result,received,extra);
     }
 
     BagResult StrikeWorld(Player player, out ItemStack received, out ItemStack extra)
@@ -1414,9 +1470,9 @@ public sealed class WoodlandServer
             p.Input = new Intent { Aim = p.Input.Aim, Pitch = p.Input.Pitch, Mark = p.Input.Mark, Aimed = p.Input.Aimed };
         var input = p.Input;
         bool crouch = input.Crouch != 0;
-        bool swinging = p.Bag.NextStrike > Time.fixedTimeAsDouble;
+        bool swinging = p.Bag.NextStrike > Time.fixedTimeAsDouble || p.ToolSwing.Active(Time.fixedTimeAsDouble);
         bool moving = input.Move.sqrMagnitude > .01f;
-        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,Trial);
+        p.Life.Tick(p.FastForward ? dt*600 : dt,moving,moving && !crouch && !swinging && input.Sprint != 0,Trial,local && p.InfiniteStamina);
         if (!p.Life.Alive) return;
         bool sprint = p.Life.Sprinting;
         p.Look = WoodlandSight.Turn(p.Look, input.Aim, dt);
@@ -1436,6 +1492,7 @@ public sealed class WoodlandServer
         if (range && p.Input.Fire != 0 && WoodlandArms.Automatic(p.Bag.Equipped))
             FireHeld(p);
         float speed = WoodlandSight.Pace(crouch,swinging,sprint,p.Lean,drawing);
+        if (local) speed *= p.MoveMultiplier;
         var move = Vector2.ClampMagnitude(input.Move,1) * speed;
         var step = new Vector3(move.x,0,move.y) * dt;
         step = layout.LimitStep(body.transform.position,step,body.radius);

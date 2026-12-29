@@ -17,6 +17,11 @@ sealed class WoodlandFirearmPose
     Vector3 grip, support, modelForward, modelRight;
     bool pistol;
     float raised, moving;
+    BowVisual bow;
+    float bowPull, bowRelease;
+    bool wasNocked;
+    Vector3 releaseHand;
+    ToolVisual tool;
 
     public WoodlandFirearmPose(Transform figure, GameObject character)
     {
@@ -99,10 +104,27 @@ sealed class WoodlandFirearmPose
         return direction*(EndRadius(true) < EndRadius(false) ? 1f : -1f);
     }
 
-    public void SetWeapon(GameObject next, Item kind, Vector3 referenceForward)
+    public void SetWeapon(GameObject next, Item kind, Vector3 referenceForward, Material stringMaterial = null)
     {
+        bow?.Dispose();
+        bow = null;
+        tool = null;
         weapon = null;
         raised = moving = 0f;
+        bowPull = bowRelease = 0f;
+        wasNocked = false;
+        if (next && WoodlandToolSwing.IsTool(kind))
+        {
+            weapon = next;
+            tool = new ToolVisual(next,kind == Item.Pick);
+            return;
+        }
+        if (next && kind == Item.Bow)
+        {
+            weapon = next;
+            bow = new BowVisual(next,stringMaterial);
+            return;
+        }
         if (!next || !WoodlandArms.Try(kind,out spec) || !spec.Firearm) return;
         weapon = next;
         pistol = spec.Fx == ShotFx.Pistol;
@@ -315,6 +337,436 @@ sealed class WoodlandFirearmPose
         left.Pose(finalLeft,leftWristRotation,leftPole);
     }
 
+    // Sample the original gait before solving the archer's upper body. Both
+    // palms are placed in world space so the imported wrist axes cannot roll
+    // the bow out of the grip when running or changing direction.
+    public void ApplyBow(float pitch,float draw,bool nocked,float speed)
+    {
+        if (!weapon || bow == null) return;
+        for (int i=0; i<overlayBones.Count; i++) sampledRotations[i] = overlayBones[i].localRotation;
+        overlayApplied = true;
+        float dt = Time.deltaTime;
+        if (wasNocked && !nocked && bowPull > .15f && right.Valid)
+        {
+            bowRelease = 1f;
+            releaseHand = figure.InverseTransformPoint(bow.DrawPointWorld);
+        }
+        wasNocked = nocked;
+        bowPull = Mathf.MoveTowards(bowPull,nocked ? Mathf.Clamp01(draw) : 0f,
+            dt*(nocked ? 3.5f : 20f));
+        bowRelease = Mathf.MoveTowards(bowRelease,0f,dt*4.5f);
+        float targetRaise = Mathf.Max(Mathf.SmoothStep(0f,1f,Mathf.Clamp01(bowPull*2f)),bowRelease);
+        raised = Mathf.MoveTowards(raised,targetRaise,dt*(targetRaise>raised ? 7f : 4.5f));
+        moving = Mathf.Lerp(moving,Mathf.InverseLerp(.35f,5f,speed),1f-Mathf.Exp(-9f*dt));
+
+        var up = figure.up;
+        var forward = figure.forward;
+        var side = figure.right;
+        // Bring the left shoulder forward during the draw; the pelvis still
+        // follows the usual walk/sprint and the head still looks at the target.
+        var shift = Quaternion.AngleAxis(Mathf.Lerp(5f,39f,raised),up);
+        if (chest) chest.rotation = shift*chest.rotation;
+        if (neck) neck.rotation = Quaternion.AngleAxis(-Mathf.Clamp(pitch,-40f,40f)*raised*.35f,side)*
+            Quaternion.Inverse(shift)*neck.rotation;
+        left.Shoulder(forward,Mathf.Lerp(.20f,.75f,raised));
+        right.Shoulder(forward,Mathf.Lerp(.25f,-.20f,raised));
+        bool valid = left.Valid && right.Valid;
+        var shoulders = valid ? (right.Upper.position+left.Upper.position)*.5f :
+            figure.TransformPoint(new Vector3(0,1.35f,0));
+        float width = valid ? Vector3.Distance(right.Upper.position,left.Upper.position) : .36f;
+        float reach = valid ? left.Reach : .58f;
+        float elevation = Mathf.Lerp(-28f,Mathf.Clamp(pitch,-55f,55f),raised);
+        Quaternion aim = figure.rotation*Quaternion.Euler(-elevation,0f,Mathf.Lerp(-52f,-4f,raised));
+        var shot = aim*Vector3.forward;
+        var bowUp = aim*Vector3.up;
+        var bowSide = aim*Vector3.right;
+        Vector3 lowered = shoulders-side*width*.42f+forward*reach*(.62f+.13f*moving)-up*reach*.66f;
+        Vector3 lifted = shoulders+side*width*.12f+shot*reach*.84f+up*reach*.17f;
+        var palm = Vector3.Lerp(lowered,lifted,raised);
+        weapon.transform.SetPositionAndRotation(palm,aim*Quaternion.Inverse(bow.Basis));
+        weapon.transform.position += palm-weapon.transform.TransformPoint(bow.Grip);
+        bow.Draw(nocked ? bowPull*reach*.63f : 0f,nocked);
+        if (!valid) return;
+
+        var leftRotation = left.Orientation(shot*.85f+bowUp*.20f,bowUp);
+        var rightRotation = right.Orientation(shot*.8f-bowSide*.5f,bowUp);
+        var leftPole = left.Upper.position-side*reach*(.32f+.12f*moving)-up*reach*.85f+forward*reach*.26f;
+        var rightPole = right.Upper.position+side*reach*Mathf.Lerp(.55f,1.05f,raised)-
+            up*reach*Mathf.Lerp(.95f,.08f,raised)-forward*reach*Mathf.Lerp(-.15f,.45f,raised);
+        // Preserve the grip before trying to reach the string. The right
+        // hand can relax away from the prop while no arrow is nocked.
+        for (int i=0;i<6;i++)
+        {
+            var l = left.ComfortableWrist(weapon.transform.TransformPoint(bow.Grip),leftRotation,leftPole,out _);
+            var correction = left.ReachCorrection(l);
+            if (nocked)
+            {
+                var r = right.ComfortableWrist(bow.DrawPointWorld,rightRotation,rightPole,out _);
+                correction = (correction+right.ReachCorrection(r))*.5f;
+            }
+            if (correction.sqrMagnitude < .000001f) break;
+            weapon.transform.position += correction;
+        }
+        var rightRest = shoulders+side*width*.55f+forward*reach*(.50f+.10f*moving)-up*reach*.65f;
+        var rightPalm = nocked ? bow.DrawPointWorld : rightRest;
+        if (bowRelease > 0f)
+        {
+            var followThrough = figure.TransformPoint(releaseHand) + (-shot*.09f+side*.07f)*(1f-bowRelease);
+            rightPalm = Vector3.Lerp(rightPalm,followThrough,bowRelease);
+        }
+        var leftWrist = left.ComfortableWrist(weapon.transform.TransformPoint(bow.Grip),leftRotation,leftPole,out var leftHand);
+        var rightWrist = right.ComfortableWrist(rightPalm,rightRotation,rightPole,out var rightHand);
+        left.Pose(leftWrist,leftHand,leftPole);
+        right.Pose(rightWrist,rightHand,rightPole,nocked || bowRelease > 0f ? .8f : .45f);
+    }
+
+    // Tool poses share grip IK with the guns and bow, but have their own
+    // upper-body keyframes. The locomotion pose is still responsible for feet.
+    public void ApplyTool(float phase,float speed,bool crouch)
+    {
+        if (!weapon || tool == null) return;
+        for (int i=0;i<overlayBones.Count;i++) sampledRotations[i] = overlayBones[i].localRotation;
+        overlayApplied = true;
+        moving = Mathf.Lerp(moving,Mathf.InverseLerp(.35f,4.7f,speed),1f-Mathf.Exp(-9f*Time.deltaTime));
+        var frame = ToolFrame.Sample(tool.Pick,phase);
+        var up = figure.up;
+        var front = figure.forward;
+        var side = figure.right;
+        var chestShift = Quaternion.AngleAxis(frame.Yaw,up)*Quaternion.AngleAxis(frame.Lean,side);
+        if (chest) chest.rotation = chestShift*chest.rotation;
+        if (neck) neck.rotation = Quaternion.Inverse(chestShift)*neck.rotation;
+        right.Shoulder(front,.22f);
+        left.Shoulder(front,.38f);
+        bool valid = right.Valid && left.Valid;
+        var centre = valid ? (right.Upper.position+left.Upper.position)*.5f :
+            figure.TransformPoint(new Vector3(0,1.35f,0));
+        float width = valid ? Vector3.Distance(right.Upper.position,left.Upper.position) : .36f;
+        float reach = valid ? right.Reach : .58f;
+        // A little extra space in front of the chest while travelling prevents
+        // the axe handle and cuffs from crossing the running torso.
+        var palm = centre+side*width*frame.Palm.x+up*reach*frame.Palm.y+
+            front*reach*(frame.Palm.z+.11f*moving);
+        var shaft = figure.TransformDirection(frame.Shaft).normalized;
+        var edge = Vector3.ProjectOnPlane(figure.TransformDirection(frame.Edge),shaft).normalized;
+        if (edge.sqrMagnitude < .001f) edge = Vector3.ProjectOnPlane(front,shaft).normalized;
+        if (edge.sqrMagnitude < .001f) edge = Vector3.ProjectOnPlane(side,shaft).normalized;
+        weapon.transform.SetPositionAndRotation(palm,Quaternion.LookRotation(edge,shaft)*Quaternion.Inverse(tool.Basis));
+        weapon.transform.position += palm-weapon.transform.TransformPoint(tool.Grip);
+        if (crouch)
+        {
+            float clearance = figure.position.y+.10f-weapon.transform.TransformPoint(tool.Tip).y;
+            if (clearance > 0f) weapon.transform.position += up*clearance;
+        }
+        if (!valid) return;
+
+        Quaternion rGrip = right.Orientation(edge*.75f+front*.30f,shaft);
+        Quaternion lGrip = left.Orientation(edge*.72f+front*.28f-side*.12f,shaft);
+        float high = Mathf.InverseLerp(-.45f,.13f,frame.Palm.y);
+        // Slide the supporting hand towards the lower hand at the peak of
+        // the backswing. This allows a wider arc without overstretching it.
+        float windup = phase <= WoodlandToolSwing.WindupPhase
+            ? Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(0f,WoodlandToolSwing.WindupPhase,phase))
+            : 1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(WoodlandToolSwing.WindupPhase,WoodlandToolSwing.ImpactPhase,phase));
+        Vector3 supportPoint = Vector3.Lerp(tool.Support,tool.Grip,windup*.42f);
+        var rightPole = right.Upper.position+side*reach*.80f-up*reach*Mathf.Lerp(.91f,.20f,high)+front*reach*.08f;
+        var leftPole = left.Upper.position-side*reach*.75f-up*reach*Mathf.Lerp(.92f,.27f,high)+front*reach*.18f;
+        for (int i=0;i<8;i++)
+        {
+            var rw = right.ComfortableWrist(weapon.transform.TransformPoint(tool.Grip),rGrip,rightPole,out _);
+            var lw = left.ComfortableWrist(weapon.transform.TransformPoint(supportPoint),lGrip,leftPole,out _);
+            var shift = (right.ReachCorrection(rw)+left.ReachCorrection(lw))*.5f;
+            if (shift.sqrMagnitude < .000001f) break;
+            weapon.transform.position += shift;
+        }
+        var rightWrist = right.ComfortableWrist(weapon.transform.TransformPoint(tool.Grip),rGrip,rightPole,out var rightHand);
+        var leftWrist = left.ComfortableWrist(weapon.transform.TransformPoint(supportPoint),lGrip,leftPole,out var leftHand);
+        right.Pose(rightWrist,rightHand,rightPole);
+        left.Pose(leftWrist,leftHand,leftPole);
+    }
+
+    readonly struct ToolFrame
+    {
+        // Palm: horizontal in shoulder widths; height and depth in arm lengths.
+        // Shaft: direction from the lower hand towards the metal head.
+        public readonly Vector3 Palm,Shaft,Edge;
+        public readonly float Yaw,Lean;
+        ToolFrame(Vector3 palm,Vector3 shaft,Vector3 edge,float yaw,float lean)
+        { Palm=palm; Shaft=shaft.normalized; Edge=edge.normalized; Yaw=yaw; Lean=lean; }
+        static ToolFrame Blend(ToolFrame a,ToolFrame b,float t)
+        {
+            t = Mathf.SmoothStep(0f,1f,t);
+            return new ToolFrame(Vector3.Lerp(a.Palm,b.Palm,t),Vector3.Slerp(a.Shaft,b.Shaft,t),
+                Vector3.Slerp(a.Edge,b.Edge,t),Mathf.Lerp(a.Yaw,b.Yaw,t),Mathf.Lerp(a.Lean,b.Lean,t));
+        }
+        public static ToolFrame Sample(bool pick,float phase)
+        {
+            var carry = new ToolFrame(new(.53f,-.65f,.58f),new(-.67f,.66f,.33f),new(.12f,.18f,1f),2f,2f);
+            // Axe: draw back beside the right shoulder and sweep the blade
+            // sideways into the trunk. Pick: lift above the head and drive down.
+            var wind = pick
+                ? new ToolFrame(new(.63f,.28f,.09f),new(.17f,.54f,-.82f),new(0f,.84f,.54f),15f,-13f)
+                : new ToolFrame(new(.82f,.16f,.02f),new(.59f,.54f,-.60f),new(-.68f,.18f,.71f),42f,-9f);
+            var impact = pick
+                ? new ToolFrame(new(.38f,-.56f,.71f),new(-.16f,-.42f,.89f),new(.03f,-1f,-.18f),-5f,15f)
+                : new ToolFrame(new(.34f,-.37f,.78f),new(-.43f,.02f,.90f),new(-1f,.02f,-.18f),-21f,8f);
+            var follow = pick
+                ? new ToolFrame(new(.41f,-.69f,.62f),new(-.25f,-.53f,.81f),new(.02f,-1f,-.30f),-3f,13f)
+                : new ToolFrame(new(.12f,-.55f,.61f),new(-.79f,-.30f,.53f),new(-.81f,-.36f,-.30f),-28f,9f);
+            float t = Mathf.Clamp01(phase);
+            if (t <= WoodlandToolSwing.WindupPhase)
+                return Blend(carry,wind,t/WoodlandToolSwing.WindupPhase);
+            if (t <= WoodlandToolSwing.ImpactPhase)
+                return Blend(wind,impact,Mathf.InverseLerp(WoodlandToolSwing.WindupPhase,WoodlandToolSwing.ImpactPhase,t));
+            if (t <= WoodlandToolSwing.FollowThroughPhase)
+                return Blend(impact,follow,Mathf.InverseLerp(WoodlandToolSwing.ImpactPhase,WoodlandToolSwing.FollowThroughPhase,t));
+            return Blend(follow,carry,Mathf.InverseLerp(WoodlandToolSwing.FollowThroughPhase,1f,t));
+        }
+    }
+
+    sealed class ToolVisual
+    {
+        public readonly Vector3 Grip,Support,Tip;
+        public readonly Quaternion Basis;
+        public readonly bool Pick;
+        public ToolVisual(GameObject model,bool pick)
+        {
+            Pick = pick;
+            if (!TryBody(model,out var bounds,out var points)) bounds = FallbackBounds(model);
+            int major = bounds.size.x >= bounds.size.y && bounds.size.x >= bounds.size.z ? 0 :
+                bounds.size.y >= bounds.size.z ? 1 : 2;
+            var majorAxis = major == 0 ? Vector3.right : major == 1 ? Vector3.up : Vector3.forward;
+            float length = Mathf.Max(.001f,bounds.size[major]);
+            bool imported = points != null && points.Length > 0;
+            float Spread(bool high)
+            {
+                var section = new Bounds();
+                bool found = false;
+                foreach (var p in points)
+                {
+                    if ((high ? bounds.max[major]-p[major] : p[major]-bounds.min[major])>length*.18f) continue;
+                    if (!found) { section = new Bounds(p,Vector3.zero); found = true; }
+                    else section.Encapsulate(p);
+                }
+                var span = section.size;
+                span[major] = 0f;
+                return span.sqrMagnitude;
+            }
+            // Actual models have off-centre shafts. Find the narrow end and
+            // sample cross-section centres at the palms, not the entire mesh box.
+            bool headHigh = !imported || Spread(true)>=Spread(false);
+            float sign = headHigh ? 1f : -1f;
+            float butt = headHigh ? bounds.min[major] : bounds.max[major];
+            Vector3 Centre(float fraction)
+            {
+                float coordinate = butt+sign*length*fraction;
+                var result = bounds.center;
+                if (imported)
+                {
+                    float nearest = float.MaxValue;
+                    foreach (var p in points) nearest = Mathf.Min(nearest,Mathf.Abs(p[major]-coordinate));
+                    var section = new Bounds();
+                    bool found = false;
+                    foreach (var p in points)
+                    {
+                        if (Mathf.Abs(p[major]-coordinate)>nearest+length*.045f) continue;
+                        if (!found) { section = new Bounds(p,Vector3.zero); found = true; }
+                        else section.Encapsulate(p);
+                    }
+                    if (found) result = section.center;
+                }
+                result[major] = coordinate;
+                return result;
+            }
+            Grip = Centre(.21f);
+            Support = Centre(.46f);
+            var shaft = (Centre(.63f)-Centre(.17f)).normalized;
+            if (shaft.sqrMagnitude < .001f) shaft = majorAxis*sign;
+            int bladeAxis = (major+1)%3;
+            if (bounds.size[(major+2)%3]>bounds.size[bladeAxis]) bladeAxis = (major+2)%3;
+            Vector3 edge = bladeAxis == 0 ? Vector3.right : bladeAxis == 1 ? Vector3.up : Vector3.forward;
+            Tip = Centre(.94f)+edge*bounds.extents[bladeAxis];
+            if (imported)
+            {
+                // The axe's blade and pick's long point are the furthest
+                // vertices from the handle near the head. This also handles
+                // opposite FBX signs and the different axes of the two models.
+                float best = 0f;
+                foreach (var p in points)
+                {
+                    if (sign*(p[major]-butt)<length*.75f) continue;
+                    var delta = Vector3.ProjectOnPlane(p-Grip,shaft);
+                    if (delta.sqrMagnitude <= best) continue;
+                    best = delta.sqrMagnitude;
+                    edge = delta.normalized;
+                    Tip = p;
+                }
+            }
+            edge = Vector3.ProjectOnPlane(edge,shaft).normalized;
+            Basis = Quaternion.LookRotation(edge,shaft);
+        }
+    }
+
+    // The exported bow has a separate eight-vertex string in the same mesh.
+    // Identify its thin connected component rather than assuming an FBX axis
+    // sign. Only the equipped instance is changed; dropped bows stay intact.
+    sealed class BowVisual
+    {
+        readonly GameObject model;
+        readonly Transform arrow;
+        readonly LineRenderer line;
+        readonly Mesh ownedMesh;
+        readonly Vector3 forward, axisUp, top, bottom, restNock, arrowRear;
+        readonly Quaternion arrowRotation;
+        Vector3 drawPoint;
+        public readonly Vector3 Grip;
+        public readonly Quaternion Basis;
+        public Vector3 DrawPointWorld => model.transform.TransformPoint(drawPoint);
+
+        public BowVisual(GameObject model,Material material)
+        {
+            this.model = model;
+            arrow = model.transform.Find("Nocked");
+            if (arrow) arrow.gameObject.SetActive(false);
+            MeshFilter filter = null;
+            foreach (var f in model.GetComponentsInChildren<MeshFilter>())
+                if (f.name == "Mesh" && f.sharedMesh) { filter = f; break; }
+            bool imported = TryBody(model,out var bounds,out var points);
+            if (!imported) bounds = FallbackBounds(model);
+            int heightAxis = Longest(bounds.size);
+            axisUp = Axis(heightAxis);
+            float height = Mathf.Max(.01f,bounds.size[heightAxis]);
+            int depthAxis = (heightAxis+1)%3;
+            if (bounds.size[(heightAxis+2)%3] > bounds.size[depthAxis]) depthAxis = (heightAxis+2)%3;
+            forward = -Axis(depthAxis);
+            Grip = bounds.center;
+            Vector3 stringCentre = bounds.center-forward*bounds.size[depthAxis]*.35f;
+            float min = bounds.min[heightAxis]+height*.055f, max = bounds.max[heightAxis]-height*.055f;
+
+            if (filter && points != null && points.Length > 0)
+            {
+                var mesh = filter.sharedMesh;
+                var parents = new int[points.Length];
+                var unique = new Dictionary<Vector3,int>();
+                int Find(int i)
+                {
+                    while (parents[i] != i) { parents[i] = parents[parents[i]]; i = parents[i]; }
+                    return i;
+                }
+                void Join(int a,int b) { parents[Find(a)] = Find(b); }
+                for (int i=0;i<points.Length;i++) parents[i] = i;
+                for (int i=0;i<points.Length;i++)
+                    if (unique.TryGetValue(points[i],out int other)) Join(i,other);
+                    else unique.Add(points[i],i);
+                var triangles = new int[mesh.subMeshCount][];
+                for (int sub=0;sub<triangles.Length;sub++)
+                {
+                    var tri = triangles[sub] = mesh.GetTriangles(sub);
+                    for (int i=0;i+2<tri.Length;i+=3) { Join(tri[i],tri[i+1]); Join(tri[i],tri[i+2]); }
+                }
+                var parts = new Dictionary<int,Bounds>();
+                for (int i=0;i<points.Length;i++)
+                {
+                    int root = Find(i);
+                    if (!parts.TryGetValue(root,out var part)) part = new Bounds(points[i],Vector3.zero);
+                    else part.Encapsulate(points[i]);
+                    parts[root] = part;
+                }
+                int stringId = -1;
+                foreach (var part in parts)
+                {
+                    var size = part.Value.size;
+                    if (size[heightAxis] > height*.73f && size[(heightAxis+1)%3]<height*.018f &&
+                        size[(heightAxis+2)%3]<height*.018f)
+                    { stringId = part.Key; break; }
+                }
+                if (stringId >= 0)
+                {
+                    var stringBounds = parts[stringId];
+                    stringCentre = stringBounds.center;
+                    min = stringBounds.min[heightAxis]; max = stringBounds.max[heightAxis];
+                    bool found = false;
+                    var gripBounds = new Bounds();
+                    for (int i=0;i<points.Length;i++)
+                    {
+                        if (Find(i) == stringId || Mathf.Abs(points[i][heightAxis]-bounds.center[heightAxis])>height*.045f) continue;
+                        if (!found) { gripBounds = new Bounds(points[i],Vector3.zero); found = true; }
+                        else gripBounds.Encapsulate(points[i]);
+                    }
+                    if (found) Grip = gripBounds.center;
+                    var difference = Vector3.ProjectOnPlane(Grip-stringCentre,axisUp);
+                    if (difference.sqrMagnitude > .00001f) forward = difference.normalized;
+                    ownedMesh = Object.Instantiate(mesh);
+                    ownedMesh.name = "Equipped bow limbs";
+                    for (int sub=0;sub<triangles.Length;sub++)
+                    {
+                        var keep = new List<int>();
+                        var tri = triangles[sub];
+                        for (int i=0;i+2<tri.Length;i+=3)
+                            if (Find(tri[i]) != stringId) { keep.Add(tri[i]); keep.Add(tri[i+1]); keep.Add(tri[i+2]); }
+                        ownedMesh.SetTriangles(keep,sub,false);
+                    }
+                    filter.sharedMesh = ownedMesh;
+                }
+            }
+            Basis = Quaternion.LookRotation(forward,axisUp);
+            var upper = stringCentre; upper[heightAxis] = max;
+            var lower = stringCentre; lower[heightAxis] = min;
+            top = upper; bottom = lower;
+            restNock = Vector3.Lerp(bottom,top,.54f);
+            drawPoint = restNock;
+            // If the original string could not be separated, avoid two
+            // strings; the supplied imported mesh is separable.
+            if (material && (ownedMesh || !imported))
+            {
+                line = new GameObject("Bowstring").AddComponent<LineRenderer>();
+                line.transform.SetParent(model.transform,false);
+                line.useWorldSpace = false;
+                line.positionCount = 3;
+                line.startWidth = line.endWidth = .004f;
+                line.sharedMaterial = material;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if (arrow)
+            {
+                if (!TryBody(arrow.gameObject,out var a,out _)) a = FallbackBounds(arrow.gameObject);
+                int longAxis = Longest(a.size);
+                var direction = Axis(longAxis);
+                var fletchUp = longAxis == 1 ? Vector3.forward : Vector3.up;
+                arrowRotation = Quaternion.LookRotation(forward,axisUp)*Quaternion.Inverse(Quaternion.LookRotation(direction,fletchUp));
+                arrowRear = a.center;
+                arrowRear[longAxis] = a.min[longAxis];
+                arrow.localRotation = arrowRotation;
+            }
+            Draw(0f,false);
+        }
+
+        static int Longest(Vector3 v) => v.x >= v.y && v.x >= v.z ? 0 : v.y >= v.z ? 1 : 2;
+        static Vector3 Axis(int index) => index == 0 ? Vector3.right : index == 1 ? Vector3.up : Vector3.forward;
+
+        public void Draw(float distance,bool nocked)
+        {
+            drawPoint = restNock-forward*distance/Mathf.Max(.001f,Mathf.Abs(model.transform.lossyScale.x));
+            if (nocked) drawPoint -= Basis*Vector3.right*.022f;
+            if (line)
+            {
+                line.SetPosition(0,bottom);
+                line.SetPosition(1,drawPoint);
+                line.SetPosition(2,top);
+            }
+            if (arrow)
+            {
+                arrow.localRotation = arrowRotation;
+                arrow.localPosition = drawPoint-arrowRotation*Vector3.Scale(arrowRear,arrow.localScale);
+                arrow.gameObject.SetActive(nocked);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (ownedMesh) Object.Destroy(ownedMesh);
+        }
+    }
+
     sealed class Arm
     {
         public readonly Transform Upper;
@@ -475,7 +927,7 @@ sealed class WoodlandFirearmPose
             return true;
         }
 
-        public void Pose(Vector3 target,Quaternion handRotation,Vector3 pole)
+        public void Pose(Vector3 target,Quaternion handRotation,Vector3 pole,float grasp = 1f)
         {
             if (!Solve(target,pole,out var elbow,out var wrist)) return;
             var origin = Upper.position;
@@ -510,7 +962,7 @@ sealed class WoodlandFirearmPose
                 if (twist2) twist2.rotation = Quaternion.AngleAxis(twist*.40f,axis)*twist2.rotation;
             }
             hand.rotation = handRotation;
-            foreach (var finger in fingers) finger.Apply();
+            foreach (var finger in fingers) finger.Apply(grasp);
         }
 
         readonly struct Finger
@@ -521,7 +973,7 @@ sealed class WoodlandFirearmPose
             readonly float angle;
             public Finger(Transform bone,Vector3 axis,float angle,Quaternion rest)
             { this.bone = bone; this.rest = rest; this.axis = axis; this.angle = angle; }
-            public void Apply() => bone.localRotation = rest*Quaternion.AngleAxis(angle,axis);
+            public void Apply(float grasp) => bone.localRotation = rest*Quaternion.AngleAxis(angle*grasp,axis);
         }
     }
 }

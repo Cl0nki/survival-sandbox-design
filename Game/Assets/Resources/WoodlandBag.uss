@@ -219,6 +219,21 @@
 .build-slot { width: 66px; height: 66px; }
 .slot.hovered { background-color: #313640; border-color: #959ea8; }
 .slot.active { border-color: #ffbc25; border-width: 2px; }
+.slot.accessory-selected { border-color: #8eb6bf; border-width: 2px; }
+.accessory-panel {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 3px 6px 3px;
+    padding: 3px 8px;
+    background-color: #23292f;
+    border-radius: 6px;
+}
+.accessory-text { flex-grow: 1; }
+.accessory-title { color: #f2f4f6; -unity-font-style: bold; margin: 0 0 4px 0; }
+.accessory-status { color: #afb5c0; font-size: 13px; margin: 0; }
+.accessory-slot { border-color: #8eb6bf; }
+.accessory-empty { position: absolute; color: #a4aeb8; font-size: 12px; }
 .icon { width: 95%; height: 95%; }
 .count, .number {
     position: absolute;
@@ -381,6 +396,23 @@
     color: #ffc443;
     -unity-text-align: middle-right;
 }
+.debug-speed-controls { flex-direction: row; align-items: center; }
+.debug-speed-value {
+    color: #ffc443;
+    min-width: 34px;
+    -unity-text-align: middle-center;
+}
+.debug-step {
+    width: 26px;
+    height: 24px;
+    margin: 0;
+    border-radius: 4px;
+    background-color: rgba(224,177,90,0.12);
+    color: #ffc443;
+    -unity-text-align: middle-center;
+}
+.debug-step.hovered { background-color: rgba(224,177,90,0.32); }
+.debug-step.disabled { color: #6f737b; background-color: rgba(255,255,255,0.04); }
 .debug-map { right: 22px; bottom: 22px; width: 292px; }
 .debug-title { margin: 0; -unity-font-style: bold; color: #ffce6b; }
 .debug-line { margin: 6px 0 0 0; color: #f2f4f6; }

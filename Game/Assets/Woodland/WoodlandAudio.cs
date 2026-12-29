@@ -140,7 +140,7 @@ sealed class WoodlandAudio
         else if (state.Result is BagResult.Full or BagResult.Gone or BagResult.TooFar
             or BagResult.Busy or BagResult.Sated or BagResult.NeedStill or BagResult.Healthy
             or BagResult.Obstructed or BagResult.ChestFull or BagResult.PutAway
-            or BagResult.NeedAxe or BagResult.NeedPick)
+            or BagResult.NeedAxe or BagResult.NeedPick or BagResult.InvalidAccessory or BagResult.AccessoryOccupied)
             Play("UiError");
         if (state.Chest == 0 && lastChest != 0)
         {

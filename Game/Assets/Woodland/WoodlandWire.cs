@@ -18,6 +18,7 @@ public static class WoodlandWire
     public struct Clock : INetworkSerializeByMemcpy { public float Seconds; }
     public struct ClockSkip : INetworkSerializeByMemcpy { public byte Night; }
     public struct BuildCharge : INetworkSerializeByMemcpy { public byte Charge, Local; }
+    public struct DebugMovement : INetworkSerializeByMemcpy { public byte InfiniteStam, Speed; }
 
     public struct SiteRequest : INetworkSerializeByMemcpy
     {
@@ -72,7 +73,7 @@ public static class WoodlandWire
 
     public struct BagState : INetworkSerializeByMemcpy
     {
-        public FixedList128Bytes<ItemStack> Slots;
+        public FixedList512Bytes<ItemStack> Slots;
         // Only the current viewer receives slots 41–60 after the cursor.
         public int Selected, Chest, Bed;
         public BagResult Result;

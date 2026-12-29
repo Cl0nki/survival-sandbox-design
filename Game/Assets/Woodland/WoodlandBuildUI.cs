@@ -592,17 +592,21 @@ sealed class WoodlandBuildUI
             {
                 if (!wallBounds.IntersectRay(local,out distance)) continue;
             }
-            else if (!WoodlandSites.DemolishHit(piece,ray,out distance)) continue;
+            else if (!WoodlandSites.UpgradeHit(piece,ray,out distance)) continue;
             if (distance >= nearest) continue;
             best = site;
             nearest = distance;
         }
         if (best == null) return;
+        var foundation = WoodlandSites.FoundationUnder(Sites.Values,best);
+        bool foundationShortcut = foundation != null && best.Owner == 1 &&
+            (WoodlandBinds.ShiftHeld || best.Data.Grade != 0 && foundation.Data.Grade == 0);
+        if (foundationShortcut) best = foundation;
         var data = best.Data;
         var result = WoodlandSites.EditUpgrade(data,out var next);
         if (best.Owner != 1) result = SiteResult.NotOwner;
         else if ((data.Point-player).sqrMagnitude > WoodlandSites.Reach*WoodlandSites.Reach) result = SiteResult.TooFar;
-        else if (!WoodlandStructures.Sees(player,data)) result = SiteResult.Obstructed;
+        else if (!WoodlandStructures.SeesUpgrade(player,best,Sites.Values)) result = SiteResult.Obstructed;
         bool valid = result == SiteResult.Upgraded;
         int cost = WoodlandBuildCatalog.UpgradeCost(data);
         var material = WoodlandBuildCatalog.UpgradeItem(data);
@@ -622,6 +626,8 @@ sealed class WoodlandBuildUI
                 $"Steinfundament  ·  {cost} Stein";
             if (click) Request(new SiteRequest { Id = data.Id, Action = SiteAction.Upgrade });
         }
+        if (foundation != null && !foundationShortcut)
+            text += "   |   Shift: Fundament";
         ShowTarget(camera,DemolishLabel(data),valid ?
             $"<color=#9AE6B1>{WoodlandBinds.Short(WoodlandAction.Fire)}</color>   {text}" : $"<color=#FF9988>{text}</color>");
     }

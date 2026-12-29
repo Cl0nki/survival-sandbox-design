@@ -25,6 +25,8 @@ public sealed class WoodlandView
         Light torch;
         Item previous;
         byte previousSwing, previousDraw;
+        bool toolWasSwinging, toolHitPlayed;
+        float previousToolPhase;
         Vector3 lastPose, lastShown, lastMove;
         float travel;
         public Pose State;
@@ -80,7 +82,7 @@ public sealed class WoodlandView
             }
         }
 
-        public void Animate(WoodlandGathering gathering, Vector3 listener, bool own, IEnumerable<Site> sites, bool localAiming)
+        public void Animate(WoodlandGathering gathering, Vector3 listener, bool own, IEnumerable<Site> sites, bool localAiming, WoodlandWorld world)
         {
             bool dead = State.Dead != 0;
             bool visible = own || dead || Time.unscaledTime - Received <= .45f;
@@ -90,7 +92,7 @@ public sealed class WoodlandView
             if (!Figure.gameObject.activeSelf)
             {
                 WoodlandAudio.Current?.HearWalker(Slot,State.Position,State.Crouch,own,false,
-                    footing: WoodlandFooting.At(sites,State.Position));
+                    footing: world.PoiWoodFloor(State.Position) ? Footing.Wood : WoodlandFooting.At(sites,State.Position));
                 return;
             }
             float dt = Mathf.Max(Time.deltaTime, .0001f);
@@ -113,12 +115,14 @@ public sealed class WoodlandView
                 else if (travel > .35f) move = lastMove;
             }
             bool carriesFirearm = WoodlandArms.Firearm(State.Equipped);
+            bool carriesBow = State.Equipped == Item.Bow;
+            bool carriesTool = WoodlandToolSwing.IsTool(State.Equipped);
             // Remove last frame's procedural overlay before sampling the next gait.
             firearm.Restore();
-            bool melee = State.Equipped != Item.Bow && !carriesFirearm &&
+            bool melee = State.Equipped != Item.Bow && !carriesFirearm && !carriesTool &&
                 !WoodlandArms.Thrown(State.Equipped) && !WoodlandArms.Mine(State.Equipped);
             float swing = melee ? 1f - State.Swing/255f : 0f;
-            if (!dead && motion != null) motion.Play(model, Time.time, travel, State.Crouch != 0, State.Swing > 8 ? swing : 0, melee, move, State.Aim,carriesFirearm);
+            if (!dead && motion != null) motion.Play(model, Time.time, travel, State.Crouch != 0, State.Swing > 8 ? swing : 0, melee, move, State.Aim,carriesFirearm || carriesBow || carriesTool);
             else if (idle && !dead) idle.SampleAnimation(model,Time.time % idle.length);
             if (model) WoodlandGore.CollapseArm(model.transform,dead && State.Gore != 0);
             if (Hit)
@@ -132,26 +136,39 @@ public sealed class WoodlandView
             {
                 if (equipped) Object.Destroy(equipped);
                 equipped = dead ? null : gathering.Equip(State.Equipped,hand,Figure);
-                firearm.SetWeapon(equipped,State.Equipped,carriesFirearm ? gathering.FirearmDirection : Vector3.zero);
+                firearm.SetWeapon(equipped,State.Equipped,carriesFirearm ? gathering.FirearmDirection : Vector3.zero,
+                    carriesBow ? gathering.Art.Paint(0xd5c4a0) : null);
                 previous = State.Equipped;
+                toolWasSwinging = toolHitPlayed = false;
                 fade = new WoodlandFade(Figure.gameObject,fade.Alpha);
             }
-            if (carriesFirearm && equipped) equipped.SetActive(!dead);
+            if ((carriesFirearm || carriesBow || carriesTool) && equipped) equipped.SetActive(!dead);
             if (!dead && State.Swing > previousSwing+80 && !WoodlandArms.Firearm(State.Equipped) &&
-                !WoodlandArms.Thrown(State.Equipped) && !WoodlandArms.Mine(State.Equipped))
+                !carriesTool && !WoodlandArms.Thrown(State.Equipped) && !WoodlandArms.Mine(State.Equipped))
                 gathering.Hit(State.Equipped,State.Position,Vector3.Distance(listener,State.Position));
-            if (!dead && equipped && State.Equipped is Item.Axe or Item.Pick or Item.Spear)
+            bool toolSwinging = !dead && carriesTool && State.Swing > 0;
+            float toolPhase = toolSwinging ? Mathf.Clamp01(1f-State.Swing/255f+
+                Mathf.Min(.06f,Time.unscaledTime-Received)/WoodlandInventory.StrikeInterval) : 0f;
+            bool newToolSwing = toolSwinging && (!toolWasSwinging || State.Swing > previousSwing+80);
+            if (newToolSwing) toolHitPlayed = false;
+            else if (toolSwinging) toolPhase = Mathf.Max(toolPhase,previousToolPhase);
+            if (toolSwinging && !toolHitPlayed && toolPhase >= WoodlandToolSwing.ImpactPhase)
+            {
+                toolHitPlayed = true;
+                gathering.Hit(State.Equipped,State.Position,Vector3.Distance(listener,State.Position));
+            }
+            toolWasSwinging = toolSwinging;
+            previousToolPhase = toolPhase;
+            if (!dead && equipped && State.Equipped == Item.Spear)
             {
                 float arc = Mathf.Sin(Mathf.PI*State.Swing/255f);
                 equipped.transform.localRotation = Quaternion.Euler(0,0,65-95*arc);
             }
-            else if (!dead && equipped && State.Equipped == Item.Bow)
-                gathering.DrawBow(equipped,State.Draw/255f,State.Nocked != 0);
             if (own && State.Equipped == Item.Bow && previousDraw < 40 && State.Draw >= 40) WoodlandAudio.Current?.Play("BowDraw");
             previousDraw = State.Equipped == Item.Bow ? State.Draw : (byte)0;
             previousSwing = State.Swing;
             WoodlandAudio.Current?.HearWalker(Slot,Figure.position,State.Crouch,own,!dead,
-                footing: WoodlandFooting.At(sites,Figure.position));
+                footing: world.PoiWoodFloor(Figure.position) ? Footing.Wood : WoodlandFooting.At(sites,Figure.position));
             if (dead)
             {
                 Figure.rotation = Quaternion.Euler(0,State.Aim,82);
@@ -168,6 +185,10 @@ public sealed class WoodlandView
                 Figure.localScale = State.Crouch != 0 && (motion == null || !motion.HasCrouch) ? new Vector3(1,.68f,1) : Vector3.one;
                 if (carriesFirearm && equipped)
                     firearm.Apply(State.Pitch,State.Swing/255f,own ? localAiming : State.FirearmAiming,travel,State.Crouch != 0);
+                else if (carriesBow && equipped)
+                    firearm.ApplyBow(State.Pitch,State.Draw/255f,State.Nocked != 0,travel);
+                else if (carriesTool && equipped)
+                    firearm.ApplyTool(toolPhase,travel,State.Crouch != 0);
                 ShowGore(gathering,false);
             }
             bool lit = State.Equipped == Item.Torch;
@@ -335,6 +356,7 @@ public sealed class WoodlandView
             + self.Figure.right * (self.State.Lean * .55f);
         var angle = Quaternion.Euler(WoodlandSight.Pitch,yaw,0);
         rig.transform.SetPositionAndRotation(target - angle*Vector3.forward*zoom,angle);
+        world.Hut?.Cutaway(pos,rig.transform.position);
         rig.Lens.FieldOfView = WoodlandSight.VerticalFov;
         clockAge += Time.deltaTime;
         ApplySky();
@@ -353,6 +375,7 @@ public sealed class WoodlandView
         bool found = false;
         foreach (var hit in Physics.RaycastAll(ray,220,~0,QueryTriggerInteraction.Collide))
         {
+            if (world.Hut != null && world.Hut.CameraHidden(hit.collider)) continue;
             if (hit.collider is CharacterController || Overhead(hit.collider,player)) continue;
             if (hit.collider && hit.collider.transform.IsChildOf(self.Figure)) continue;
             if (hit.distance >= best) continue;
@@ -370,7 +393,7 @@ public sealed class WoodlandView
 
     internal void AnimateActors(WoodlandGathering gathering, IEnumerable<Site> sites = null)
     {
-        foreach (var actor in actors) actor.Animate(gathering,self.Figure.position,actor == self,sites,aiming);
+        foreach (var actor in actors) actor.Animate(gathering,self.Figure.position,actor == self,sites,aiming,world);
         gathering?.Animate();
     }
 

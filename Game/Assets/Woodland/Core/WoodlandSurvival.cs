@@ -15,7 +15,7 @@ public sealed class WoodlandSurvival
     public bool Sprinting { get; private set; }
     bool exhausted;
 
-    public void Tick(double seconds, bool moving, bool wantsSprint, bool freezeFood = false)
+    public void Tick(double seconds, bool moving, bool wantsSprint, bool freezeFood = false, bool infiniteStamina = false)
     {
         if (!Alive) return;
         if (moving && !freezeFood)
@@ -23,6 +23,13 @@ public sealed class WoodlandSurvival
             double hungry = Math.Max(0,seconds-Food);
             Food = Math.Max(0,Food-seconds);
             Health = Math.Max(0,Health-hungry/StarveSeconds);
+        }
+        if (infiniteStamina)
+        {
+            Stamina = 1;
+            exhausted = false;
+            Sprinting = Alive && wantsSprint;
+            return;
         }
         Sprinting = Alive && wantsSprint && !exhausted;
         Stamina = Math.Clamp(Stamina + (Sprinting ? -seconds/4.5 : seconds/3.2),0,1);

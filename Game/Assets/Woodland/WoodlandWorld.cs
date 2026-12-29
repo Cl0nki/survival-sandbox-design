@@ -25,6 +25,7 @@ public sealed class WoodlandWorld
     public readonly bool Range, Fauna, Meadow;
     public bool OpenYard => Range || Fauna;
     public WoodlandRange Yard { get; private set; }
+    public WoodlandPoiHut Hut { get; }
     public WoodlandLayout Layout => layout;
 
     public WoodlandWorld(WoodlandLayout layout, bool server, bool range = false, bool fauna = false, bool meadow = false)
@@ -46,8 +47,16 @@ public sealed class WoodlandWorld
             signature ^= 0x4D454144;
             WoodlandMeadow.Carve(layout,heights,ref signature);
         }
+        // Include permanent POI geography in the handshake without invalidating
+        // existing layout.json or changing the seed's terrain.
+        if (!range && !fauna && !meadow) signature ^= 0x48555431;
         Signature = signature;
         data.SetHeights(0, 0, heights);
+        if (!range && !fauna && !meadow)
+        {
+            var centre = WoodlandPoi.HutCentre(layout);
+            Hut = new WoodlandPoiHut(root,new Vector3(centre.x,Ground(centre.x,centre.y),centre.y),!server);
+        }
         var origin = new Vector3(-layout.TerrainSize * .5f, 0, -layout.TerrainSize * .5f);
         if (server)
         {
@@ -185,6 +194,7 @@ public sealed class WoodlandWorld
     {
         var point = new Vector3(x,0,z);
         float surface = Ground(x,z);
+        if (Hut != null && Hut.OnFloor(x,z)) surface = Mathf.Max(surface,Hut.Position.y+WoodlandPoi.Floor);
         foreach (var tile in floors.Values)
         {
             if (tile.Level > 0 && tile.Point.y > feet+.55f || tile.Point.y <= surface) continue;
@@ -211,7 +221,7 @@ public sealed class WoodlandWorld
     public bool BuildGround(Vector2 point, SiteKind kind, byte rotation, float feet, out Vector3 ground)
     {
         ground = default;
-        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || layout.EdgeDistance(point.x,point.y) < 1)
+        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || layout.EdgeDistance(point.x,point.y) < 1 || PoiReserved(point.x,point.y))
             return false;
         ground = new Vector3(point.x,Ground(point.x,point.y),point.y);
         if (kind == SiteKind.Flag)
@@ -249,6 +259,11 @@ public sealed class WoodlandWorld
 
     public bool Fits(SiteData tile)
     {
+        if (Hut != null)
+        {
+            var footprint = tile.Floor ? new Vector2(2,2) : tile.Edge ? new Vector2(2,.12f) : tile.Footprint;
+            if (PoiReserved(tile.Point.x,tile.Point.z,footprint.magnitude)) return false;
+        }
         // Test the snapped footprint, not the original cursor position and yaw.
         if (tile.Furniture || tile.Walkway || tile.Ladder || tile.WalkStair)
         {
@@ -317,6 +332,11 @@ public sealed class WoodlandWorld
     }
 
     public void Draw(Vector3 pos) => foliage?.Draw(CellAt(pos));
+
+    public bool PoiReserved(float x,float z,float pad = 0f) => Hut != null && WoodlandPoi.Reserved(layout,x,z,pad);
+    public bool PoiOpenView(Vector3 eye,Vector3 target) => Hut == null || Hut.OpenView(eye,target);
+    public bool PoiWoodFloor(Vector3 feet) => Hut != null && Hut.OnFloor(feet.x,feet.z) &&
+        Mathf.Abs(feet.y-Hut.Position.y-WoodlandPoi.Floor)<.35f;
 
     // Server collision must be complete before moving either player, independent of rendering.
     public void Include(Vector3 pos)
@@ -409,6 +429,9 @@ public sealed class WoodlandWorld
             // Thin the transitions identically on both peers without consuming another draw.
             if (rock) scale *= RockScale;
             else if (Mathf.Repeat(i*.618034f,1) >= layout.CanopyAt(x,z)) continue;
+            // Reserve the hut and its approach without changing the existing
+            // random stream or IDs of obstacles elsewhere in this cell.
+            if (PoiReserved(x,z)) continue;
             // Negative IDs encode the cell and the original candidate, not draw order.
             int id = -1 - ((key.x+128)*256 + key.y+128)*256 - i;
             if (cleared.Contains(id)) continue;
@@ -521,7 +544,7 @@ public sealed class WoodlandWorld
 
     public bool TryObstacle(Collider collider, out int id) => obstacleColliders.TryGetValue(collider,out id);
 
-    public bool HidesRoot(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors.Values);
+    public bool HidesRoot(float x, float z) => PoiReserved(x,z) || WoodlandRoots.Hidden(layout,x,z,floors.Values);
     public bool HidesRoot(Vector3 point) => HidesRoot(point.x,point.z);
 
     void Bind(Vector2Int key, int id, CapsuleCollider obstacle)

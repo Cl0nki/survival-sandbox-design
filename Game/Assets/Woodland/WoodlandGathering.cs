@@ -364,65 +364,33 @@ sealed class WoodlandGathering
         // A firearm is fitted once in its neutral model space. The animated
         // hands are then moved to the grips, instead of rotating a gun with
         // the arbitrary axes of the moving wrist.
-        if (WoodlandArms.Firearm(kind)) return Spawn(kind,false,figure);
+        if (WoodlandArms.Firearm(kind) || WoodlandToolSwing.IsTool(kind)) return Spawn(kind,false,figure);
+        if (kind == Item.Bow)
+        {
+            var bow = Spawn(kind,false,figure);
+            var arrow = Spawn(Item.Arrow,false,bow.transform);
+            arrow.name = "Nocked";
+            arrow.SetActive(false);
+            return bow;
+        }
         var go = Spawn(kind,false,hand);
-        float length = kind is Item.Axe or Item.Pick or Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Bow or Item.Spear ? .72f
+        float length = kind is Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Spear ? .72f
             : WoodlandArms.Known(kind) || WoodlandArms.MagItem(kind) ? WoodlandArms.Held(kind) : .32f;
         var held = go.transform.childCount > 0 ? go.transform.GetChild(0).gameObject : go;
         Fit(held,length);
         go.transform.localScale *= 1/Mathf.Max(.001f,Mathf.Abs(hand.lossyScale.x));
         go.transform.localRotation = Hold(kind);
         go.transform.localPosition = Vector3.zero;
-        if (kind == Item.Bow) Nock(go,0,false);
         return go;
     }
 
     static Quaternion Hold(Item kind) => kind switch
     {
-        Item.Bow => Quaternion.Euler(-12,90,78),
         Item.Spear => Quaternion.Euler(8,0,82),
         _ when WoodlandArms.Melee(kind) || WoodlandArms.Thrown(kind) => Quaternion.Euler(0,0,70),
         Item.Torch => Quaternion.Euler(0,0,70),
         _ => Quaternion.Euler(0,0,65)
     };
-
-    public void DrawBow(GameObject bow, float draw, bool nocked)
-    {
-        if (!bow) return;
-        float pull = Mathf.Clamp01(draw);
-        bow.transform.localRotation = Quaternion.Euler(-18*pull,90,78);
-        bow.transform.localPosition = new Vector3(0,0,-.06f*pull);
-        Nock(bow,pull,nocked);
-    }
-
-    void Nock(GameObject bow, float pull, bool nocked)
-    {
-        var arrow = bow.transform.Find("Nocked");
-        if (!nocked)
-        {
-            if (arrow) arrow.gameObject.SetActive(false);
-            return;
-        }
-        if (!arrow)
-        {
-            var mesh = art.ShowSurvival(bow.transform,"Kit","Arrow");
-            if (!mesh)
-            {
-                var fallback = new GameObject("Nocked");
-                fallback.transform.SetParent(bow.transform,false);
-                arrow = fallback.transform;
-            }
-            else
-            {
-                mesh.name = "Nocked";
-                FitLength(mesh,.72f);
-                arrow = mesh.transform;
-            }
-        }
-        arrow.gameObject.SetActive(true);
-        arrow.localRotation = Quaternion.Euler(0,0,0);
-        arrow.localPosition = new Vector3(0,.02f,-.12f*pull);
-    }
 
     public void Accept(ResourceNode node)
     {

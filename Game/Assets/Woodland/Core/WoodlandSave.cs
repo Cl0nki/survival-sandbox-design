@@ -7,9 +7,9 @@ using UnityEngine;
 [Serializable]
 public struct SavedStack
 {
-    public byte Kind, Count;
+    public byte Kind, Count, Accessory;
 
-    public static SavedStack From(ItemStack stack) => new() { Kind = (byte)stack.Kind, Count = stack.Count };
+    public static SavedStack From(ItemStack stack) => new() { Kind = (byte)stack.Kind, Count = stack.Count, Accessory = (byte)stack.Accessory };
 
     public ItemStack ToStack()
     {
@@ -17,7 +17,8 @@ public struct SavedStack
         if (kind == Item.Pebble) kind = Item.Stone;
         int limit = ItemStack.Limit(kind);
         if (kind == Item.None || Count == 0 || limit <= 0) return default;
-        return new ItemStack(kind,Math.Min(Count,limit));
+        var accessory = (Item)Accessory;
+        return new ItemStack(kind,Math.Min(Count,limit),WoodlandAccessories.Fits(kind,accessory) ? accessory : Item.None);
     }
 
     public static SavedStack[] Pack(ItemStack[] stacks)
