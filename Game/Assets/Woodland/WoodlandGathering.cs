@@ -13,6 +13,7 @@ sealed class WoodlandGathering
     readonly Transform root = new GameObject("Collectibles").transform;
     public readonly Dictionary<int,ResourceNode> Nodes = new();
     float nextStrike;
+    Vector3 firearmDirection;
     bool harvesting;
     public bool Harvesting => harvesting;
     public bool Prompting { get; private set; }
@@ -347,9 +348,23 @@ sealed class WoodlandGathering
         go.transform.localPosition = local;
     }
 
-    public GameObject Equip(Item kind, Transform hand)
+    public Vector3 FirearmDirection
+    {
+        get
+        {
+            if (firearmDirection == Vector3.zero)
+                firearmDirection = WoodlandFirearmPose.ReferenceDirection(Model(Item.Rifle,false));
+            return firearmDirection;
+        }
+    }
+
+    public GameObject Equip(Item kind, Transform hand, Transform figure)
     {
         if (kind == Item.None) return null;
+        // A firearm is fitted once in its neutral model space. The animated
+        // hands are then moved to the grips, instead of rotating a gun with
+        // the arbitrary axes of the moving wrist.
+        if (WoodlandArms.Firearm(kind)) return Spawn(kind,false,figure);
         var go = Spawn(kind,false,hand);
         float length = kind is Item.Axe or Item.Pick or Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Bow or Item.Spear ? .72f
             : WoodlandArms.Known(kind) || WoodlandArms.MagItem(kind) ? WoodlandArms.Held(kind) : .32f;
@@ -366,10 +381,6 @@ sealed class WoodlandGathering
     {
         Item.Bow => Quaternion.Euler(-12,90,78),
         Item.Spear => Quaternion.Euler(8,0,82),
-        Item.Pistol => Quaternion.Euler(-8,90,8),
-        Item.Rifle => Quaternion.Euler(-6,90,4),
-        _ when WoodlandArms.Firearm(kind) && WoodlandArms.Held(kind) < .5f => Quaternion.Euler(-8,90,8),
-        _ when WoodlandArms.Firearm(kind) => Quaternion.Euler(-6,90,4),
         _ when WoodlandArms.Melee(kind) || WoodlandArms.Thrown(kind) => Quaternion.Euler(0,0,70),
         Item.Torch => Quaternion.Euler(0,0,70),
         _ => Quaternion.Euler(0,0,65)

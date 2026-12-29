@@ -11,7 +11,7 @@ param(
     [int]$Seed = 2031,
     [ValidateRange(1000,4000)][int]$Size = 2000,
     [ValidateRange(1024,65535)][int]$Port = 7777,
-    [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe'
+    [string]$Unity = $(if (Test-Path 'D:\Unity\6000.7.1f1\Editor\Unity.exe') { 'D:\Unity\6000.7.1f1\Editor\Unity.exe' } else { 'C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe' })
 )
 $ErrorActionPreference = 'Stop'
 $game = Join-Path (Split-Path -Parent $PSScriptRoot) 'Game'
