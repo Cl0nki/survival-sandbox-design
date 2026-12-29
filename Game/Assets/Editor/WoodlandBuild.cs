@@ -61,9 +61,61 @@ public static class WoodlandBuild
                 string exe = Path.GetFullPath($"Builds/Woodland/{path}.exe");
                 File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe),"build-stamp.txt"),
                     DateTime.Now.ToString("dd.MM.yyyy HH:mm"));
+                if (path.StartsWith("Client/") || path.StartsWith("PreviewClient/"))
+                    PublishRoot(exe);
             }
         }
         finally { PlayerSettings.productName = previous; }
+    }
+
+    static void PublishRoot(string exe)
+    {
+        string clientDir = Path.GetDirectoryName(exe);
+        string game = Directory.GetParent(Application.dataPath).FullName;
+        string root = Directory.GetParent(game).FullName;
+        foreach (var file in Directory.GetFiles(clientDir))
+        {
+            string name = Path.GetFileName(file);
+            if (name.IndexOf("BackUpThisFolder",StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            File.Copy(file,Path.Combine(root,name),true);
+        }
+        foreach (var dir in Directory.GetDirectories(clientDir))
+        {
+            string name = Path.GetFileName(dir);
+            if (name.IndexOf("BackUpThisFolder",StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            LinkOrCopy(Path.Combine(root,name),dir);
+        }
+        Debug.Log("ROOT " + Path.Combine(root,"Woodland.exe"));
+    }
+
+    static void LinkOrCopy(string link, string target)
+    {
+        if (Directory.Exists(link) || File.Exists(link))
+        {
+            var info = new DirectoryInfo(link);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0) Directory.Delete(link);
+            else if (Directory.Exists(link)) Directory.Delete(link,true);
+            else File.Delete(link);
+        }
+        var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = "/c mklink /J \"" + link + "\" \"" + target + "\"",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+        process?.WaitForExit();
+        if (process != null && process.ExitCode == 0 && Directory.Exists(link)) return;
+        CopyDir(target,link);
+    }
+
+    static void CopyDir(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from))
+            File.Copy(file,Path.Combine(to,Path.GetFileName(file)),true);
+        foreach (var dir in Directory.GetDirectories(from))
+            CopyDir(dir,Path.Combine(to,Path.GetFileName(dir)));
     }
 
     static void PrepareBuildSurfaces()

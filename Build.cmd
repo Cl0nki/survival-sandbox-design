@@ -18,5 +18,5 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-echo Server und Client gebaut. Zum Spielen Start.cmd oeffnen.
+echo Server und Client gebaut. Zum Spielen Woodland.exe im Projektstamm oeffnen.
 pause
