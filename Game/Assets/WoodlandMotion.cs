@@ -23,6 +23,17 @@ public sealed class WoodlandMotion
     readonly Dictionary<string, Transform> posed = new();
     readonly Vector3[] posA, scaleA;
     readonly Quaternion[] rotA;
+    // The armed overlay must not inherit the extreme shoulder swing of an
+    // unarmed locomotion clip. Keep the pelvis and both legs on the gait.
+    readonly Transform[] armedUpper;
+    readonly Vector3[] armedPositions, armedScales;
+    readonly Quaternion[] armedRotations;
+    readonly Vector3[] originalUpperPositions, originalUpperScales;
+    readonly Quaternion[] originalUpperRotations;
+    readonly Transform waist, spine, chest;
+    Quaternion armedChestRelative;
+    bool armedReference, armedUpperApplied;
+    float armedMoveWeight;
     static GameObject rig;
     Animator animator;
     HumanPoseHandler crouchPose;
@@ -56,6 +67,24 @@ public sealed class WoodlandMotion
         posA = new Vector3[bones.Length];
         scaleA = new Vector3[bones.Length];
         rotA = new Quaternion[bones.Length];
+        foreach (var bone in bones)
+        {
+            if (bone.name == "CC_Base_Waist") waist = bone;
+            else if (bone.name == "CC_Base_Spine01") spine = bone;
+            else if (bone.name == "CC_Base_Spine02") chest = bone;
+        }
+        var upper = new List<Transform>();
+        foreach (var bone in bones)
+            if (bone == waist || (spine && (bone == spine || bone.IsChildOf(spine))))
+                upper.Add(bone);
+        armedUpper = upper.ToArray();
+        armedPositions = new Vector3[armedUpper.Length];
+        armedScales = new Vector3[armedUpper.Length];
+        armedRotations = new Quaternion[armedUpper.Length];
+        originalUpperPositions = new Vector3[armedUpper.Length];
+        originalUpperScales = new Vector3[armedUpper.Length];
+        originalUpperRotations = new Quaternion[armedUpper.Length];
+        CaptureArmedUpper(model);
         CacheRig();
         LoadHumanoid();
         IdleFidget = LoadIdleFidget();
@@ -89,18 +118,21 @@ public sealed class WoodlandMotion
     public void Play(GameObject model, float time, float speed, bool crouch, float swing, bool melee)
         => Play(model, time, speed, crouch, swing, melee, Vector3.zero, 0f);
 
-    public void Play(GameObject model, float time, float speed, bool crouch, float swing, bool melee, Vector3 move, float aim)
+    public void Play(GameObject model, float time, float speed, bool crouch, float swing, bool melee, Vector3 move, float aim, bool armed = false)
     {
         if (!model) return;
+        RestoreArmedUpper();
         if (!humanoid)
         {
             PlayGeneric(model, time, speed, crouch, swing, melee);
+            ApplyArmedUpper(model,armed,speed,crouch);
             return;
         }
 
         if (!BindAnimator(model))
         {
             PlayGeneric(model, time, speed, crouch, swing, melee);
+            ApplyArmedUpper(model,armed,speed,crouch);
             return;
         }
 
@@ -114,7 +146,13 @@ public sealed class WoodlandMotion
         float rate = moving ? Mathf.Clamp(speed / authored, .55f, 1.7f) : 1f;
         if (moving) phase += Time.deltaTime * rate;
 
-        bool standing = !crouch && !moving && !(melee && swing > .02f);
+        bool standing = !armed && !crouch && !moving && !(melee && swing > .02f);
+        if (armed)
+        {
+            fidgeting = false;
+            fidgetAge = 0f;
+            idleStill = 0f;
+        }
         if (standing) idleBreak = 0f;
         else idleBreak += Time.deltaTime;
         if (idleBreak >= .18f)
@@ -174,6 +212,19 @@ public sealed class WoodlandMotion
         Bind(1, fidget ? IdleFidget : idleClip, fidgetClock, false);
         Bind(2, clipA, clockA, true);
         Bind(3, clipB, clockB, true);
+        if (armed && !armedReference && idleClip && armedUpper.Length > 0)
+        {
+            // Sample the SAME retargeted idle used by the standing character,
+            // once, before applying the gait. A third-party bind/TPose is not
+            // a suitable reference for these skin and shoulder bones.
+            mixer.SetInputWeight(0,1f);
+            for (int i=1; i<4; i++) mixer.SetInputWeight(i,0f);
+            graph.Evaluate(0f);
+            model.transform.localRotation = restRotation;
+            model.transform.localScale = Vector3.one;
+            CaptureArmedUpper(model);
+            armedReference = true;
+        }
         mixer.SetInputWeight(0, idleWeight * (1f - fidgetFade));
         mixer.SetInputWeight(1, idleWeight * fidgetFade);
         mixer.SetInputWeight(2, (1f - idleWeight) * (1f - split));
@@ -181,11 +232,74 @@ public sealed class WoodlandMotion
         graph.Evaluate(0f);
         model.transform.localRotation = restRotation;
         model.transform.localScale = Vector3.one;
+        ApplyArmedUpper(model,armed,speed,crouch);
         if (crouch) ApplyCrouch(model);
         ApplyIdleHead(model, time, idleWeight * (1f - fidgetFade));
 
         if (Swing && melee && swing > .02f)
             OverlaySwing(model, swing);
+    }
+
+    void CaptureArmedUpper(GameObject model)
+    {
+        for (int i=0; i<armedUpper.Length; i++)
+        {
+            var bone = armedUpper[i];
+            armedPositions[i] = bone.localPosition;
+            armedRotations[i] = bone.localRotation;
+            armedScales[i] = bone.localScale;
+        }
+        if (chest) armedChestRelative = Quaternion.Inverse(model.transform.rotation)*chest.rotation;
+    }
+
+    void ApplyArmedUpper(GameObject model,bool armed,float speed,bool crouch)
+    {
+        if (!armed)
+        {
+            armedMoveWeight = 0f;
+            return;
+        }
+        armedMoveWeight = Mathf.MoveTowards(armedMoveWeight,Mathf.InverseLerp(.35f,1.3f,speed),Time.deltaTime*8f);
+        if (armedMoveWeight <= .001f) return;
+        // Blend only the waist/spine subtree, including all arm and finger
+        // helpers. The hip, pelvis, legs and the gait's root position are untouched.
+        for (int i=0; i<armedUpper.Length; i++)
+        {
+            var bone = armedUpper[i];
+            if (!bone) continue;
+            originalUpperPositions[i] = bone.localPosition;
+            originalUpperRotations[i] = bone.localRotation;
+            originalUpperScales[i] = bone.localScale;
+            bone.localPosition = Vector3.Lerp(bone.localPosition,armedPositions[i],armedMoveWeight);
+            bone.localRotation = Quaternion.Slerp(bone.localRotation,armedRotations[i],armedMoveWeight);
+            bone.localScale = Vector3.Lerp(bone.localScale,armedScales[i],armedMoveWeight);
+        }
+        armedUpperApplied = true;
+        if (!chest) return;
+        // The pelvis can still turn with a directional gait. Allow a little
+        // upper-body sway, but avoid the chest rotating through the held prop.
+        // Share the counterrotation across the spine rather than folding a joint.
+        var neutral = model.transform.rotation*armedChestRelative;
+        var limited = Quaternion.RotateTowards(neutral,chest.rotation,crouch ? 16f : 12f);
+        var correction = Quaternion.Slerp(Quaternion.identity,limited*Quaternion.Inverse(chest.rotation),armedMoveWeight);
+        var step = Quaternion.Slerp(Quaternion.identity,correction,1f/3f);
+        if (waist) waist.rotation = step*waist.rotation;
+        if (spine) spine.rotation = step*spine.rotation;
+        chest.rotation = step*chest.rotation;
+    }
+
+    void RestoreArmedUpper()
+    {
+        if (!armedUpperApplied) return;
+        for (int i=0; i<armedUpper.Length; i++)
+        {
+            var bone = armedUpper[i];
+            if (!bone) continue;
+            bone.localPosition = originalUpperPositions[i];
+            bone.localRotation = originalUpperRotations[i];
+            bone.localScale = originalUpperScales[i];
+        }
+        armedUpperApplied = false;
     }
 
     void ApplyCrouch(GameObject model)

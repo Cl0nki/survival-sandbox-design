@@ -681,7 +681,8 @@ public sealed class WoodlandServer
                 Send(net,id,new WoodlandWire.Pose {
                     Slot = p.Slot, Position = pos, Aim = p.Look, Pitch = p.LookPitch, Lean = p.Lean,
                     Crouch = p.Input.Crouch, Equipped = p.Bag.Equipped,
-                    Draw = (byte)Mathf.RoundToInt(p.Draw*255), Nocked = (byte)(p.Nocked ? 1 : 0),
+                    Draw = WoodlandArms.Firearm(p.Bag.Equipped) ? (byte)(p.Input.Aiming != 0 ? 255 : 0) : (byte)Mathf.RoundToInt(p.Draw*255),
+                    Nocked = (byte)(p.Nocked ? 1 : 0),
                     Dead = (byte)(p.Life.Alive ? 0 : 1),
                     Loaded = (byte)Mathf.Clamp(LoadedOf(p),0,255), Gore = p.Gore,
                     Swing = (byte)(255*swing)

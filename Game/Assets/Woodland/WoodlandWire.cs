@@ -57,6 +57,10 @@ public static class WoodlandWire
         public float Aim, Pitch, Lean;
         public byte Crouch, Swing, Draw, Nocked, Dead, Loaded, Gore;
         public Item Equipped;
+
+        // Draw is only a bow charge for bows. For firearms the same visual
+        // byte carries the raised/lowered state without changing the packet layout.
+        public bool FirearmAiming => WoodlandArms.Firearm(Equipped) && Draw >= 128;
     }
 
     public struct BagRequest : INetworkSerializeByMemcpy
