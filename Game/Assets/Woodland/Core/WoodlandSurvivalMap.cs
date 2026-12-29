@@ -7,9 +7,11 @@ public static class WoodlandSurvivalMap
 
     public const float SpawnKeep = 150f;
     const float Spacing = 320f;
-    const float Blend = 108f;
     const float HoldInner = 118f;
     const float HoldOuter = 178f;
+    const float WarpReach = 78f;
+    const float SoftSigma = 80f;
+    const float SoftReach = 300f;
 
     public static bool On { get; private set; }
 
@@ -40,7 +42,9 @@ public static class WoodlandSurvivalMap
         if (!On) return Biome.Forest;
         if (layout.EdgeDistance(x,z) < 0f || NearStart(layout,x,z)) return Biome.Forest;
         Ensure(layout);
-        return Nearest(x,z,out _,out _).Kind;
+        SoftWeights(x,z,out float forest,out float meadow,out float plains);
+        if (forest >= meadow && forest >= plains) return Biome.Forest;
+        return meadow >= plains ? Biome.Meadow : Biome.Plains;
     }
 
     public static bool Forest(WoodlandLayout layout, float x, float z) => At(layout,x,z) == Biome.Forest;
@@ -49,6 +53,10 @@ public static class WoodlandSurvivalMap
 
     public static bool MeadowFeature(WoodlandLayout layout, float x, float z) => !On || Meadow(layout,x,z);
     public static bool PlainsFeature(WoodlandLayout layout, float x, float z) => !On || Plains(layout,x,z);
+    // Tall meadow grass hides loose finds, so pickup resources stay out of that biome.
+    public static bool HidesPickups(WoodlandLayout layout, float x, float z) => On && Meadow(layout,x,z);
+    // Raspberry bushes belong to the woods. Meadow and plains stay without wild berries.
+    public static bool FitsBerries(WoodlandLayout layout, float x, float z) => !On || Forest(layout,x,z);
 
     public static float Speckle(float x, float z)
     {
@@ -100,30 +108,7 @@ public static class WoodlandSurvivalMap
         if (!On) return;
         if (layout.EdgeDistance(x,z) < 0f) return;
         Ensure(layout);
-        var first = Nearest(x,z,out float best,out int firstIndex);
-        Site second = first;
-        float next = float.PositiveInfinity;
-        for (int i=0; i<sites.Length; i++)
-        {
-            if (i == firstIndex) continue;
-            float dx = x-sites[i].X, dz = z-sites[i].Z;
-            float d = dx*dx+dz*dz;
-            if (d >= next) continue;
-            next = d;
-            second = sites[i];
-        }
-        forest = meadow = plains = 0f;
-        if (first.Kind == second.Kind || float.IsPositiveInfinity(next))
-            Add(first.Kind,1f,ref forest,ref meadow,ref plains);
-        else
-        {
-            float gap = Mathf.Sqrt(next)-Mathf.Sqrt(best);
-            float warp = (Mathf.PerlinNoise(x*.027f+11f,z*.027f+7f)-.5f)*34f
-                + (Mathf.PerlinNoise(x*.068f+3f,z*.068f+19f)-.5f)*16f;
-            float own = Mathf.SmoothStep(0f,1f,Mathf.Max(0f,gap+warp)/Blend);
-            Add(first.Kind,.5f+.5f*own,ref forest,ref meadow,ref plains);
-            Add(second.Kind,.5f-.5f*own,ref forest,ref meadow,ref plains);
-        }
+        SoftWeights(x,z,out forest,out meadow,out plains);
         float hold = ForestHold(layout,x,z);
         if (hold <= 0f) return;
         forest = Mathf.Lerp(forest,1f,hold);
@@ -134,13 +119,18 @@ public static class WoodlandSurvivalMap
     public static float ForestHold(WoodlandLayout layout, float x, float z)
     {
         float dx = x, dz = z-layout.ClearingZ;
-        float hold = 1f-Mathf.SmoothStep(HoldInner,HoldOuter,Mathf.Sqrt(dx*dx+dz*dz));
+        float hold = Fade(HoldInner,HoldOuter,Mathf.Sqrt(dx*dx+dz*dz));
         var hut = WoodlandPoi.HutCentre(layout);
-        float hutEdge = Mathf.Max(Mathf.Abs(x-hut.x)-(WoodlandPoi.ReserveX+18f),Mathf.Abs(z-hut.y)-(WoodlandPoi.ReserveZ+18f));
-        hold = Mathf.Max(hold,1f-Mathf.SmoothStep(0f,26f,hutEdge));
+        float hutEdge = OutsideBox(x,z,hut,WoodlandPoi.ReserveX+18f,WoodlandPoi.ReserveZ+18f);
+        hold = Mathf.Max(hold,Fade(0f,26f,hutEdge));
         var camp = WoodlandPoi.CampCentre(layout);
-        float campEdge = Mathf.Max(Mathf.Abs(x-camp.x)-(WoodlandPoi.CampReserve+18f),Mathf.Abs(z-camp.y)-(WoodlandPoi.CampReserve+18f));
-        return Mathf.Max(hold,1f-Mathf.SmoothStep(0f,26f,campEdge));
+        float campEdge = OutsideBox(x,z,camp,WoodlandPoi.CampReserve+18f,WoodlandPoi.CampReserve+18f);
+        return Mathf.Max(hold,Fade(0f,26f,campEdge));
+    }
+
+    static float Fade(float inner, float outer, float distance)
+    {
+        return 1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(inner,outer,distance));
     }
 
     public static bool NearStart(WoodlandLayout layout, float x, float z)
@@ -148,8 +138,13 @@ public static class WoodlandSurvivalMap
         float dx = x, dz = z-layout.ClearingZ;
         if (dx*dx+dz*dz < SpawnKeep*SpawnKeep) return true;
         var hut = WoodlandPoi.HutCentre(layout);
-        if (Mathf.Abs(x-hut.x) < WoodlandPoi.ReserveX+28f && Mathf.Abs(z-hut.y) < WoodlandPoi.ReserveZ+28f) return true;
-        return WoodlandPoi.CampReserved(layout,x,z,28f);
+        float hutR = Mathf.Max(WoodlandPoi.ReserveX,WoodlandPoi.ReserveZ)+28f;
+        float hx = x-hut.x, hz = z-hut.y;
+        if (hx*hx+hz*hz < hutR*hutR) return true;
+        var camp = WoodlandPoi.CampCentre(layout);
+        float campR = WoodlandPoi.CampReserve+28f;
+        float cx = x-camp.x, cz = z-camp.y;
+        return cx*cx+cz*cz < campR*campR;
     }
 
     static void Add(Biome kind, float weight, ref float forest, ref float meadow, ref float plains)
@@ -159,21 +154,50 @@ public static class WoodlandSurvivalMap
         else forest += weight;
     }
 
-    static Site Nearest(float x, float z, out float best, out int index)
+    static void SoftWeights(float x, float z, out float forest, out float meadow, out float plains)
     {
-        best = float.PositiveInfinity;
-        index = 0;
-        var chosen = sites[0];
+        Warp(x,z,out float qx,out float qz);
+        forest = meadow = plains = 0f;
+        float sum = 0f;
+        float inv = -1f/(2f*SoftSigma*SoftSigma);
+        int nearest = 0;
+        float best = float.PositiveInfinity;
         for (int i=0; i<sites.Length; i++)
         {
-            float dx = x-sites[i].X, dz = z-sites[i].Z;
+            float dx = qx-sites[i].X, dz = qz-sites[i].Z;
             float d = dx*dx+dz*dz;
-            if (d >= best) continue;
-            best = d;
-            index = i;
-            chosen = sites[i];
+            if (d < best) { best = d; nearest = i; }
+            if (dx > SoftReach || dx < -SoftReach || dz > SoftReach || dz < -SoftReach) continue;
+            float w = Mathf.Exp(d*inv);
+            Add(sites[i].Kind,w,ref forest,ref meadow,ref plains);
+            sum += w;
         }
-        return chosen;
+        if (sum < 1e-8f)
+        {
+            forest = meadow = plains = 0f;
+            Add(sites[nearest].Kind,1f,ref forest,ref meadow,ref plains);
+            return;
+        }
+        forest /= sum;
+        meadow /= sum;
+        plains /= sum;
+    }
+
+    static void Warp(float x, float z, out float qx, out float qz)
+    {
+        float ax = Mathf.PerlinNoise(x*.0092f+2.1f,z*.0092f+8.4f)-.5f;
+        float az = Mathf.PerlinNoise(x*.0092f+17.6f,z*.0092f+3.8f)-.5f;
+        float bx = Mathf.PerlinNoise(x*.023f+11.2f,z*.023f+4.7f)-.5f;
+        float bz = Mathf.PerlinNoise(x*.023f+6.3f,z*.023f+19.1f)-.5f;
+        qx = x+(ax*1.42f+bx*.58f)*WarpReach;
+        qz = z+(az*1.42f+bz*.58f)*WarpReach;
+    }
+
+    static float OutsideBox(float x, float z, Vector2 centre, float rx, float rz)
+    {
+        float dx = Mathf.Max(0f,Mathf.Abs(x-centre.x)-rx);
+        float dz = Mathf.Max(0f,Mathf.Abs(z-centre.y)-rz);
+        return Mathf.Sqrt(dx*dx+dz*dz);
     }
 
     static void Ensure(WoodlandLayout layout)

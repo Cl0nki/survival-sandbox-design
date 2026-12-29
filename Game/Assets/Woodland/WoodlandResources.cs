@@ -143,6 +143,9 @@ sealed class WoodlandResources
                 // Older saves can have natural scatter at the new hut site.
                 // Preserve player drops and bags; only place natural resources outside it.
                 if (node.Dropped == 0 && node.Loot == 0 && world.PoiReserved(node.Position.x,node.Position.z)) continue;
+                if (node.Dropped == 0 && node.Loot == 0 && HiddenPickup(node.Position.x,node.Position.z)) continue;
+                if (node.Dropped == 0 && node.Loot == 0 && node.Yield.Kind == (byte)Item.Berries &&
+                    !FitsBerries(node.Position.x,node.Position.z)) continue;
                 if (node.Yield.Kind == (byte)Item.Pebble && node.Dropped == 0 && node.Loot == 0) continue;
                 patch.Nodes[node.Id] = new ResourceNode {
                     Id = node.Id, Position = node.Position, Yield = node.Yield.ToStack(),
@@ -154,6 +157,9 @@ sealed class WoodlandResources
             foreach (var item in patchSave.Spent)
             {
                 if (world.PoiReserved(item.Position.x,item.Position.z)) continue;
+                if (item.Tool == 0 && HiddenPickup(item.Position.x,item.Position.z)) continue;
+                if (item.Tool == 0 && item.Yield.Kind == (byte)Item.Berries &&
+                    !FitsBerries(item.Position.x,item.Position.z)) continue;
                 patch.Spent.Add(new Spent {
                     Node = new ResourceNode {
                         Id = item.Id, Position = item.Position, Yield = item.Yield.ToStack(),
@@ -294,6 +300,9 @@ sealed class WoodlandResources
                 if (item.Left > 0) continue;
                 var point = item.Node.Position;
                 if (world.PoiReserved(point.x,point.z)) continue;
+                if (!item.Obstacle && HiddenPickup(point.x,point.z)) { patch.Spent.RemoveAt(i); continue; }
+                if (!item.Obstacle && item.Node.Yield.Kind == Item.Berries &&
+                    !FitsBerries(point.x,point.z)) { patch.Spent.RemoveAt(i); continue; }
                 if (claimed != null && claimed(point)) continue;
                 if (covered != null && covered(point)) continue;
                 if (item.Obstacle && world.HidesRoot(point)) continue;
@@ -441,7 +450,7 @@ sealed class WoodlandResources
     {
         if (patch.Stoned) return;
         WoodlandStones.Each(layout,key.x,key.y,WoodlandWorld.Cell,
-            (x,z) => world.HidesRoot(x,z) || layout.EdgeDistance(x,z) < 1 || WoodlandSurvivalMap.Water(layout,x,z),
+            (x,z) => world.HidesRoot(x,z) || layout.EdgeDistance(x,z) < 1 || WoodlandSurvivalMap.Water(layout,x,z) || HiddenPickup(x,z),
             (x,z,_,_) =>
             {
                 var point = new Vector3(x,world.Ground(x,z),z);
@@ -451,24 +460,44 @@ sealed class WoodlandResources
         patch.Stoned = true;
     }
 
+    bool HiddenPickup(float x, float z) =>
+        world.Meadow || WoodlandSurvivalMap.HidesPickups(layout,x,z);
+
+    bool FitsBerries(float x, float z) =>
+        !world.Meadow && !world.Plains && WoodlandSurvivalMap.FitsBerries(layout,x,z);
+
+    void CullHiddenPickups(Patch patch)
+    {
+        gone.Clear();
+        foreach (var node in patch.Nodes.Values)
+            if (node.Tool == Item.None && node.Loot == 0 && node.Dropped == 0 &&
+                (HiddenPickup(node.Position.x,node.Position.z) ||
+                 node.Yield.Kind == Item.Berries && !FitsBerries(node.Position.x,node.Position.z)))
+                gone.Add(node.Id);
+        foreach (int id in gone) patch.Nodes.Remove(id);
+    }
+
     void Scatter(Vector2Int key, Patch patch)
     {
         world.Populate(key,patch.Nodes);
         patch.Generated = true;
         Forage(key,patch);
         Stones(key,patch);
+        CullHiddenPickups(patch);
         for (int i=0; i<22; i++)
         {
             float x = WoodlandWorld.Cell*(key.x+(float)random.NextDouble());
             float z = WoodlandWorld.Cell*(key.y+(float)random.NextDouble());
             if (layout.EdgeDistance(x,z)<1 || world.PoiReserved(x,z) ||
                 (Mathf.Abs(x)<10 && Mathf.Abs(z-layout.ClearingZ)<7) ||
-                WoodlandSurvivalMap.Water(layout,x,z)) continue;
+                WoodlandSurvivalMap.Water(layout,x,z) || HiddenPickup(x,z)) continue;
             var point = new Vector3(x,world.Ground(x,z),z);
             if (covered != null && covered(point) || Crowded(patch,point)) continue;
             int roll = random.Next(10);
             if (roll < 4) continue; // Small stones stay decoration.
-            Plant(x,z,roll < 7 ? Item.Branch : roll < 9 ? Item.Fibre : Item.Berries);
+            var kind = roll < 7 ? Item.Branch : roll < 9 ? Item.Fibre : Item.Berries;
+            if (kind == Item.Berries && !FitsBerries(x,z)) continue;
+            Plant(x,z,kind);
         }
         if (covered == null) return;
         gone.Clear();
@@ -499,6 +528,7 @@ sealed class WoodlandResources
                 {
                     Forage(key,patch);
                     Stones(key,patch);
+                    CullHiddenPickups(patch);
                 }
             }
             foreach (var change in patch.Cleared)

@@ -2190,6 +2190,31 @@ public sealed class WoodlandTests
         Assert.Greater(layout.MapUv(layout.size*.5f,0).x,.5f);
     }
 
+    [TestCase(2000)]
+    [TestCase(4000)]
+    public void DebugMapFillsASurvivalOverviewWithinHalfASecond(int size)
+    {
+        var layout = new WoodlandLayout(2031,size);
+        WoodlandSurvivalMap.Bind(layout,true);
+        try
+        {
+            WoodlandMeadow.CanopyAt(layout,0,layout.ClearingZ);
+            WoodlandPlains.CanopyAt(layout,0,layout.ClearingZ);
+            var pixels = new Color32[WoodlandDebugMap.Pixels*WoodlandDebugMap.Pixels];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            WoodlandDebugMap.Fill(layout,false,false,true,true,false,pixels);
+            watch.Stop();
+            Assert.Less(watch.Elapsed.TotalMilliseconds,500);
+            float step = layout.TerrainSize/(float)WoodlandDebugMap.Pixels;
+            int px = Mathf.Clamp(Mathf.FloorToInt((0f+layout.TerrainSize*.5f)/step),0,WoodlandDebugMap.Pixels-1);
+            int py = Mathf.Clamp(Mathf.FloorToInt((layout.ClearingZ+layout.TerrainSize*.5f)/step),0,WoodlandDebugMap.Pixels-1);
+            var mark = pixels[py*WoodlandDebugMap.Pixels+px];
+            Assert.Greater(mark.r,180);
+            Assert.Greater(mark.g,140);
+        }
+        finally { WoodlandSurvivalMap.Bind(layout,false); }
+    }
+
     [TestCase(0f,"Norden")]
     [TestCase(45f,"Nordosten")]
     [TestCase(90f,"Osten")]
@@ -3778,6 +3803,8 @@ public sealed class WoodlandTests
             Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,hut.x,hut.y));
             Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,camp.x,camp.y));
             Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,layout.size*.5f+20f,0));
+            Assert.IsFalse(WoodlandSurvivalMap.HidesPickups(layout,0,layout.ClearingZ));
+            Assert.IsTrue(WoodlandSurvivalMap.FitsBerries(layout,0,layout.ClearingZ));
 
             int forest = 0, meadow = 0, plains = 0, ponds = 0, lakes = 0;
             for (int z=-900; z<=900; z+=20)
@@ -3791,6 +3818,12 @@ public sealed class WoodlandTests
                 }
                 if (WoodlandMeadow.PondAt(layout,x,z) > .4f) ponds++;
                 if (WoodlandPlains.LakeAt(layout,x,z) > .4f) lakes++;
+                bool hidden = WoodlandSurvivalMap.HidesPickups(layout,x,z);
+                if (WoodlandSurvivalMap.Meadow(layout,x,z)) Assert.IsTrue(hidden);
+                else Assert.IsFalse(hidden);
+                bool berries = WoodlandSurvivalMap.FitsBerries(layout,x,z);
+                if (WoodlandSurvivalMap.Forest(layout,x,z)) Assert.IsTrue(berries);
+                else Assert.IsFalse(berries);
             }
             Assert.Greater(forest,80);
             Assert.Greater(meadow,80);
@@ -3879,6 +3912,31 @@ public sealed class WoodlandTests
             }
             Assert.IsTrue(interiorWoods);
             Assert.IsTrue(rimClearing);
+
+            int longestStraight = 0;
+            for (int x=-860; x<=860; x+=8)
+            {
+                int run = 0;
+                for (int z=-860; z<=860; z+=8)
+                {
+                    bool edge = WoodlandSurvivalMap.At(layout,x,z) != WoodlandSurvivalMap.At(layout,x+8,z);
+                    if (!edge) { run = 0; continue; }
+                    run += 8;
+                    if (run > longestStraight) longestStraight = run;
+                }
+            }
+            for (int z=-860; z<=860; z+=8)
+            {
+                int run = 0;
+                for (int x=-860; x<=860; x+=8)
+                {
+                    bool edge = WoodlandSurvivalMap.At(layout,x,z) != WoodlandSurvivalMap.At(layout,x,z+8);
+                    if (!edge) { run = 0; continue; }
+                    run += 8;
+                    if (run > longestStraight) longestStraight = run;
+                }
+            }
+            Assert.Less(longestStraight,168);
         }
         finally
         {
