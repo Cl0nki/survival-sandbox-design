@@ -1,6 +1,6 @@
 # Survival Sandbox – Projektplan
 
-Stand: 28.12.2026. Dieses Dokument ist die gültige Planung. Was im Waldtest bereits gilt, ist die Regel. Spätere Biome, Durst und Temperatur kommen dazu. Ressourcen und Tiere wachsen außerhalb der Flaggenflächen nach. Die Welt läuft weiter.
+Stand: 29.12.2026. Dieses Dokument ist die gültige Planung. Was im Waldtest bereits gilt, ist die Regel. Spätere Biome, Durst und Temperatur kommen dazu. Ressourcen und Tiere wachsen außerhalb der Flaggenflächen nach. Die Welt läuft weiter.
 
 Techniktest: [Waldtest](waldtest.md). Kameraprobe: [Grafiktest](grafiktest.md). Tasten: [Tastenbelegung](tastenbelegung.md).
 
@@ -39,13 +39,13 @@ Arbeitsrechner: Ryzen 9 3900X, RTX 2080 Ti, 64 GiB RAM. 50 gleichzeitige Spieler
 
 - Ein Zyklus dauert 40 Minuten Tag und 20 Minuten Nacht. Dämmerung und Morgengrauen dauern je 90 Sekunden.
 - Die Welt startet im Hellen. Wer später beitritt, kommt in die aktuelle Phase.
-- Die Welt läuft weiter: Weltzeit, Nachwachsen und Weltzustand gehen weiter, auch wenn niemand online ist und auch wenn der Server aus war. Beim nächsten Start holt der Server die verstrichene Zeit nach.
+- Die Welt läuft weiter: Weltzeit, Nachwachsen und Weltzustand gehen weiter, auch wenn niemand online ist. Der Dedicated Server bleibt auf eigener Hardware dauerhaft an.
 - Der Dedicated Server schreibt `world.json` neben `layout.json`. Gespeichert werden Bauten samt Teilzahlungen, Besitz, Schlafstellen, Lager, Feuerstellen, Hochöfen, veränderte Sammelstellen, Drops, Todesbeutel, Tiere, Weltzeit und Spielerstände.
 - Schreiben läuft zuerst in eine temporäre Datei, danach wird die letzte gültige Datei zur Sicherung. Eine unlesbare Hauptdatei fällt auf die Sicherung zurück. Fehlen beide Dateien, startet eine neue Welt.
 - Nach Verbindungsabbruch oder Neustart erkennt der Server dieselbe Figur am Client-Token und gibt Inventar, Position, Besitz und Schlafstelle zurück.
 - `-Play` speichert unter `Game\Builds\Woodland\Worlds\<Seed>-<Größe>`.
 
-Im aktuellen Waldtest steht die Weltzeit noch still, solange der Server aus ist. Die Regel oben gilt trotzdem: Die Welt soll weiterlaufen.
+Solange der Server läuft, gehen Weltzeit, Nachwachsen und Weltzustand weiter. Eine Pause mit ausgeschaltetem Server holt keine Zeit nach.
 
 ## Überleben
 
@@ -96,7 +96,7 @@ Abbau: Linksklick halten, Treffer durch Kollision in Blickrichtung. Ein Fels lie
 
 Werkbankrezepte: Verband aus 4 Fasern. Bogen aus 2 Holz und 2 Fasern. 1 Holz und 1 Faser ergeben 3 Pfeile. Jagdpistole aus 6 Stein, 2 Holz, 1 Stiel und 2 Fasern. 2 Stein und 1 Faser ergeben ein leeres Pistolenmagazin. 1 Stein und 1 Faser ergeben 4 Patronen. Jagdgewehr aus 8 Stein, 4 Holz, 1 Stiel und 3 Fasern. 3 Stein und 1 Faser ergeben ein leeres Gewehrmagazin. 2 Stein und 1 Faser ergeben 3 Gewehrpatronen. Patronen auf ein Magazin legen füllt es.
 
-Lagerfeuer, großes Lagerfeuer und Grill brauchen Holz und Anzünden. Ein Holz brennt 60 Sekunden. Beeren, Pilze und Fleisch garen in 8 Sekunden. Der Hochofen steht, Schmelzen und Brennen fehlen noch.
+Lagerfeuer, großes Lagerfeuer und Grill brauchen Holz und Anzünden. Ein Holz brennt 60 Sekunden. Beeren, Pilze und Fleisch garen in 8 Sekunden. Der Hochofen macht aus Holz Kohle. Brennstoff ist Holz, Kohle oder Äste. Ein Ast brennt 30 Sekunden, Holz 60 Sekunden, Kohle 90 Sekunden. Ein Holz wird in 12 Sekunden zu Kohle. Schmelzen fehlt noch.
 
 ## Sicht, Kamera und Bewegung
 
@@ -125,6 +125,8 @@ Schießstand: eigene lokale Karte mit drei Bahnen, Scheiben, einer Reihe Lochwä
 Tierweide: eigene lokale Karte zum Prüfen von Reh, Wildschwein und Hase. Start mit `.\tools\fauna.ps1`. Offenes Gras, drei Tiere je Art in Blickrichtung, Hunger steht still, kein Weltspeicher. Dieselbe Kamera und dieselbe Jagd wie im Wald.
 
 Grasland: eigene lokale Karte für das gemäßigte Grasland. Start mit `.\tools\meadow.ps1`. Die ganze Karte ist eine grünere Wiese mit durchgehend hohem Gras, kleinen Oasen aus Eichen um einen Teich, vereinzelten Einzelbäumen und einzelnen Felsen. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald.
+
+Ebene: eigene lokale Karte zum Gestalten. Start mit `.\tools\plains.ps1`. Birken, Gras, dichtere große Felsen, Seen etwa fünfmal so groß und tiefer als die Graslandteiche. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald. Die Kantenlänge bleibt 1000 m.
 
 Tiere im ersten Biom:
 
@@ -160,7 +162,7 @@ Wölfe und Nexus fehlen noch. Spieler können sich mit Nahkampf, Bogen, Pistole 
 | Werkbank | 3 Holz | Werkbankrezepte |
 | Lange Lagerkiste, Fass | je 3 Holz | je 20 Plätze |
 | Kleines Lagerfeuer, großes Lagerfeuer, Grill | je 3 Holz | Brennstoff und Kochen |
-| Hochofen | 8 Stein | nur draußen, noch ohne Schmelzen |
+| Hochofen | 8 Stein | nur draußen, Holz zu Kohle |
 | Baustrahler | 3 Holz | gerichtetes Licht |
 | Zaun | 3 Holz | 4 m, Aufrüstung zur Palisade für 3 Holz |
 | Wehrgang | 5 Holz | an Zaun oder Palisade, Treppe an der freien Seite |
@@ -173,14 +175,13 @@ Zurückgestellte Meshes bleiben für spätere Deko und weitere Teile erhalten, d
 
 ## Was schon spielbar ist
 
-Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben, die Tierweide und das Grasland sind eigene lokale Karten. Start über `Woodland.exe` im Projektstamm mit Kartenwahl im Client, oder weiter mit `.\tools\range.ps1`, `.\tools\fauna.ps1` und `.\tools\meadow.ps1`.
+Im Waldtest spielbar: Sammeln, Inventar, Startkette, Abbau, Hunger, Kochen, Tod und Respawn, Tag und Nacht, Fahnenbau, Holz- und Steinbau, Türen und Fenster, Geschosse, Lager, Werkbank, Zaun, Wehrgang, Barrikaden, Speer, Bogen, Jagdpistole, Jagdgewehr, Rehe, Wildschweine, Hasen, Spielerkampf, Nachwachsen außerhalb der Flaggenflächen und Weltspeicher mit Wiederverbindung. Der Schießstand mit drei Bahnen und Scheiben, die Tierweide, das Grasland und die Ebene sind eigene lokale Karten. Start über `Woodland.exe` im Projektstamm mit Kartenwahl im Client, oder weiter mit `.\tools\range.ps1`, `.\tools\fauna.ps1`, `.\tools\meadow.ps1` und `.\tools\plains.ps1`.
 
 Start: `Woodland.exe` im Projektstamm. **Spiel starten** öffnet die Kartenwahl im Client. Bauen von Vorschau oder Standard: `Build.cmd` oder `.\tools\woodland.ps1 -Build` bzw. `-BuildPreview`. Wald ohne Kartenwahl: `.\tools\woodland.ps1 -Play`. Prüfung: `.\tools\woodland.ps1 -Test -Build -Check`.
 
 ## Beschlossen, im Waldtest noch offen
 
-- Die Welt läuft weiter, auch nach einer Serverpause.
 - Durst und Temperatur kommen später.
 - Weitere Biome nach dem Wald. Das Grasland ist zuerst eine eigene Gestaltungskarte.
 - Nexus als spätere Bedrohung.
-- Hochofen mit Schmelzen und Brennen.
+- Hochofen mit Schmelzen.

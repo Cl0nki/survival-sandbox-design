@@ -54,7 +54,7 @@ def stick(x, y, u, v, w, dark=False):
         brush.ellipse(((x-r)*4,(y-r)*4,(x+r)*4,(y+r)*4),"#"+c)
 
 
-ICONS = ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB","CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug")
+ICONS = ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB","CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug","Charcoal")
 
 MESH_ICONS = {
     "Pistol","Bullet","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver",
@@ -110,6 +110,14 @@ for name in ICONS:
         stick(19,53,65,24,21)
         stick(36,67,81,38,22)
         stick(23,78,69,49,20)
+    elif name == "Charcoal":
+        def lump(x, y, s, dark, mid, light):
+            poly(dark,(x,y+18*s),(x+8*s,y+4*s),(x+28*s,y),(x+46*s,y+8*s),(x+50*s,y+26*s),(x+34*s,y+40*s),(x+10*s,y+38*s))
+            poly(mid,(x+8*s,y+16*s),(x+16*s,y+6*s),(x+34*s,y+8*s),(x+40*s,y+22*s),(x+26*s,y+32*s),(x+12*s,y+28*s))
+            poly(light,(x+18*s,y+12*s),(x+28*s,y+10*s),(x+32*s,y+18*s),(x+22*s,y+20*s))
+        lump(8,28,1.05,"141618","2a2d30","4a4e52")
+        lump(42,46,.78,"101214","24272a","3e4246")
+        lump(18,58,.62,"181a1c","303438","55595e")
     elif name == "Fibre":
         for dark, light, pairs in (
             ("243628", "4e6a3c", (((48,80),(30,34)),((40,70),(22,48)),((36,62),(18,40)),((42,54),(26,30)),((46,46),(34,24)))),

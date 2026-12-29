@@ -50,8 +50,8 @@ public sealed class WoodlandServer
     readonly List<(int Slot, int Node, float Ready)> racks = new();
     readonly List<int> hidden = new();
     readonly NetworkManager net;
-    readonly bool smoke, local, range, fauna, meadow;
-    bool Trial => range || fauna || meadow;
+    readonly bool smoke, local, range, fauna, meadow, plains;
+    bool Trial => range || fauna || meadow || plains;
     readonly string saveFolder;
     readonly List<(Vector3 point, float radius, Vector3 forward, float cone)> lights = new();
     readonly Dictionary<ulong,Hello> pending = new();
@@ -65,7 +65,7 @@ public sealed class WoodlandServer
     float sentClock = -1;
     float savedAt = -999;
 
-    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false, bool meadow = false)
+    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false, bool meadow = false, bool plains = false)
     {
         this.net = net;
         this.layout = layout;
@@ -74,9 +74,10 @@ public sealed class WoodlandServer
         this.range = range;
         this.fauna = fauna;
         this.meadow = meadow;
+        this.plains = plains;
         this.saveFolder = saveFolder;
         WoodlandBuildCatalog.ChargeMaterials = true;
-        world = new WoodlandWorld(layout, true, range, fauna, meadow);
+        world = new WoodlandWorld(layout, true, range, fauna, meadow, plains);
         structures = new WoodlandStructures(world);
         var save = Trial || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
         resources = new WoodlandResources(world,layout,save == null && !Trial,Trial);
@@ -401,6 +402,12 @@ public sealed class WoodlandServer
             state.CookLeft = hearth.Cook;
             state.Lit = (byte)(hearth.Lit ? 1 : 0);
         }
+        else if (furnace != null)
+        {
+            state.FuelLeft = furnace.Burn;
+            state.CookLeft = furnace.Cook;
+            state.Lit = (byte)(furnace.Lit ? 1 : 0);
+        }
         for (int i=0; i<=WoodlandInventory.Cursor; i++) state.Slots.Add(player.Bag[i]);
         if (chest != null)
             for (int i=0; i<WoodlandChest.Size; i++) state.Slots.Add(chest[i]);
@@ -474,7 +481,7 @@ public sealed class WoodlandServer
         started = true;
         Send(net,id,new Welcome {
             Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature,
-            Range = (byte)(range ? 1 : fauna ? 2 : meadow ? 3 : 0)
+            Range = (byte)(range ? 1 : fauna ? 2 : meadow ? 3 : plains ? 4 : 0)
         });
         Send(net,id,new Clock { Seconds = clock });
         SendCharge(id);
@@ -622,7 +629,7 @@ public sealed class WoodlandServer
         TickHearths();
         if (!range)
         {
-            if (!fauna && !meadow) RestockWilds();
+            if (!fauna && !meadow && !plains) RestockWilds();
             TickDeer();
             TickBoars();
             TickBunnies();
@@ -1246,7 +1253,7 @@ public sealed class WoodlandServer
                 threats.Add((player.Body.transform.position,player.Input.Crouch != 0));
         }
         int before = herd.Deer.Count;
-        if (!fauna && !meadow)
+        if (!fauna && !meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) herd.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (herd.Deer.Count != before) StreamCollision();
@@ -1256,7 +1263,7 @@ public sealed class WoodlandServer
     void TickBoars()
     {
         int before = sounder.Boars.Count;
-        if (!fauna && !meadow)
+        if (!fauna && !meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (sounder.Boars.Count != before) StreamCollision();
@@ -1266,7 +1273,7 @@ public sealed class WoodlandServer
     void TickBunnies()
     {
         int before = warren.Bunnies.Count;
-        if (!fauna && !meadow)
+        if (!fauna && !meadow && !plains)
             foreach (var player in players.Values)
                 if (player.Ready) warren.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (warren.Bunnies.Count != before) StreamCollision();
@@ -1405,6 +1412,21 @@ public sealed class WoodlandServer
                 if (player.Ready && player.Chest == site.Data.Id)
                     SendBag(id,player,BagResult.Ok,default);
         }
+        foreach (var site in sites.All)
+        {
+            if (site.Furnace == null) continue;
+            bool lit = site.Furnace.Lit;
+            bool charred = site.Furnace.Tick(dt);
+            byte open = (byte)(site.Furnace.Lit ? 1 : 0);
+            if (charred || lit != site.Furnace.Lit || site.Data.Open != open)
+            {
+                site.Data.Open = open;
+                site.Revision++;
+            }
+            foreach (var (id,player) in players)
+                if (player.Ready && player.Chest == site.Data.Id)
+                    SendBag(id,player,BagResult.Ok,default);
+        }
     }
 
     void Step(Player p)
@@ -1488,7 +1510,12 @@ public sealed class WoodlandServer
                 saved.Lit = (byte)(site.Hearth.Lit ? 1 : 0);
             }
             if (site.Furnace != null)
+            {
                 saved.Hearth = SavedStack.Pack(DumpFurnace(site.Furnace));
+                saved.Burn = site.Furnace.Burn;
+                saved.Cook = site.Furnace.Cook;
+                saved.Lit = (byte)(site.Furnace.Lit ? 1 : 0);
+            }
             siteList.Add(saved);
         }
         var beds = new List<SavedBed>();
@@ -1614,7 +1641,7 @@ public sealed class WoodlandServer
             if (saved.Data.Complete && saved.Data.Furnace)
             {
                 furnace = new WoodlandFurnace();
-                furnace.Restore(SavedStack.Unpack(saved.Hearth));
+                furnace.Restore(SavedStack.Unpack(saved.Hearth),saved.Burn,saved.Cook,saved.Lit != 0);
             }
             sites.RestoreSite(saved.Owner,saved.Data,saved.Revision,chest,hearth,furnace);
         }

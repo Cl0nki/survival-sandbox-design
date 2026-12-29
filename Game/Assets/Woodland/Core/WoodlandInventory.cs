@@ -1,6 +1,6 @@
 using System;
 
-public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper }
+public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe, Pick, StoneTool, Handle, Torch, CookedBerries, Bandage, Meat, CookedMeat, Bow, Spear, Arrow, Pistol, Bullet, Mushrooms, CookedMushrooms, Rifle, RifleRound, ArmyPistol, CivilianPistol, PolicePistol, Revolver, ArmyShotgun, PoliceShotgun, PumpShotgun, AssaultShotgun, ArmySmg, CivilianSmg, PoliceSmg, SpecialSmg, TacticalSmg, Rifle545, Rifle556, Rifle556Proto, Rifle939, Bullpup, ArmySniper, PoliceSniper, PrecisionSniper, HeavySniper, Lmg, Hmg, RocketLauncher, RocketLauncherB, CombatAxe, CombatKnife, FlickKnife, Karambit, Kukri, Machete, ThrowingKnife, Bayonet545, Bayonet556, SapperShovel, SapperShovelB, FragGrenade, SmokeGrenade, StunGrenade, Molotov, C4, AntiTankMine, InfantryMine, Rocket, Ammo380, Ammo357, Ammo45, Ammo57, Ammo545, Ammo556, Ammo762, Ammo939, Ammo300, Ammo50, Buckshot, Slug, MagPistol, MagRifle, MagArmyPistol, MagCivilianPistol, MagPolicePistol, MagAssaultShotgun, MagArmySmg, MagPoliceSmg, MagSpecialSmg, MagTacticalSmg, MagRifle545, MagRifle556, MagRifle939, MagBullpup, MagArmySniper, MagPoliceSniper, MagPrecisionSniper, MagHeavySniper, Charcoal }
 public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload }
 public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed }
 
@@ -20,7 +20,7 @@ public readonly struct ItemStack
         Item.Berries or Item.CookedBerries or Item.Mushrooms or Item.CookedMushrooms or Item.Meat or Item.CookedMeat or Item.Arrow => 20,
         _ when WoodlandArms.Stack(kind) > 0 => WoodlandArms.Stack(kind),
         Item.Torch or Item.Bandage => 5,
-        Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle => 50,
+        Item.Fibre or Item.Branch or Item.Wood or Item.Stone or Item.Handle or Item.Charcoal => 50,
         Item.Pebble => 50,
         _ => 0
     };
@@ -454,13 +454,12 @@ public sealed class WoodlandInventory
     static bool StoreFurnace(WoodlandFurnace furnace, ref ItemStack stack)
     {
         int before = stack.Count;
-        int start = stack.Kind == Item.Wood ? WoodlandFurnace.Fuel : 0;
-        for (int n=0; n<WoodlandFurnace.Size && stack.Count>0; n++)
-        {
-            int i = (start+n)%WoodlandFurnace.Size;
-            if (!WoodlandFurnace.Allows(i,stack.Kind)) continue;
-            Move(ref stack,ref furnace.Slots[i],stack.Count);
-        }
+        if (stack.Kind == Item.Wood)
+            Move(ref stack,ref furnace.Slots[WoodlandFurnace.Input],stack.Count);
+        if (WoodlandFurnace.FuelItem(stack.Kind))
+            Move(ref stack,ref furnace.Slots[WoodlandFurnace.Fuel],stack.Count);
+        if (stack.Kind == Item.Charcoal)
+            Move(ref stack,ref furnace.Slots[WoodlandFurnace.Output],stack.Count);
         return stack.Count < before;
     }
 

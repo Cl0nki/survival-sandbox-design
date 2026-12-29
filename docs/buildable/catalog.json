@@ -286,14 +286,14 @@
     {
       "id": "Furnace",
       "title": "Hochofen",
-      "hint": "Nur draußen, noch ohne Funktion",
+      "hint": "Holz zu Kohle, nur draußen",
       "mesh": "SM_Furnace",
       "width": 2.3,
       "depth": 2.3,
       "height": 2.73,
       "tab": "Lighting",
       "role": "Furniture",
-      "light": 0.0,
+      "light": 12.0,
       "cost": {
         "wood": 0,
         "other": 8,

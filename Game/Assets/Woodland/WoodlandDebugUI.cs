@@ -7,7 +7,7 @@ sealed class WoodlandDebugUI
 {
     const int MapPixels = 384;
     readonly WoodlandLayout layout;
-    readonly bool meadow;
+    readonly bool meadow, plains;
     readonly VisualElement layer, panel, map, marker, facing, dayRow, buildRow;
     readonly Label place, time, phase, camera, dayValue, buildValue;
     readonly Image chart;
@@ -21,11 +21,12 @@ sealed class WoodlandDebugUI
     public bool BlocksPointer { get; private set; }
 
     public WoodlandDebugUI(VisualElement layer, WoodlandLayout layout,
-        System.Action<byte> skipClock, System.Action<byte> setCharge, bool meadow = false)
+        System.Action<byte> skipClock, System.Action<byte> setCharge, bool meadow = false, bool plains = false)
     {
         this.layer = layer;
         this.layout = layout;
         this.meadow = meadow;
+        this.plains = plains;
         this.skipClock = skipClock;
         this.setCharge = setCharge;
         panel = Add<VisualElement>(layer,"debug-panel");
@@ -189,16 +190,21 @@ sealed class WoodlandDebugUI
             float canopy = 1;
             for (int oz=-1; oz<=1; oz++)
             for (int ox=-1; ox<=1; ox++)
-                canopy = Mathf.Min(canopy,meadow
+                canopy = Mathf.Min(canopy,plains
+                    ? WoodlandPlains.CanopyAt(layout,wx+ox*step*.4f,wz+oz*step*.4f)
+                    : meadow
                     ? WoodlandMeadow.CanopyAt(layout,wx+ox*step*.4f,wz+oz*step*.4f)
                     : layout.CanopyAt(wx+ox*step*.4f,wz+oz*step*.4f));
             float edge = layout.EdgeDistance(wx,wz);
+            bool openGrass = meadow || plains;
             Color color = edge >= 0
-                ? Color.Lerp(meadow ? new Color(.46f,.68f,.28f) : open, woods, canopy)
-                : Color.Lerp(meadow ? new Color(.40f,.62f,.26f) : rimOpen, meadow ? woods : rimWoods, canopy);
+                ? Color.Lerp(openGrass ? new Color(.50f,.70f,.30f) : open, woods, canopy)
+                : Color.Lerp(openGrass ? new Color(.42f,.62f,.28f) : rimOpen, openGrass ? woods : rimWoods, canopy);
+            if (plains && WoodlandPlains.LakeAt(layout,wx,wz) > .35f) color = new Color(.18f,.38f,.46f);
             if (Mathf.Abs(edge) < step*1.2f) color = border;
-            float dx = wx, dz = meadow ? wz-WoodlandMeadow.Spawn(0).z : wz-layout.ClearingZ;
-            float sx = meadow ? wx-WoodlandMeadow.Spawn(0).x : wx;
+            var start = plains ? WoodlandPlains.Spawn(0) : meadow ? WoodlandMeadow.Spawn(0) : default;
+            float dx = wx, dz = openGrass ? wz-start.z : wz-layout.ClearingZ;
+            float sx = openGrass ? wx-start.x : wx;
             if (sx*sx+dz*dz < 18*18) color = spawn;
             pixels[y*MapPixels+x] = color;
         }

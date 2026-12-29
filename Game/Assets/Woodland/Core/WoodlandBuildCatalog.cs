@@ -98,7 +98,7 @@ public static class WoodlandBuildCatalog
         new(SiteKind.BonfireA,"Kleines Lagerfeuer","Brennstoff und Kochen","SM_Bonfire_01",new(.80f,.69f),.47f,BuildTab.Lighting,BuildRole.Light,WoodlandSight.FireLight,new(2,2)),
         new(SiteKind.BonfireC,"Großes Lagerfeuer","Brennstoff und Kochen","SM_Bonfire_03",new(1.10f,1.04f),1.55f,BuildTab.Lighting,BuildRole.Light,WoodlandSight.FireLight,new(3,3)),
         new(SiteKind.Brazier,"Grill","Brennstoff und Kochen","SM_Brazier",new(.54f,.27f),1.07f,BuildTab.Lighting,BuildRole.Light,10,new(2,1)),
-        new(SiteKind.Furnace,"Hochofen","Nur draußen, noch ohne Funktion","SM_Furnace",new(1.15f,1.15f),2.73f,BuildTab.Lighting,BuildRole.Furniture,cells:new(3,3)),
+        new(SiteKind.Furnace,"Hochofen","Holz zu Kohle, nur draußen","SM_Furnace",new(1.15f,1.15f),2.73f,BuildTab.Lighting,BuildRole.Furniture,WoodlandSight.FireLight,new(3,3)),
         new(SiteKind.LampA,"Baustrahler","Frei platzieren und ausrichten","SM_Lamp_01",new(.16f,.13f),.46f,BuildTab.Lighting,BuildRole.Light,WoodlandSight.LampLight),
 
         new(SiteKind.WoodFenceA,"Zaun","Stacheldraht","SM_Wooden_Fence_01",new(1.5f,.18f),2.43f,BuildTab.Fences,BuildRole.Defense,cells:new(4,1)),
@@ -200,12 +200,12 @@ public static class WoodlandBuildCatalog
         && kind != SiteKind.Fire;
     public static bool Storage(SiteKind kind) => TryGet(kind, out var piece) && piece.Role == BuildRole.Storage;
     public static bool Bed(SiteKind kind) => TryGet(kind, out var piece) && piece.Role == BuildRole.Bed;
-    public static bool Light(SiteKind kind) => TryGet(kind, out var piece) && piece.Role == BuildRole.Light;
+    public static bool Light(SiteKind kind) => TryGet(kind, out var piece) && (piece.Role == BuildRole.Light || Furnace(kind));
     public static bool Lamp(SiteKind kind) => kind is SiteKind.LampA or SiteKind.LampB or SiteKind.LampC or SiteKind.LampD;
     public static bool Hearth(SiteKind kind) => kind is SiteKind.BonfireA or SiteKind.BonfireC or SiteKind.Brazier or SiteKind.Fire;
     public static bool Furnace(SiteKind kind) => kind == SiteKind.Furnace;
     public static bool Workbench(SiteKind kind) => kind is SiteKind.WorkbenchA or SiteKind.WorkbenchB;
-    public static bool Lit(SiteData data) => data.Light && data.Complete && (!Hearth(data.Kind) || data.Open != 0);
+    public static bool Lit(SiteData data) => data.Light && data.Complete && (!(Hearth(data.Kind) || Furnace(data.Kind)) || data.Open != 0);
     public static bool Gate(SiteKind kind) => kind == SiteKind.Gate;
     // The listed fence, plus saved palisades that left the build list. A drag lays a straight run.
     public static bool FenceLine(SiteKind kind) =>
