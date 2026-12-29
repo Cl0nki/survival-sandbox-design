@@ -354,7 +354,7 @@ sealed class WoodlandBuildUI
         SiteResult.Marked => "Zum Abreißen markiert",
         SiteResult.Unmarked => "Markierung entfernt",
         SiteResult.Demolished => "Abgerissen · halbe Ressourcen im Inventar",
-        SiteResult.NeedMark => "Zuerst mit Linksklick markieren",
+        SiteResult.NeedMark => "Zuerst mit "+WoodlandBinds.Short(WoodlandAction.Fire)+" markieren",
         SiteResult.Upgraded => "Aufgerüstet",
         SiteResult.NeedWall => "Fertige Holzwand anvisieren",
         SiteResult.AlreadyUpgraded => "Bereits aufgerüstet",
@@ -393,9 +393,8 @@ sealed class WoodlandBuildUI
         bool fence = WoodlandBuildCatalog.FenceLine(selected);
         bool walkway = WoodlandBuildCatalog.Walkway(selected);
         bool line = fence || walkway;
-        var button = Mouse.current.leftButton;
-        bool release = button.wasReleasedThisFrame;
-        if (!line || !button.isPressed && !release) drawing = false;
+        bool release = WoodlandBinds.Released(WoodlandAction.Fire);
+        if (!line || !WoodlandBinds.Held(WoodlandAction.Fire) && !release) drawing = false;
         var ray = camera.ScreenPointToRay(mouse);
         var aim = player;
         for (int i=0; i<4; i++)
@@ -409,12 +408,12 @@ sealed class WoodlandBuildUI
         var drag = aim-drawFrom;
         drag.y = 0;
         bool stretch = drawing && drag.sqrMagnitude >= span*span*.25f;
-        if (stretch && key.rKey.wasPressedThisFrame)
+        if (stretch && WoodlandBinds.Pressed(WoodlandAction.Reload))
         {
             if (walkway) rotation = (byte)((rotation+4)%8);
             else flip = (byte)((flip+4)%8);
         }
-        else if (selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) && key.rKey.wasPressedThisFrame)
+        else if (selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) && WoodlandBinds.Pressed(WoodlandAction.Reload))
         {
             bool walkStair = false;
             if (selected == SiteKind.StraightStair)
@@ -425,7 +424,7 @@ sealed class WoodlandBuildUI
                     peekPlan.WalkStair;
             }
             int step = walkway || walkStair ? 4 : new SiteData { Kind = selected }.Stair || WoodlandBuildCatalog.Get(selected).Cells.x > 0 ? 2 : 1;
-            rotation = (byte)((rotation+8+(key.shiftKey.isPressed ? -step : step))%8);
+            rotation = (byte)((rotation+8+(WoodlandBinds.ShiftHeld ? -step : step))%8);
         }
         if (line)
         {
@@ -497,7 +496,7 @@ sealed class WoodlandBuildUI
         }
         else art.Preview(SiteKind.None,default,0,false);
         ShowTarget(camera,point+Vector3.up*.8f,valid ?
-            $"<color=#9AE6B1>Linksklick</color>   {(replace != null ? "Wand ersetzen" : "Plan setzen")}" :
+            $"<color=#9AE6B1>{WoodlandBinds.Short(WoodlandAction.Fire)}</color>   {(replace != null ? "Wand ersetzen" : "Plan setzen")}" :
             $"<color=#FF9988>{Message(result)}</color>");
         if (click && valid)
             Request(new SiteRequest { Action = SiteAction.Place, Kind = selected, Point = xz, Rotation = rotation });
@@ -571,7 +570,7 @@ sealed class WoodlandBuildUI
             if (click) Request(new SiteRequest { Id = data.Id, Action = action });
         }
         ShowTarget(camera,data.Point+Vector3.up*2.7f,valid ?
-            $"<color=#9AE6B1>Linksklick</color>   {text}" : $"<color=#FF9988>{text}</color>");
+            $"<color=#9AE6B1>{WoodlandBinds.Short(WoodlandAction.Fire)}</color>   {text}" : $"<color=#FF9988>{text}</color>");
     }
 
     void EditUpgrade(Camera camera, Vector3 player, Vector2 pointer, bool click)
@@ -624,7 +623,7 @@ sealed class WoodlandBuildUI
             if (click) Request(new SiteRequest { Id = data.Id, Action = SiteAction.Upgrade });
         }
         ShowTarget(camera,DemolishLabel(data),valid ?
-            $"<color=#9AE6B1>Linksklick</color>   {text}" : $"<color=#FF9988>{text}</color>");
+            $"<color=#9AE6B1>{WoodlandBinds.Short(WoodlandAction.Fire)}</color>   {text}" : $"<color=#FF9988>{text}</color>");
     }
 
     static bool UpgradeAim(SiteData piece, Vector3 player)
@@ -668,15 +667,15 @@ sealed class WoodlandBuildUI
         {
             if (data.Mark != 0)
             {
-                text = "<color=#FFC443>F</color>   Abreißen    ·    <color=#9AE6B1>Linksklick</color>   Markierung lösen";
-                if (key.fKey.wasPressedThisFrame)
+                text = $"<color=#FFC443>{WoodlandBinds.Short(WoodlandAction.Interact)}</color>   Abreißen    ·    <color=#9AE6B1>{WoodlandBinds.Short(WoodlandAction.Fire)}</color>   Markierung lösen";
+                if (WoodlandBinds.Pressed(WoodlandAction.Interact))
                     Request(new SiteRequest { Id = data.Id, Action = SiteAction.Demolish });
-                else if (key.xKey.wasPressedThisFrame || click)
+                else if (WoodlandBinds.Pressed(WoodlandAction.CancelPlan) || click)
                     Request(new SiteRequest { Id = data.Id, Action = SiteAction.Mark });
             }
             else
             {
-                text = "<color=#9AE6B1>Linksklick</color>   Zum Abreißen markieren";
+                text = $"<color=#9AE6B1>{WoodlandBinds.Short(WoodlandAction.Fire)}</color>   Zum Abreißen markieren";
                 if (click) Request(new SiteRequest { Id = data.Id, Action = SiteAction.Mark });
             }
             ShowTarget(camera,DemolishLabel(data),text);
@@ -698,11 +697,12 @@ sealed class WoodlandBuildUI
             input = false;
         }
         Vector2 pointer = input ? mouse.position.ReadValue() : default;
-        bool click = input && mouse.leftButton.wasPressedThisFrame && !bag.Overlay.BlocksPointer;
+        bool uiClick = input && mouse.leftButton.wasPressedThisFrame && !bag.Overlay.BlocksPointer;
+        bool click = input && WoodlandBinds.Pressed(WoodlandAction.Fire) && !bag.Overlay.BlocksPointer;
         bool consumed = false;
         if (input && Open)
         {
-            if (mouse.rightButton.wasPressedThisFrame || key.escapeKey.wasPressedThisFrame)
+            if (WoodlandBinds.Pressed(WoodlandAction.Aim) || key.escapeKey.wasPressedThisFrame)
             {
                 if (HasSelection) Select(SiteKind.None);
                 else if (page != categories) SetPage(categories);
@@ -715,7 +715,7 @@ sealed class WoodlandBuildUI
                 int category = categories.Hover(pos);
                 int item = page == categories ? -1 : page.Hover(pos);
                 consumed = panel.worldBound.Contains(pos) || page.Row.worldBound.Contains(pos);
-                if (click && category >= 0)
+                if (uiClick && category >= 0)
                 {
                     var next = categories.At(category);
                     if (next.Demolish)
@@ -735,7 +735,7 @@ sealed class WoodlandBuildUI
                 }
                 else
                 {
-                    int pressed = click && item >= 0 ? item : PressedSlot(key);
+                    int pressed = uiClick && item >= 0 ? item : PressedSlot();
                     if (pressed >= 0)
                     {
                         Choose(pressed);
@@ -789,8 +789,8 @@ sealed class WoodlandBuildUI
         if (plan.Demolishable && plan.Mark != 0)
         {
             ShowTarget(camera,plan.Edge ? plan.Point+Vector3.up*1.3f : DemolishLabel(plan),best.Owner == 1 ?
-                "<color=#FFC443>F</color>   Abreißen" : plan.Edge ? "Fremde Wand" : "Fremdes Bauteil");
-            if (best.Owner == 1 && key.fKey.wasPressedThisFrame)
+                $"<color=#FFC443>{WoodlandBinds.Short(WoodlandAction.Interact)}</color>   Abreißen" : plan.Edge ? "Fremde Wand" : "Fremdes Bauteil");
+            if (best.Owner == 1 && WoodlandBinds.Pressed(WoodlandAction.Interact))
                 Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Demolish });
             return true;
         }
@@ -798,15 +798,16 @@ sealed class WoodlandBuildUI
         {
             bool chest = plan.Storage;
             bool active = bag.State.Bed == plan.Id;
-            string label = chest ? (world.Range ? $"<color=#FFC443>F</color>   {CrateName(plan.Point)} öffnen" : "<color=#FFC443>F</color>   Lager öffnen") :
-                plan.Hearth ? "<color=#FFC443>F</color>   Feuer öffnen" :
-                plan.Furnace ? "<color=#FFC443>F</color>   Hochofen öffnen" :
-                plan.Workbench ? "<color=#FFC443>F</color>   Werkbank öffnen" :
+            string interact = WoodlandBinds.Short(WoodlandAction.Interact);
+            string label = chest ? (world.Range ? $"<color=#FFC443>{interact}</color>   {CrateName(plan.Point)} öffnen" : $"<color=#FFC443>{interact}</color>   Lager öffnen") :
+                plan.Hearth ? $"<color=#FFC443>{interact}</color>   Feuer öffnen" :
+                plan.Furnace ? $"<color=#FFC443>{interact}</color>   Hochofen öffnen" :
+                plan.Workbench ? $"<color=#FFC443>{interact}</color>   Werkbank öffnen" :
                 best.Owner != 1 ? "Fremde Schlafstelle" : active ? "Startpunkt aktiv" :
-                "<color=#FFC443>F</color>   Als Startpunkt setzen";
+                $"<color=#FFC443>{interact}</color>   Als Startpunkt setzen";
             float lift = chest || plan.Workbench ? .85f : plan.Furnace ? 1.05f : plan.Hearth ? .55f : .32f;
             ShowTarget(camera,plan.Point+Vector3.up*lift,label);
-            if ((chest || plan.Hearth || plan.Furnace || plan.Workbench || best.Owner == 1 && !active) && key.fKey.wasPressedThisFrame)
+            if ((chest || plan.Hearth || plan.Furnace || plan.Workbench || best.Owner == 1 && !active) && WoodlandBinds.Pressed(WoodlandAction.Interact))
                 Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Use });
             return true;
         }
@@ -814,8 +815,8 @@ sealed class WoodlandBuildUI
         {
             string label = plan.Open == 0 ? (plan.Gate ? "Tor öffnen" : "Tür öffnen") : (plan.Gate ? "Tor schließen" : "Tür schließen");
             ShowTarget(camera,plan.Point+Vector3.up*1.3f,best.Owner == 1 ?
-                $"<color=#FFC443>F</color>   {label}" : plan.Gate ? "Fremdes Tor" : "Fremde Tür");
-            if (best.Owner == 1 && key.fKey.wasPressedThisFrame)
+                $"<color=#FFC443>{WoodlandBinds.Short(WoodlandAction.Interact)}</color>   {label}" : plan.Gate ? "Fremdes Tor" : "Fremde Tür");
+            if (best.Owner == 1 && WoodlandBinds.Pressed(WoodlandAction.Interact))
                 Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Toggle });
             return true;
         }
@@ -827,10 +828,10 @@ sealed class WoodlandBuildUI
             if (costs.Length > 0) costs += "  ·  ";
             costs += $"{plan.Other}/{plan.OtherCost} " + (plan.Material == Item.Fibre ? "Fasern" : "Stein");
         }
-        string action = best.Owner == 1 ? "<color=#FFC443>F</color>   Fertigstellen    ·    <color=#FFC443>X</color>   Abbrechen" : "Fremder Bauplan";
+        string action = best.Owner == 1 ? $"<color=#FFC443>{WoodlandBinds.Short(WoodlandAction.Interact)}</color>   Fertigstellen    ·    <color=#FFC443>{WoodlandBinds.Short(WoodlandAction.CancelPlan)}</color>   Abbrechen" : "Fremder Bauplan";
         ShowTarget(camera,plan.Point+Vector3.up*.9f,$"{name}  ·  {costs}\n{action}");
-        if (best.Owner == 1 && (key.fKey.wasPressedThisFrame || key.xKey.wasPressedThisFrame))
-            Request(new SiteRequest { Id = plan.Id, Action = key.fKey.wasPressedThisFrame ? SiteAction.Pay : SiteAction.Cancel });
+        if (best.Owner == 1 && (WoodlandBinds.Pressed(WoodlandAction.Interact) || WoodlandBinds.Pressed(WoodlandAction.CancelPlan)))
+            Request(new SiteRequest { Id = plan.Id, Action = WoodlandBinds.Pressed(WoodlandAction.Interact) ? SiteAction.Pay : SiteAction.Cancel });
         return true;
     }
 

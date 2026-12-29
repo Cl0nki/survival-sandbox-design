@@ -112,7 +112,8 @@ public sealed class WoodlandSession : MonoBehaviour
         doc.rootVisualElement.Add(status);
         if (!smoke)
         {
-            start = new WoodlandStartUI(doc);
+            menu = new WoodlandMenuUI(doc,Application.Quit);
+            start = new WoodlandStartUI(doc,() => menu.OpenSettings(),Application.Quit);
             status.style.display = DisplayStyle.None;
         }
         net.OnClientDisconnectCallback += _ =>
@@ -147,11 +148,12 @@ public sealed class WoodlandSession : MonoBehaviour
             if (gotCharge) bag.Overlay.Accept(pendingCharge.Charge,pendingCharge.Local);
             view = new WoodlandView(world,msg.Slot,overview: smoke && msg.Slot == 1);
             _ = new WoodlandAudio();
-            if (!smoke) menu = new WoodlandMenuUI(doc,bag,Application.Quit);
+            menu?.Attach(bag);
             if (smoke) check = new WoodlandCheck(msg.Slot,world,view,Option("-woodlandShot"));
             if (start != null)
             {
                 start.BringToFront();
+                menu?.BringToFront();
                 start.SetReady(true);
                 bag.Cover(true);
             }
@@ -298,16 +300,21 @@ public sealed class WoodlandSession : MonoBehaviour
     void Update()
     {
         if (server != null) return;
+        WoodlandSettings.Tick();
         ToggleFullscreen();
         if (disconnected)
         {
             start?.Tick(true);
             if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) Application.Quit();
+            MenuCursor();
             return;
         }
         if (start?.Open == true)
         {
-            start.Tick(true);
+            menu?.Tick(true,false);
+            start.Tick(menu?.Open != true);
+            start.SetCovered(menu?.Open == true);
+            MenuCursor();
             if (view == null) return;
             SyncViewport();
             clientWorld.Stream(view.Position);
@@ -317,6 +324,7 @@ public sealed class WoodlandSession : MonoBehaviour
             intent = view.Update(bag,gathering,fauna,false);
             WoodlandAudio.Current?.Tick(view,bag);
             bag.Hud.SetPhase(WoodlandClock.Phase(view.Seconds));
+            MenuCursor();
             return;
         }
         if (view == null) return;
@@ -324,14 +332,14 @@ public sealed class WoodlandSession : MonoBehaviour
         SyncViewport();
         clientWorld.Stream(view.Position);
         bool play = check == null && menu?.Open != true;
-        if (play && Application.isFocused && Keyboard.current?.f1Key.wasPressedThisFrame == true)
+        if (play && Application.isFocused && WoodlandBinds.Pressed(WoodlandAction.Debug))
             bag.Overlay.Toggle();
         bag.Overlay.Refresh(view.Position,view.Seconds,view.Yaw);
         bag.Overlay.Tick(play);
         intent = view.Update(bag,gathering,fauna,play);
         WoodlandAudio.Current?.Tick(view,bag);
         bag.Hud.SetPhase(WoodlandClock.Phase(view.Seconds));
-        if (play && Application.isFocused && Keyboard.current?.f2Key.wasPressedThisFrame == true)
+        if (play && Application.isFocused && WoodlandBinds.Pressed(WoodlandAction.Cheat))
             bag.Request(BagAction.Cheat);
         if (check != null)
         {
@@ -342,12 +350,22 @@ public sealed class WoodlandSession : MonoBehaviour
                 check.NeedNightSkip = false;
             }
         }
+        if (menu?.Open == true) MenuCursor();
+    }
+
+    static void MenuCursor()
+    {
+        UnityEngine.Cursor.visible = true;
+        UnityEngine.Cursor.SetCursor(null,Vector2.zero,CursorMode.Auto);
     }
 
     void ToggleFullscreen()
     {
         var key = Keyboard.current;
-        if (key == null || !Application.isFocused || !key.f11Key.wasPressedThisFrame) return;
+        if (key == null || !Application.isFocused || WoodlandBinds.Listening) return;
+        bool altEnter = (key.leftAltKey.isPressed || key.rightAltKey.isPressed) &&
+            (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame);
+        if (!WoodlandBinds.Pressed(WoodlandAction.Fullscreen) && !altEnter) return;
         WoodlandSettings.ToggleFullscreen();
     }
 
@@ -359,8 +377,7 @@ public sealed class WoodlandSession : MonoBehaviour
     void OnEnable()
     {
 #if !UNITY_SERVER
-        var pointer = Resources.Load<Texture2D>("WoodlandBuild/Cursor");
-        UnityEngine.Cursor.SetCursor(pointer,new Vector2(1,1),CursorMode.Auto);
+        MenuCursor();
 #endif
     }
 

@@ -74,7 +74,8 @@ sealed class WoodlandAudio
         string clipName = cue.clips[cue.clips.Length == 1 ? 0 : Random.Range(0,cue.clips.Length)];
         var clip = bank.Clip(clipName);
         if (!clip) return;
-        float level = (volume >= 0 ? volume : cue.volume)*(1+Random.Range(-cue.volumeSpread,cue.volumeSpread))*WoodlandSettings.Effects;
+        float mix = name.StartsWith("Ui") ? WoodlandSettings.Ui : WoodlandSettings.Effects;
+        float level = (volume >= 0 ? volume : cue.volume)*(1+Random.Range(-cue.volumeSpread,cue.volumeSpread))*mix;
         float pitch = Mathf.Clamp(cue.pitch+Random.Range(-cue.pitchSpread,cue.pitchSpread),.5f,2f);
         bool place = spatial && cue.spatial;
         float start = Mathf.Clamp(cue.start,0,Mathf.Max(0,clip.length-.02f));

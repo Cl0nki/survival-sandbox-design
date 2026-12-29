@@ -104,8 +104,7 @@ sealed class WoodlandMeadowHabitat
         var material = WaterMaterial();
         WoodlandMeadow.EachPond(layout,(cx,cz,radius,depth) =>
         {
-            float bed = ground(cx,cz);
-            float surface = bed + depth - .14f;
+            float surface = WaterSurface(cx,cz,radius,depth);
             var go = new GameObject("Meadow pond");
             go.transform.SetParent(root,false);
             go.transform.SetPositionAndRotation(new Vector3(cx,surface,cz),Quaternion.identity);
@@ -113,7 +112,8 @@ sealed class WoodlandMeadowHabitat
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            go.transform.localScale = new Vector3(radius*1.72f,1,radius*1.52f);
+            renderer.receiveShadows = false;
+            go.transform.localScale = new Vector3(radius*1.06f,1,radius*.94f);
             water.Add(go);
         });
     }
@@ -166,7 +166,7 @@ sealed class WoodlandMeadowHabitat
 
         WoodlandMeadow.EachPond(layout,(cx,cz,radius,depth) =>
         {
-            float waterY = ground(cx,cz) + depth - .14f;
+            float waterY = WaterSurface(cx,cz,radius,depth);
             int reeds = 18 + (int)(radius*1.6f);
             var pondRng = new System.Random(layout.CellSeed(Mathf.RoundToInt(cx),Mathf.RoundToInt(cz)) ^ 0x51ee);
             float PondNext() => (float)pondRng.NextDouble();
@@ -200,18 +200,33 @@ sealed class WoodlandMeadowHabitat
         });
     }
 
+    float WaterSurface(float cx, float cz, float radius, float depth)
+    {
+        float bed = ground(cx,cz);
+        float rim = 0;
+        for (int i=0; i<8; i++)
+        {
+            float angle = i*PI/4;
+            rim += ground(cx+Cos(angle)*radius, cz+Sin(angle)*radius*.88f);
+        }
+        rim /= 8;
+        float filled = bed + depth*.62f;
+        return Mathf.Clamp(Mathf.Max(rim-.10f, filled), bed+.22f, Mathf.Max(bed+.22f, rim-.05f));
+    }
+
     static Material WaterMaterial()
     {
         var surface = Resources.Load<Material>("YardSurface");
         var material = new Material(surface)
         {
-            color = new Color(.16f,.38f,.40f,.74f)
+            color = new Color(.10f,.34f,.40f,.90f)
         };
         material.SetColor("_BaseColor", material.color);
         material.SetFloat("_Surface", 1);
         material.SetFloat("_Blend", 0);
-        material.SetFloat("_Smoothness", .82f);
-        material.SetFloat("_Metallic", .04f);
+        material.SetFloat("_Smoothness", .88f);
+        material.SetFloat("_Metallic", .02f);
+        material.SetFloat("_Cull", 0);
         material.SetOverrideTag("RenderType","Transparent");
         material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
         material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
@@ -219,36 +234,72 @@ sealed class WoodlandMeadowHabitat
         material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.renderQueue = 3000;
         var normal = Resources.Load<Texture2D>("Animpic/Nature/WaterNormal");
-        if (normal) YardGeometry.ApplyBump(material, normal, .55f);
+        if (normal) YardGeometry.ApplyBump(material, normal, .72f);
         return material;
     }
 
     static Mesh PondDisc()
     {
-        const int sides = 28;
-        var vertices = new Vector3[sides+1];
-        var normals = new Vector3[sides+1];
-        var uv = new Vector2[sides+1];
-        var triangles = new int[sides*3];
+        const int sides = 36;
+        const int rings = 4;
+        int verts = 1 + rings*sides;
+        var vertices = new Vector3[verts];
+        var normals = new Vector3[verts];
+        var uv = new Vector2[verts];
+        var triangles = new int[(sides*3 + (rings-1)*sides*6)*2];
         vertices[0] = Vector3.zero;
         normals[0] = Vector3.up;
         uv[0] = new Vector2(.5f,.5f);
+        for (int ring=1; ring<=rings; ring++)
+        {
+            float reach = ring/(float)rings;
+            for (int i=0; i<sides; i++)
+            {
+                float angle = i*2*PI/sides;
+                float wobble = reach*(.94f + .06f*Sin(angle*3 + ring*.4f));
+                int v = 1 + (ring-1)*sides + i;
+                vertices[v] = new Vector3(Cos(angle)*wobble,0,Sin(angle)*wobble);
+                normals[v] = Vector3.up;
+                uv[v] = new Vector2(Cos(angle)*wobble*1.8f, Sin(angle)*wobble*1.8f);
+            }
+        }
+        int t = 0;
         for (int i=0; i<sides; i++)
         {
-            float angle = i*2*PI/sides;
-            float wobble = .92f + .08f*Sin(angle*3);
-            vertices[i+1] = new Vector3(Cos(angle)*wobble,0,Sin(angle)*wobble);
-            normals[i+1] = Vector3.up;
-            uv[i+1] = new Vector2(.5f+Cos(angle)*.5f,.5f+Sin(angle)*.5f);
-            triangles[i*3] = 0;
-            triangles[i*3+1] = i+1;
-            triangles[i*3+2] = i+2 > sides ? 1 : i+2;
+            int next = i+1 == sides ? 0 : i+1;
+            triangles[t++] = 0;
+            triangles[t++] = 1+next;
+            triangles[t++] = 1+i;
+        }
+        for (int ring=1; ring<rings; ring++)
+        {
+            int inner = 1 + (ring-1)*sides;
+            int outer = 1 + ring*sides;
+            for (int i=0; i<sides; i++)
+            {
+                int next = i+1 == sides ? 0 : i+1;
+                triangles[t++] = inner+i;
+                triangles[t++] = inner+next;
+                triangles[t++] = outer+i;
+                triangles[t++] = inner+next;
+                triangles[t++] = outer+next;
+                triangles[t++] = outer+i;
+            }
+        }
+        int faces = t;
+        for (int i=0; i<faces; i+=3)
+        {
+            triangles[t++] = triangles[i];
+            triangles[t++] = triangles[i+2];
+            triangles[t++] = triangles[i+1];
         }
         var mesh = new Mesh { name = "Meadow pond" };
         mesh.SetVertices(vertices);
         mesh.SetNormals(normals);
         mesh.SetUVs(0,uv);
         mesh.SetTriangles(triangles,0);
+        mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
         mesh.UploadMeshData(false);
         return mesh;
     }

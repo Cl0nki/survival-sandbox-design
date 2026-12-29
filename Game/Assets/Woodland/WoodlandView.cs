@@ -394,7 +394,7 @@ public sealed class WoodlandView
         else if (Application.isFocused && key != null && interactive)
         {
             bool orbiting = Drag.Update(mouse,ref yaw);
-            if (key.zKey.wasPressedThisFrame || key.yKey.wasPressedThisFrame) yaw -= 90;
+            if (WoodlandBinds.Pressed(WoodlandAction.RotateCamera)) yaw -= 90;
             if (mouse != null)
             {
                 float wheel = mouse.scroll.ReadValue().y;
@@ -414,23 +414,23 @@ public sealed class WoodlandView
                         wantPitch = Mathf.Clamp(Mathf.Atan2(dir.y,flat.magnitude)*Mathf.Rad2Deg,-75,75);
                     }
                 }
-                aiming = combatReady && mouse.rightButton.isPressed && !bag.Overlay.BlocksPointer;
-                if (held == Item.Bow && combatReady && mouse.leftButton.wasPressedThisFrame &&
+                aiming = combatReady && WoodlandBinds.Held(WoodlandAction.Aim) && !bag.Overlay.BlocksPointer;
+                if (held == Item.Bow && combatReady && WoodlandBinds.Pressed(WoodlandAction.Fire) &&
                     !bag.Overlay.BlocksPointer &&
                     self.State.Nocked != 0 && self.State.Draw >= WoodlandBow.MinDraw*255)
                     bag.Request(BagAction.Shoot);
                 if ((WoodlandArms.Firearm(held) || WoodlandArms.Thrown(held) || WoodlandArms.Mine(held)) &&
-                    combatReady && mouse.leftButton.wasPressedThisFrame && !bag.Overlay.BlocksPointer)
+                    combatReady && WoodlandBinds.Pressed(WoodlandAction.Fire) && !bag.Overlay.BlocksPointer)
                 {
                     if (WoodlandArms.Firearm(held) && self.State.Loaded == 0) WoodlandAudio.Current?.Play("EmptyClick");
                     if (!WoodlandArms.Automatic(held)) bag.Request(BagAction.Shoot);
                 }
-                if ((WoodlandArms.Firearm(held) || WoodlandArms.MagItem(held) || held == Item.C4) && key.rKey.wasPressedThisFrame && !bag.Build.Open)
+                if ((WoodlandArms.Firearm(held) || WoodlandArms.MagItem(held) || held == Item.C4) && WoodlandBinds.Pressed(WoodlandAction.Reload) && !bag.Build.Open)
                 {
                     WoodlandAudio.Current?.Play(WoodlandArms.Held(held) < .5f ? "PistolReload" : "RifleReload");
                     bag.Request(BagAction.Reload);
                 }
-                input.Fire = (byte)(WoodlandArms.Automatic(held) && combatReady && mouse.leftButton.isPressed &&
+                input.Fire = (byte)(WoodlandArms.Automatic(held) && combatReady && WoodlandBinds.Held(WoodlandAction.Fire) &&
                     !bag.Overlay.BlocksPointer ? 1 : 0);
             }
             aim = WoodlandSight.Turn(aim,wantAim,Time.deltaTime);
@@ -438,18 +438,19 @@ public sealed class WoodlandView
             input.Aim = aim;
             input.Pitch = pitch;
             input.Aiming = (byte)(aiming ? 1 : 0);
-            input.Lean = Axis(key.qKey.isPressed,key.eKey.isPressed);
-            input.Crouch = (byte)(key.leftCtrlKey.isPressed || key.rightCtrlKey.isPressed ? 1 : 0);
-            input.Sprint = (byte)(key.leftShiftKey.isPressed || key.rightShiftKey.isPressed ? 1 : 0);
+            input.Lean = Axis(WoodlandBinds.Held(WoodlandAction.LeanLeft),WoodlandBinds.Held(WoodlandAction.LeanRight));
+            input.Crouch = (byte)(WoodlandBinds.Held(WoodlandAction.Crouch) ? 1 : 0);
+            input.Sprint = (byte)(WoodlandBinds.Held(WoodlandAction.Sprint) ? 1 : 0);
         }
-        Cursor.SetCursor(combatReady ? combat : Resources.Load<Texture2D>("WoodlandBuild/Cursor"),
-            combatReady ? new Vector2(8,8) : new Vector2(1,1), CursorMode.Auto);
+        if (interactive)
+            Cursor.SetCursor(combatReady ? combat : Resources.Load<Texture2D>("WoodlandBuild/Cursor"),
+                combatReady ? new Vector2(8,8) : new Vector2(1,1), CursorMode.Auto);
         if (!bag.Hud.Dead && Application.isFocused && key != null && interactive)
         {
             var move = new Vector3(
-                Axis(key.aKey.isPressed || key.leftArrowKey.isPressed, key.dKey.isPressed || key.rightArrowKey.isPressed),
+                Axis(WoodlandBinds.Held(WoodlandAction.MoveLeft), WoodlandBinds.Held(WoodlandAction.MoveRight)),
                 0,
-                Axis(key.sKey.isPressed || key.downArrowKey.isPressed, key.wKey.isPressed || key.upArrowKey.isPressed));
+                Axis(WoodlandBinds.Held(WoodlandAction.MoveBack), WoodlandBinds.Held(WoodlandAction.MoveForward)));
             move = Quaternion.Euler(0,yaw,0)*move.normalized;
             input.Move = new Vector2(move.x,move.z);
         }

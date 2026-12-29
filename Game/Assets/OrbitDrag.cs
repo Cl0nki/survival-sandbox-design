@@ -9,17 +9,20 @@ public sealed class OrbitDrag
 
     public bool Update(Mouse mouse, ref float yaw)
     {
-        if (!turning && mouse != null && mouse.middleButton.wasPressedThisFrame && Application.isFocused)
+        if (!turning && mouse != null && WoodlandBinds.Pressed(WoodlandAction.Orbit) && Application.isFocused)
         {
             before = mouse.position.ReadValue();
             Cursor.lockState = CursorLockMode.Locked;
             turning = true;
         }
         if (!turning) return false;
-        if (mouse == null || !mouse.middleButton.isPressed || Cursor.lockState != CursorLockMode.Locked)
+        if (mouse == null || !WoodlandBinds.Held(WoodlandAction.Orbit) || Cursor.lockState != CursorLockMode.Locked)
             End();
         else
-            yaw = Mathf.DeltaAngle(0, yaw + mouse.delta.ReadValue().x * .18f);
+        {
+            float sign = WoodlandSettings.InvertOrbit ? -1f : 1f;
+            yaw = Mathf.DeltaAngle(0, yaw + mouse.delta.ReadValue().x * .18f * WoodlandSettings.OrbitSensitivity * sign);
+        }
         return true;
     }
 
