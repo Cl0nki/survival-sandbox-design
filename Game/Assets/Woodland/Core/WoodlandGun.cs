@@ -35,11 +35,20 @@ public static class WoodlandGun
 public sealed class WoodlandPistol
 {
     public int Loaded;
+    public bool Seated;
     public double NextShot, ReloadUntil;
 
-    public void Restore(int loaded)
+    public void Restore(int loaded, bool seated = false)
     {
         Loaded = Math.Clamp(loaded,0,WoodlandGun.Magazine);
+        if (Loaded > 0 || seated) Seated = true;
+        NextShot = ReloadUntil = 0;
+    }
+
+    public void Clear()
+    {
+        Loaded = 0;
+        Seated = false;
         NextShot = ReloadUntil = 0;
     }
 
@@ -50,10 +59,12 @@ public sealed class WoodlandPistol
         if (bag.Equipped != Item.Pistol) return BagResult.Missing;
         if (Reloading(now)) return BagResult.Busy;
         int next = Loaded;
-        var swapped = WoodlandArms.Swap(bag,Item.Pistol,ref next);
+        bool seated = Seated;
+        var swapped = WoodlandArms.Swap(bag,Item.Pistol,ref next,ref seated);
         if (swapped != BagResult.Ok) return swapped;
         if (next == Loaded && Loaded >= WoodlandGun.Magazine) return BagResult.Ok;
         Loaded = next;
+        Seated = seated;
         ReloadUntil = now+WoodlandGun.ReloadSeconds;
         return BagResult.Ok;
     }

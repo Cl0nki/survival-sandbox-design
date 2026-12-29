@@ -50,8 +50,8 @@ public sealed class WoodlandServer
     readonly List<(int Slot, int Node, float Ready)> racks = new();
     readonly List<int> hidden = new();
     readonly NetworkManager net;
-    readonly bool smoke, local, range, fauna;
-    bool Trial => range || fauna;
+    readonly bool smoke, local, range, fauna, meadow;
+    bool Trial => range || fauna || meadow;
     readonly string saveFolder;
     readonly List<(Vector3 point, float radius, Vector3 forward, float cone)> lights = new();
     readonly Dictionary<ulong,Hello> pending = new();
@@ -65,7 +65,7 @@ public sealed class WoodlandServer
     float sentClock = -1;
     float savedAt = -999;
 
-    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false)
+    public WoodlandServer(NetworkManager net, WoodlandLayout layout, bool smoke, bool local, string saveFolder, bool range = false, bool fauna = false, bool meadow = false)
     {
         this.net = net;
         this.layout = layout;
@@ -73,9 +73,10 @@ public sealed class WoodlandServer
         this.local = local;
         this.range = range;
         this.fauna = fauna;
+        this.meadow = meadow;
         this.saveFolder = saveFolder;
         WoodlandBuildCatalog.ChargeMaterials = true;
-        world = new WoodlandWorld(layout, true, range, fauna);
+        world = new WoodlandWorld(layout, true, range, fauna, meadow);
         structures = new WoodlandStructures(world);
         var save = Trial || string.IsNullOrEmpty(saveFolder) ? null : WoodlandSave.Read(saveFolder,layout);
         resources = new WoodlandResources(world,layout,save == null && !Trial,Trial);
@@ -473,7 +474,7 @@ public sealed class WoodlandServer
         started = true;
         Send(net,id,new Welcome {
             Version = layout.version, Seed = layout.seed, Size = layout.size, Slot = slot, Signature = world.Signature,
-            Range = (byte)(range ? 1 : fauna ? 2 : 0)
+            Range = (byte)(range ? 1 : fauna ? 2 : meadow ? 3 : 0)
         });
         Send(net,id,new Clock { Seconds = clock });
         SendCharge(id);
@@ -554,12 +555,10 @@ public sealed class WoodlandServer
     void Respawn(ulong id, Player player)
     {
         player.Gore = 0;
-        player.Gun.Loaded = 0;
-        player.Gun.ReloadUntil = 0;
-        player.Rifle.Loaded = 0;
-        player.Rifle.ReloadUntil = 0;
-        player.Rack.Restore(Item.Pistol,0);
-        player.Rack.Restore(Item.Rifle,0);
+        player.Gun.Clear();
+        player.Rifle.Clear();
+        player.Rack.Clear(Item.Pistol);
+        player.Rack.Clear(Item.Rifle);
         if (Trial)
         {
             player.Bag.Armory();
@@ -623,7 +622,7 @@ public sealed class WoodlandServer
         TickHearths();
         if (!range)
         {
-            if (!fauna) RestockWilds();
+            if (!fauna && !meadow) RestockWilds();
             TickDeer();
             TickBoars();
             TickBunnies();
@@ -1247,7 +1246,7 @@ public sealed class WoodlandServer
                 threats.Add((player.Body.transform.position,player.Input.Crouch != 0));
         }
         int before = herd.Deer.Count;
-        if (!fauna)
+        if (!fauna && !meadow)
             foreach (var player in players.Values)
                 if (player.Ready) herd.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (herd.Deer.Count != before) StreamCollision();
@@ -1257,7 +1256,7 @@ public sealed class WoodlandServer
     void TickBoars()
     {
         int before = sounder.Boars.Count;
-        if (!fauna)
+        if (!fauna && !meadow)
             foreach (var player in players.Values)
                 if (player.Ready) sounder.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (sounder.Boars.Count != before) StreamCollision();
@@ -1267,7 +1266,7 @@ public sealed class WoodlandServer
     void TickBunnies()
     {
         int before = warren.Bunnies.Count;
-        if (!fauna)
+        if (!fauna && !meadow)
             foreach (var player in players.Values)
                 if (player.Ready) warren.Reveal(player.Body.transform.position,world.Ground,Occupied,sites.Claimed);
         if (warren.Bunnies.Count != before) StreamCollision();
@@ -1579,6 +1578,8 @@ public sealed class WoodlandServer
             TokenA = player.TokenA, TokenB = player.TokenB, Slot = player.Slot, Owner = player.Owner,
             Selected = player.Bag.Selected, Loaded = player.Rack.Loaded(Item.Pistol) > 0 ? player.Rack.Loaded(Item.Pistol) : player.Gun.Loaded,
             RifleLoaded = player.Rack.Loaded(Item.Rifle) > 0 ? player.Rack.Loaded(Item.Rifle) : player.Rifle.Loaded,
+            MagSeated = (byte)((range ? player.Rack.Seated(Item.Pistol) : player.Gun.Seated) ? 1 : 0),
+            RifleSeated = (byte)((range ? player.Rack.Seated(Item.Rifle) : player.Rifle.Seated) ? 1 : 0),
             Crafting = player.Craft.Current != null ? (int)player.Craft.Current.Output : 0,
             CraftLeft = player.Craft.Current != null ? (float)(player.Craft.Finish-Time.fixedTimeAsDouble) : 0,
             Position = player.Body.transform.position, Look = player.Look, Pitch = player.LookPitch, Lean = player.Lean,
@@ -1676,10 +1677,10 @@ public sealed class WoodlandServer
     {
         player.Bag.Load(SavedStack.Unpack(saved.Bag),saved.Selected);
         player.Life.Restore(saved.Food,saved.Dead != 0 ? 0 : saved.Health,saved.Stamina,saved.Exhausted != 0);
-        player.Gun.Restore(saved.Loaded);
-        player.Rifle.Restore(saved.RifleLoaded);
-        player.Rack.Restore(Item.Pistol,saved.Loaded);
-        player.Rack.Restore(Item.Rifle,saved.RifleLoaded);
+        player.Gun.Restore(saved.Loaded,saved.MagSeated != 0);
+        player.Rifle.Restore(saved.RifleLoaded,saved.RifleSeated != 0);
+        player.Rack.Restore(Item.Pistol,saved.Loaded,saved.MagSeated != 0);
+        player.Rack.Restore(Item.Rifle,saved.RifleLoaded,saved.RifleSeated != 0);
         player.Look = saved.Look;
         player.LookPitch = saved.Pitch;
         player.Lean = saved.Lean;

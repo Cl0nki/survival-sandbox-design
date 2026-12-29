@@ -7,6 +7,7 @@ sealed class WoodlandDebugUI
 {
     const int MapPixels = 384;
     readonly WoodlandLayout layout;
+    readonly bool meadow;
     readonly VisualElement layer, panel, map, marker, facing, dayRow, buildRow;
     readonly Label place, time, phase, camera, dayValue, buildValue;
     readonly Image chart;
@@ -20,10 +21,11 @@ sealed class WoodlandDebugUI
     public bool BlocksPointer { get; private set; }
 
     public WoodlandDebugUI(VisualElement layer, WoodlandLayout layout,
-        System.Action<byte> skipClock, System.Action<byte> setCharge)
+        System.Action<byte> skipClock, System.Action<byte> setCharge, bool meadow = false)
     {
         this.layer = layer;
         this.layout = layout;
+        this.meadow = meadow;
         this.skipClock = skipClock;
         this.setCharge = setCharge;
         panel = Add<VisualElement>(layer,"debug-panel");
@@ -187,14 +189,17 @@ sealed class WoodlandDebugUI
             float canopy = 1;
             for (int oz=-1; oz<=1; oz++)
             for (int ox=-1; ox<=1; ox++)
-                canopy = Mathf.Min(canopy,layout.CanopyAt(wx+ox*step*.4f,wz+oz*step*.4f));
+                canopy = Mathf.Min(canopy,meadow
+                    ? WoodlandMeadow.CanopyAt(layout,wx+ox*step*.4f,wz+oz*step*.4f)
+                    : layout.CanopyAt(wx+ox*step*.4f,wz+oz*step*.4f));
             float edge = layout.EdgeDistance(wx,wz);
             Color color = edge >= 0
-                ? Color.Lerp(open,woods,canopy)
-                : Color.Lerp(rimOpen,rimWoods,canopy);
+                ? Color.Lerp(meadow ? new Color(.46f,.68f,.28f) : open, woods, canopy)
+                : Color.Lerp(meadow ? new Color(.40f,.62f,.26f) : rimOpen, meadow ? woods : rimWoods, canopy);
             if (Mathf.Abs(edge) < step*1.2f) color = border;
-            float dx = wx, dz = wz-layout.ClearingZ;
-            if (dx*dx+dz*dz < 18*18) color = spawn;
+            float dx = wx, dz = meadow ? wz-WoodlandMeadow.Spawn(0).z : wz-layout.ClearingZ;
+            float sx = meadow ? wx-WoodlandMeadow.Spawn(0).x : wx;
+            if (sx*sx+dz*dz < 18*18) color = spawn;
             pixels[y*MapPixels+x] = color;
         }
         texture.SetPixels32(pixels);

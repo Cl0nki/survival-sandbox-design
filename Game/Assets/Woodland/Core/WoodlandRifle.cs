@@ -12,11 +12,20 @@ public static class WoodlandRifle
 public sealed class WoodlandCarbine
 {
     public int Loaded;
+    public bool Seated;
     public double NextShot, ReloadUntil;
 
-    public void Restore(int loaded)
+    public void Restore(int loaded, bool seated = false)
     {
         Loaded = Math.Clamp(loaded,0,WoodlandRifle.Magazine);
+        if (Loaded > 0 || seated) Seated = true;
+        NextShot = ReloadUntil = 0;
+    }
+
+    public void Clear()
+    {
+        Loaded = 0;
+        Seated = false;
         NextShot = ReloadUntil = 0;
     }
 
@@ -27,10 +36,12 @@ public sealed class WoodlandCarbine
         if (bag.Equipped != Item.Rifle) return BagResult.Missing;
         if (Reloading(now)) return BagResult.Busy;
         int next = Loaded;
-        var swapped = WoodlandArms.Swap(bag,Item.Rifle,ref next);
+        bool seated = Seated;
+        var swapped = WoodlandArms.Swap(bag,Item.Rifle,ref next,ref seated);
         if (swapped != BagResult.Ok) return swapped;
         if (next == Loaded && Loaded >= WoodlandRifle.Magazine) return BagResult.Ok;
         Loaded = next;
+        Seated = seated;
         ReloadUntil = now+WoodlandRifle.ReloadSeconds;
         return BagResult.Ok;
     }

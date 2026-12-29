@@ -609,11 +609,10 @@ sealed class WoodlandGathering
         }
         ui.Target(target,screen);
         Prompting = target.Id != 0;
-        var button = Mouse.current?.leftButton;
-        if (!interactive || !Application.isFocused || ui.Overlay.BlocksPointer || button?.isPressed != true) harvesting = false;
-        else if (button.wasPressedThisFrame) harvesting = true;
+        if (!interactive || !Application.isFocused || ui.Overlay.BlocksPointer || !WoodlandBinds.Held(WoodlandAction.Fire)) harvesting = false;
+        else if (WoodlandBinds.Pressed(WoodlandAction.Fire)) harvesting = true;
         if (target.Id != 0 && interactive && Application.isFocused &&
-            Keyboard.current?.fKey.wasPressedThisFrame == true)
+            WoodlandBinds.Pressed(WoodlandAction.Interact))
             ui.Request(BagAction.Take,target.Id);
         if (equipped == Item.Bow || WoodlandArms.Firearm(equipped) || WoodlandArms.Thrown(equipped) ||
             WoodlandArms.Mine(equipped) || !harvesting || Time.unscaledTime < nextStrike) return;

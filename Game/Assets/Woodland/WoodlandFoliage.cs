@@ -40,7 +40,7 @@ sealed class WoodlandFoliage
     }
 
     const int Radius = 3;
-    const int GrassRadius = 2;
+    readonly int grassRadius;
     readonly Dictionary<Vector2Int,Cell> cells = new();
     readonly Queue<Vector2Int> pending = new();
     readonly Stack<Vector2Int> outgoing = new();
@@ -48,7 +48,11 @@ sealed class WoodlandFoliage
     Vector2Int? center;
     Cell building;
 
-    public WoodlandFoliage(System.Action<Vector2Int> populate) => this.populate = populate;
+    public WoodlandFoliage(System.Action<Vector2Int> populate, int grassRadius = 2)
+    {
+        this.populate = populate;
+        this.grassRadius = grassRadius;
+    }
 
     // Alpha-cut ferns, bushes and ground plants shimmer in the shadow map.
     // Tree canopies stay, trunks and rocks stay opaque casters.
@@ -116,6 +120,6 @@ sealed class WoodlandFoliage
             building = null;
         }
         foreach (var (key,cell) in cells)
-            cell.Draw(Mathf.Abs(key.x-next.x)<=GrassRadius && Mathf.Abs(key.y-next.y)<=GrassRadius);
+            cell.Draw(Mathf.Abs(key.x-next.x)<=grassRadius && Mathf.Abs(key.y-next.y)<=grassRadius);
     }
 }

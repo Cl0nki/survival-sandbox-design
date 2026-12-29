@@ -2,6 +2,8 @@
 
 Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWERTZ-Tastatur liegen WASD, Q und E an denselben Stellen wie auf US-QWERTY. Die Maus bleibt frei; der Cursor ist das Ziel.
 
+Die Tabelle zeigt die Standardbelegung. Im Menü unter **Tastenbelegung** oder **Einstellungen → Steuerung** lässt sich jede Aktion auf eine Primär- und eine Sekundärtaste legen, auch auf Maustasten. Eine schon belegte Taste wandert zur neuen Aktion. **Esc** bleibt fest für Menü und Schließen. **Entf** löscht eine Belegung, **Standard wiederherstellen** setzt die Tabelle zurück.
+
 ## Bewegung
 
 | Taste | Aktion |
@@ -17,7 +19,7 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 | --- | --- |
 | **Linksklick** | In Blickrichtung schlagen. Der Schlag trifft, was die Werkzeug- oder Waffenbewegung berührt: Felsen mit der Spitzhacke, Bäume, Wurzeln und kleine Bäume mit der Axt, Rehe, Wildschweine, Hasen und andere Spieler im Nahkampf, Kadaver mit dem Steinwerkzeug. Halten wiederholt den Schlag. Mit gezogenem Bogen den Pfeil lösen; kürzer halten schießt kürzer. Mit einer Feuerwaffe auf den Cursorpunkt feuern; automatische Waffen feuern, solange der Klick gehalten wird. Granaten und Wurfmesser fliegen auf den Cursorpunkt. Minen und C4 liegen vor der Figur. Im Baumodus Plan setzen, fertiges eigenes Teil markieren |
 | **Rechte Maustaste** | Mit ausgerüstetem Bogen zielen und die Sehne ziehen. Länger halten gibt dem Pfeil mehr Reichweite. Mit einer Feuerwaffe zielen. Beim Bauen abbrechen; im Inventar halben Stapel / ein Stück |
-| **R** | Ausgerüstete Feuerwaffe nachladen. Bei Magazinwaffen ein volleres Magazin einwechseln. Ein ausgerüstetes Magazin mit losen Patronen füllen. Gelegtes C4 zünden. Beim Bauen drehen |
+| **R** | Ausgerüstete Feuerwaffe nachladen. Bei Magazinwaffen ein volleres Magazin einwechseln; das entnommene Magazin bleibt im Inventar, auch leer. Ein ausgerüstetes Magazin mit losen Patronen füllen. Gelegtes C4 zünden. Beim Bauen drehen |
 | **F** | Interagieren: aufheben, Beutel plündern, Truhe, Werkbank, Lagerfeuer, Grill oder Hochofen öffnen, eigene Schlafstelle als Startpunkt wählen, Tür. Am markierten eigenen Teil abreißen. Nur mit freier Sichtlinie; Wände, Bäume und andere Geschosse sperren |
 | **1–0** | Hotbar-Slot wählen; bei Waldbeeren, Pilzen oder Fleisch essen, bei einem Verband im Stillstand heilen. Eine Fackel leuchtet nur im gewählten Platz |
 | **Enter** | Nach dem Tod an der aktiven Schlafstelle neu starten, sonst nahe der Startlichtung |
@@ -34,7 +36,7 @@ Die Bindings folgen den **physischen Tastenpositionen**. Auf einer deutschen QWE
 
 | Taste | Aktion |
 | --- | --- |
-| **Tab** | Inventar mit Handrezepten darüber öffnen / schließen, einschließlich Fackel. WASD bleibt aktiv |
+| **Tab** | Inventar mit Handrezepten darüber öffnen / schließen, einschließlich Fackel. WASD bleibt aktiv. Über einem Gegenstand steht sein Name |
 | **Linksklick auf Rezept** | Ein Stück herstellen. Der Auftrag läuft beim Gehen und Schließen weiter |
 | **Esc** | Inventar oder Kiste schließen. Danach öffnet Esc das Menü |
 | **G** | Ein Item droppen |
@@ -67,8 +69,8 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 | Taste | Aktion |
 | --- | --- |
 | **Esc** | Pausenmenü öffnen. Nochmal Esc schließt es oder geht eine Seite zurück |
-| **Optionen** | Audio mit Gesamtlautstärke, Umgebung und Effekten. Video mit Vollbild, VSync und Auflösung |
-| **Tastenbelegung** | Aktuelle Tasten |
+| **Einstellungen** | Audio mit Gesamtlautstärke, Umgebung, Effekten, Oberfläche und Stumm im Hintergrund. Grafik mit Anzeigemodus, Auflösung, VSync, Bildratenlimit, Qualitätsstufe, Schatten, Kantenglättung, Render-Skalierung und Schattenweite. Spiel mit Kameradrehung und Umkehren |
+| **Tastenbelegung** | Aktionen neu belegen, Primär- und Sekundärtaste |
 | **Spiel beenden** | Client schließen. Der lokale Server speichert die Welt |
 
 ## Anzeige

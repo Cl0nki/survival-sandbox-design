@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Local gunplay yard: three firing lanes with plates. Same camera and weapons as the woodland.
-// Pegboards stand in one row; each board holds two or three pieces.
+// Pegboards stand in one row; each board holds two or three pieces. Ammo crates stand in two rows on the left.
 public sealed class WoodlandRange
 {
     public static readonly Vector3 Origin = Vector3.zero;
@@ -132,14 +132,12 @@ public sealed class WoodlandRange
         Prop("SM_Gun_Cabinet",At(start-1.22f,BoardZ+.20f),0);
         Prop("SM_Weapon_Stand_03",At(start+(boards.Length-1)*pitch+1.22f,BoardZ+.40f),0);
 
-        // One crate per caliber, spaced so the 1.61 m boxes stay apart.
+        // Two rows on the left, clear of the lanes, with an aisle so every crate stays reachable.
         for (int i=0; i<WoodlandArms.RangeAmmo.Length; i++)
         {
-            int row = i/4, col = i%4;
-            float x = -2.79f+col*1.86f;
-            float z = -12.18f+row*.74f;
+            var point = WoodlandArms.RangeCratePoint(i);
             var ammo = WoodlandArms.RangeAmmo[i];
-            Crate(At(x,z),0,"SM_Ammo_Box_Open",WoodlandArms.CrateKit(ammo));
+            Crate(At(point.x,point.z),WoodlandArms.RangeCrateTurn,"SM_Ammo_Box_Open",WoodlandArms.CrateKit(ammo));
         }
     }
 

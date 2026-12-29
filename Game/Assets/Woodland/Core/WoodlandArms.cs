@@ -269,7 +269,7 @@ public static class WoodlandArms
         return any ? BagResult.Ok : BagResult.Missing;
     }
 
-    public static BagResult Swap(WoodlandInventory bag, Item weapon, ref int loaded)
+    public static BagResult Swap(WoodlandInventory bag, Item weapon, ref int loaded, ref bool seated)
     {
         if (!Try(weapon,out var spec) || !spec.UsesMagazine) return BagResult.Missing;
         int best = -1, bestFill = loaded;
@@ -279,10 +279,10 @@ public static class WoodlandArms
             if (slot.Kind != spec.MagItem) continue;
             if (slot.Fill > bestFill) { best = i; bestFill = slot.Fill; }
         }
-        if (best < 0) return loaded > 0 ? BagResult.Ok : BagResult.Missing;
+        if (best < 0) return seated || loaded > 0 ? BagResult.Ok : BagResult.Missing;
         var incoming = bag[best];
         bag.Replace(best,default);
-        if (loaded > 0)
+        if (seated)
         {
             var spent = bag.Stow(Packed(spec.MagItem,loaded));
             if (spent != BagResult.Ok)
@@ -292,6 +292,7 @@ public static class WoodlandArms
             }
         }
         loaded = incoming.Fill;
+        seated = true;
         return BagResult.Ok;
     }
 
@@ -406,6 +407,16 @@ public static class WoodlandArms
         new[]{Item.MagPoliceSniper,Item.MagPrecisionSniper,Item.MagHeavySniper}
     };
 
+    public const float RangeCratePitch = 2.35f, RangeCrateInner = -16.5f, RangeCrateOuter = -19.4f, RangeCrateZ = -12.55f;
+    public const byte RangeCrateTurn = 2;
+
+    public static Vector3 RangeCratePoint(int index)
+    {
+        int row = index%2, col = index/2;
+        float x = row == 0 ? RangeCrateInner : RangeCrateOuter;
+        return new Vector3(x,0,RangeCrateZ+col*RangeCratePitch);
+    }
+
     public static Item[] CrateKit(Item ammo)
     {
         var kit = new List<Item> { ammo };
@@ -421,15 +432,24 @@ public static class WoodlandArms
 public sealed class WoodlandRack
 {
     readonly Dictionary<Item,int> loaded = new();
+    readonly HashSet<Item> seated = new();
     public double NextShot, ReloadUntil;
     public Item Reloading;
 
     public int Loaded(Item weapon) => loaded.TryGetValue(weapon,out int n) ? n : 0;
+    public bool Seated(Item weapon) => seated.Contains(weapon);
 
-    public void Restore(Item weapon, int rounds)
+    public void Restore(Item weapon, int rounds, bool magSeated = false)
     {
         if (!WoodlandArms.Try(weapon,out var spec) || !spec.Firearm) return;
         loaded[weapon] = Mathf.Clamp(rounds,0,spec.Magazine);
+        if (rounds > 0 || magSeated) seated.Add(weapon);
+    }
+
+    public void Clear(Item weapon)
+    {
+        loaded[weapon] = 0;
+        seated.Remove(weapon);
     }
 
     public bool ReloadingNow(double now) => now < ReloadUntil;
@@ -454,9 +474,12 @@ public sealed class WoodlandRack
         {
             if (haveLoaded >= spec.Magazine && !HasFuller(bag,spec,haveLoaded)) return BagResult.Ok;
             int next = haveLoaded;
-            var swapped = WoodlandArms.Swap(bag,weapon,ref next);
+            bool seat = Seated(weapon);
+            var swapped = WoodlandArms.Swap(bag,weapon,ref next,ref seat);
             if (swapped != BagResult.Ok) return swapped;
             loaded[weapon] = next;
+            if (seat) seated.Add(weapon);
+            else seated.Remove(weapon);
             ReloadUntil = now+spec.Reload;
             Reloading = weapon;
             NextShot = ReloadUntil;

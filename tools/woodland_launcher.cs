@@ -21,7 +21,7 @@ static class WoodlandLauncher
 
 sealed class LauncherForm : Form
 {
-    readonly MapCard wood, range, fauna;
+    readonly MapCard wood, range, fauna, meadow;
     readonly RadioButton onePlayer, twoPlayers, previewBuild, standardBuild;
     readonly TextBox seedBox, sizeBox;
     readonly Label seedLabel, sizeLabel, status, buildLabel;
@@ -37,7 +37,7 @@ sealed class LauncherForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(560, 760);
+        ClientSize = new Size(560, 848);
         BackColor = Color.FromArgb(28, 31, 34);
         ForeColor = Color.FromArgb(236, 239, 243);
         Font = new Font("Segoe UI", 10f);
@@ -51,35 +51,38 @@ sealed class LauncherForm : Form
         wood = new MapCard("Waldwelt", "Persistente Seed-Welt mit Sammeln, Bauen und Jagd.", 28, 100);
         range = new MapCard("Schießstand", "Waffen, Magazine, Munitionskisten und Scheiben.", 28, 188);
         fauna = new MapCard("Tierweide", "Reh, Wildschwein und Hase auf offenem Gras.", 28, 276);
+        meadow = new MapCard("Grasland", "Gemäßigte Wiese mit Eichen-Oasen, Teichen und hohem Gras.", 28, 364);
         wood.Click += (_, __) => SelectMap(wood);
         range.Click += (_, __) => SelectMap(range);
         fauna.Click += (_, __) => SelectMap(fauna);
+        meadow.Click += (_, __) => SelectMap(meadow);
         Controls.Add(wood);
         Controls.Add(range);
         Controls.Add(fauna);
+        Controls.Add(meadow);
 
-        Controls.Add(LabelAt("Spieler", 28, 376, 80, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
-        var players = RadioGroup(110, 372, 280, 28);
+        Controls.Add(LabelAt("Spieler", 28, 464, 80, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
+        var players = RadioGroup(110, 460, 280, 28);
         onePlayer = RadioAt("1 Fenster", 0, 2, true);
         twoPlayers = RadioAt("2 Fenster", 120, 2, false);
         players.Controls.Add(onePlayer);
         players.Controls.Add(twoPlayers);
         Controls.Add(players);
 
-        seedLabel = LabelAt("Seed", 28, 416, 50, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
-        seedBox = FieldAt("2031", 80, 412, 100);
-        sizeLabel = LabelAt("Größe", 200, 416, 54, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
-        sizeBox = FieldAt("2000", 256, 412, 80);
+        seedLabel = LabelAt("Seed", 28, 504, 50, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
+        seedBox = FieldAt("2031", 80, 500, 100);
+        sizeLabel = LabelAt("Größe", 200, 504, 54, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
+        sizeBox = FieldAt("2000", 256, 500, 80);
         Controls.Add(seedLabel);
         Controls.Add(seedBox);
         Controls.Add(sizeLabel);
         Controls.Add(sizeBox);
-        Controls.Add(LabelAt("m", 342, 416, 30, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
+        Controls.Add(LabelAt("m", 342, 504, 30, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
 
         start = new Button
         {
             Text = "Starten",
-            Location = new Point(28, 460),
+            Location = new Point(28, 548),
             Size = new Size(504, 44),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(224, 177, 90),
@@ -91,8 +94,8 @@ sealed class LauncherForm : Form
         start.Click += (_, __) => BeginSession();
         Controls.Add(start);
 
-        Controls.Add(LabelAt("Code bauen", 28, 520, 120, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
-        var builds = RadioGroup(150, 516, 250, 28);
+        Controls.Add(LabelAt("Code bauen", 28, 608, 120, 24, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199)));
+        var builds = RadioGroup(150, 604, 250, 28);
         previewBuild = RadioAt("Vorschau", 0, 2, true);
         standardBuild = RadioAt("Standard", 120, 2, false);
         builds.Controls.Add(previewBuild);
@@ -102,7 +105,7 @@ sealed class LauncherForm : Form
         build = new Button
         {
             Text = "Bauen",
-            Location = new Point(28, 552),
+            Location = new Point(28, 640),
             Size = new Size(504, 40),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(58, 64, 72),
@@ -114,8 +117,8 @@ sealed class LauncherForm : Form
         build.Click += (_, __) => BeginBuild();
         Controls.Add(build);
 
-        status = LabelAt("Bereit.", 28, 608, 504, 40, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
-        buildLabel = LabelAt("", 28, 652, 504, 48, 9f, FontStyle.Regular, Color.FromArgb(142, 148, 158));
+        status = LabelAt("Bereit.", 28, 696, 504, 40, 10f, FontStyle.Regular, Color.FromArgb(183, 190, 199));
+        buildLabel = LabelAt("", 28, 740, 504, 48, 9f, FontStyle.Regular, Color.FromArgb(142, 148, 158));
         Controls.Add(status);
         Controls.Add(buildLabel);
 
@@ -131,14 +134,17 @@ sealed class LauncherForm : Form
         wood.Selected = card == wood;
         range.Selected = card == range;
         fauna.Selected = card == fauna;
+        meadow.Selected = card == meadow;
         bool forest = card == wood;
-        seedLabel.Visible = seedBox.Visible = forest;
+        bool seeded = forest || card == meadow;
+        seedLabel.Visible = seedBox.Visible = seeded;
         sizeLabel.Visible = sizeBox.Visible = forest;
         foreach (Control control in Controls)
             if (control.Text == "m") control.Visible = forest;
         wood.Invalidate();
         range.Invalidate();
         fauna.Invalidate();
+        meadow.Invalidate();
     }
 
     void RefreshBuildLabel()
@@ -169,13 +175,16 @@ sealed class LauncherForm : Form
         }
 
         int seed = 2031, size = 2000;
-        if (selected == wood)
+        if (selected == wood || selected == meadow)
         {
             if (!int.TryParse(seedBox.Text.Trim(), out seed))
             {
                 SetStatus("Seed muss eine ganze Zahl sein.", true);
                 return;
             }
+        }
+        if (selected == wood)
+        {
             if (!int.TryParse(sizeBox.Text.Trim(), out size) || size < 1000 || size > 4000)
             {
                 SetStatus("Größe muss zwischen 1000 und 4000 m liegen.", true);
@@ -184,7 +193,7 @@ sealed class LauncherForm : Form
         }
         else size = 1000;
 
-        int port = selected == range ? 7788 : selected == fauna ? 7789 : 7777;
+        int port = selected == range ? 7788 : selected == fauna ? 7789 : selected == meadow ? 7790 : 7777;
         if (!PortFree(port))
         {
             SetStatus("Port " + port + " ist belegt. Die laufende Sitzung zuerst schließen.", true);
@@ -192,7 +201,7 @@ sealed class LauncherForm : Form
         }
 
         int clients = twoPlayers.Checked ? 2 : 1;
-        string map = selected == range ? "range" : selected == fauna ? "fauna" : "wood";
+        string map = selected == range ? "range" : selected == fauna ? "fauna" : selected == meadow ? "meadow" : "wood";
         busy = true;
         SetBusy(true);
         SetStatus("Starte den lokalen Server …", false);
@@ -295,6 +304,7 @@ sealed class LauncherForm : Form
             args.Append("-batchmode -nographics -localSession");
             if (map == "range") args.Append(" -woodlandRange");
             if (map == "fauna") args.Append(" -woodlandFauna");
+            if (map == "meadow") args.Append(" -woodlandMeadow");
             args.Append(" -woodlandSave \"").Append(save).Append("\"");
             args.Append(" -woodlandSeed ").Append(seed);
             args.Append(" -woodlandSize ").Append(size);
