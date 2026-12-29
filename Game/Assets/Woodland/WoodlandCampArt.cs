@@ -57,6 +57,7 @@ sealed class WoodlandCampArt
     GameObject preview;
     Material[] lastColor;
     readonly List<GameObject> line = new();
+    SiteKind lineKind;
 
     static Material Tint(int color) => new Material(Resources.Load<Material>("YardFlame")) { color = RGB(color) };
 
@@ -236,16 +237,18 @@ sealed class WoodlandCampArt
         g.Box(0,.62f,-.78f,.62f,.58f,.22f,0x2a2e32);
         templates.Add(SiteKind.Furnace,g.Flush(root,"Hochofen").gameObject);
 
-        // Low wooden growing bed: planked sides and slightly recessed soil.
-        g.Box(0,.14f,0,1.63f,.27f,1.13f,0x443020);
+        // Raised bed: corner posts carry the frame, boards stop flush at the posts.
+        g.Box(0,.11f,0,1.46f,.20f,.86f,0x3a2a1e);
         foreach (int side in new[] {-1,1})
         {
-            g.Box(0,.16f,side*.60f,1.8f,.32f,.11f,0x90623d);
-            g.Box(side*.84f,.16f,0,.12f,.32f,1.20f,0xa57549);
-            foreach(int end in new[] {-1,1}) g.Box(side*.82f,.17f,end*.57f,.15f,.34f,.15f,0x624229);
+            g.Box(0,.09f,side*.54f,1.48f,.16f,.12f,0x8d5a34);
+            g.Box(0,.25f,side*.54f,1.48f,.12f,.12f,0xb07848);
+            g.Box(side*.82f,.09f,0,.12f,.16f,.88f,0x7a4e2c);
+            g.Box(side*.82f,.25f,0,.12f,.12f,.88f,0x9a6840);
+            foreach(int end in new[] {-1,1}) g.Box(side*.82f,.17f,end*.52f,.16f,.34f,.16f,0x5e3c24);
         }
-        g.Box(0,.27f,0,1.54f,.04f,1.04f,0x65462f);
-        for(int i=0;i<5;i++) g.Box(-.6f+i*.30f,.287f,0,.12f,.022f,.92f,0x79543b);
+        g.Box(0,.22f,0,1.44f,.04f,.84f,0x4a3426);
+        for(int i=0;i<4;i++) g.Box(-.45f+i*.30f,.245f,0,.08f,.016f,.76f,0x2e2118);
         templates.Add(SiteKind.Planter,g.Flush(root,"Beet").gameObject);
 
         // Each crop has a distinct silhouette and fruit. The bed stays unchanged
@@ -1187,6 +1190,12 @@ sealed class WoodlandCampArt
             HideLine();
             return;
         }
+        if (lineKind != kind)
+        {
+            foreach (var ghost in line) Object.Destroy(ghost);
+            line.Clear();
+            lineKind = kind;
+        }
         while (line.Count < marks.Count)
         {
             var ghost = Object.Instantiate(template,root);
@@ -1356,7 +1365,7 @@ sealed class WoodlandCampArt
         if (data.Complete && data.Planter && cropTemplates.TryGetValue(data.CropSeed,out var crop))
         {
             var plants=Object.Instantiate(crop,go.transform,false);
-            plants.transform.localPosition=Vector3.up*.29f;
+            plants.transform.localPosition=Vector3.up*.24f;
             plants.transform.localRotation=Quaternion.identity;
             plants.transform.localScale=new Vector3(1,.13f+.87f*Mathf.Clamp01(data.CropProgress),1);
             plants.SetActive(true);

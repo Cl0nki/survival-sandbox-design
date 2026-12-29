@@ -1,5 +1,6 @@
 """Bake the build hotbar from the project's Buildable renders and drawn details (Pillow)."""
 import re
+import runpy
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
@@ -165,6 +166,9 @@ for name in ("CutDoor", "CutWindow", "FitDoor", "FitGlass", "FitBars", "RemoveIn
             line(light, 17, (56, 28), (92, 55))
             line(glint, 4, (59, 21), (96, 49))
     save(name)
+
+# Planter is rendered from the same boxes as the in-world bed.
+runpy.run_path(str(Path(__file__).with_name("woodland_planter_icons.py")))
 
 art = canvas()
 face(shade, (8, 78), (18, 18), (28, 22), (26, 82))

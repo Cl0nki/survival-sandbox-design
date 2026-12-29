@@ -3,7 +3,6 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent $PSScriptRoot
 $items = Join-Path $root 'Game\Assets\Resources\WoodlandItems'
-$build = Join-Path $root 'Game\Assets\Resources\WoodlandBuild'
 $meta = [IO.File]::ReadAllText((Join-Path $items 'Charcoal.png.meta'))
 function Save-Meta([string]$path) {
     if (!(Test-Path -LiteralPath "$path.meta")) {
@@ -20,22 +19,11 @@ function Seed([int]$x,[int]$y,[string]$dark,[string]$light) {
     Poly $dark @($x,($y+9),($x+4),$y,($x+12),($y-2),($x+18),($y+8),($x+10),($y+17),($x+3),($y+16))
     Poly $light @(($x+3),($y+8),($x+5),($y+2),($x+11),$y,($x+14),($y+6),($x+8),($y+11))
 }
-foreach($name in 'Planter','BerrySeed','Fertilizer','Corn','CornSeed','CoffeeBean','CoffeeSeed') {
+foreach($name in 'BerrySeed','Fertilizer','Corn','CornSeed','CoffeeBean','CoffeeSeed') {
     $bitmap = [System.Drawing.Bitmap]::new(400,400)
     $g=[System.Drawing.Graphics]::FromImage($bitmap)
     $g.SmoothingMode=[System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     switch($name) {
-        'Planter' {
-            Poly '523621' @(8,38,53,16,92,42,90,66,47,86,10,63)
-            Poly 'a8794e' @(8,38,53,16,92,42,47,65)
-            Poly '60402b' @(14,40,53,22,84,42,47,58)
-            Poly '765235' @(19,40,53,25,79,42,47,55)
-            Poly 'a37044' @(10,40,47,65,47,86,10,63)
-            Poly '88582f' @(47,65,92,42,90,66,47,86)
-            Poly '70462b' @(10,50,47,75,47,79,10,55)
-            Poly '694324' @(47,75,91,53,90,57,47,79)
-            Poly 'c0915b' @(8,38,53,16,59,20,14,43)
-        }
         'Fertilizer' {
             Poly '68543a' @(30,16,65,16,62,27,83,59,78,82,52,88,24,80,18,59,36,28)
             Poly 'bba47a' @(31,30,61,28,76,58,72,76,50,81,27,75,24,57)
@@ -77,6 +65,5 @@ foreach($name in 'Planter','BerrySeed','Fertilizer','Corn','CornSeed','CoffeeBea
     $small.Dispose(); $image.Dispose(); $g.Dispose(); $bitmap.Dispose()
     Save-Meta $path
 }
-$buildIcon=Join-Path $build 'Planter.png'
-Copy-Item -LiteralPath (Join-Path $items 'Planter.png') -Destination $buildIcon -Force
-Save-Meta $buildIcon
+python (Join-Path $PSScriptRoot 'woodland_planter_icons.py')
+if ($LASTEXITCODE) { throw 'Planter icons failed' }
