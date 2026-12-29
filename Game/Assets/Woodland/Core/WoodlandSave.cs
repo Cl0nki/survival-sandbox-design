@@ -120,6 +120,28 @@ public sealed class SavedBoar
 }
 
 [Serializable]
+public sealed class SavedPoi
+{
+    public int Id, Tier;
+    public float Left = -1;
+    // Zero uses the ordinary wilderness resource timing. Future POIs can opt out
+    // or override the delay without changing the general restock loop.
+    public float RespawnOverride;
+    public bool NoRespawn;
+    public int[] LootSites, Guards;
+    public void Begin()
+    {
+        if (!NoRespawn && Left < 0) Left = RespawnOverride > 0 ? RespawnOverride : WoodlandPoi.RespawnSeconds(Tier);
+    }
+    public bool Advance(float dt,bool blocked)
+    {
+        if (NoRespawn || Left < 0 || dt <= 0) return false;
+        Left = Math.Max(0,Left-dt);
+        return Left <= 0 && !blocked;
+    }
+}
+
+[Serializable]
 public sealed class SavedBunny
 {
     public int Id, MeatLeft, SprintsLeft;
@@ -155,6 +177,7 @@ public sealed class WoodlandSave
     public SavedLoot[] Loot;
     public SavedDeer[] Deer;
     public SavedBoar[] Boars;
+    public SavedPoi[] Pois;
     public SavedBunny[] Bunnies;
     public long[] DeerCells, BoarCells, BunnyCells;
     public SavedPlayer[] Players;
@@ -174,6 +197,7 @@ public sealed class WoodlandSave
         Loot ??= Array.Empty<SavedLoot>();
         Deer ??= Array.Empty<SavedDeer>();
         Boars ??= Array.Empty<SavedBoar>();
+        Pois ??= Array.Empty<SavedPoi>();
         Bunnies ??= Array.Empty<SavedBunny>();
         DeerCells ??= Array.Empty<long>();
         BoarCells ??= Array.Empty<long>();

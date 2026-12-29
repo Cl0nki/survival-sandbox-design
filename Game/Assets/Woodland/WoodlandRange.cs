@@ -131,6 +131,10 @@ public sealed class WoodlandRange
         }
         Prop("SM_Gun_Cabinet",At(start-1.22f,BoardZ+.20f),0);
         Prop("SM_Weapon_Stand_03",At(start+(boards.Length-1)*pitch+1.22f,BoardZ+.40f),0);
+        float laserBoard = start+(boards.Length-1)*pitch+3.1f;
+        Prop("SM_Weapon_Stand_01",At(laserBoard,BoardZ),0);
+        Place(Item.Laser,laserBoard-.18f,1.35f,1,false);
+        Place(Item.Laser,laserBoard+.18f,1.35f,1,false);
 
         // Two rows on the left, clear of the lanes, with an aisle so every crate stays reachable.
         for (int i=0; i<WoodlandArms.RangeAmmo.Length; i++)

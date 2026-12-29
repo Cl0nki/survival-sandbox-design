@@ -1,5 +1,6 @@
 """Draw original transparent woodland inventory art. Run with Python + Pillow."""
 from pathlib import Path
+import sys
 from random import Random
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -54,7 +55,7 @@ def stick(x, y, u, v, w, dark=False):
         brush.ellipse(((x-r)*4,(y-r)*4,(x+r)*4,(y+r)*4),"#"+c)
 
 
-ICONS = ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB","CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug","Charcoal")
+ICONS = ("Pebble","Branch","Fibre","Berries","Wood","Stone","Axe","Pick","StoneTool","Handle","Torch","CookedBerries","Bandage","Meat","CookedMeat","Bow","Spear","Arrow","Pistol","Bullet","Mushrooms","CookedMushrooms","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver","ArmyShotgun","PoliceShotgun","PumpShotgun","AssaultShotgun","ArmySmg","CivilianSmg","PoliceSmg","SpecialSmg","TacticalSmg","Rifle545","Rifle556","Rifle556Proto","Rifle939","Bullpup","ArmySniper","PoliceSniper","PrecisionSniper","HeavySniper","Lmg","Hmg","RocketLauncher","RocketLauncherB","CombatAxe","CombatKnife","FlickKnife","Karambit","Kukri","Machete","ThrowingKnife","Bayonet545","Bayonet556","SapperShovel","SapperShovelB","FragGrenade","SmokeGrenade","StunGrenade","Molotov","C4","AntiTankMine","InfantryMine","Rocket","Ammo380","Ammo357","Ammo45","Ammo57","Ammo545","Ammo556","Ammo762","Ammo939","Ammo300","Ammo50","Buckshot","Slug","Charcoal","Laser")
 
 MESH_ICONS = {
     "Pistol","Bullet","Rifle","RifleRound","ArmyPistol","CivilianPistol","PolicePistol","Revolver",
@@ -71,6 +72,8 @@ MESH_ICONS = {
 }
 
 for name in ICONS:
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        continue
     if name in MESH_ICONS:
         continue
     art = Image.new("RGBA",(400,400))
@@ -110,6 +113,17 @@ for name in ICONS:
         stick(19,53,65,24,21)
         stick(36,67,81,38,22)
         stick(23,78,69,49,20)
+    elif name == "Laser":
+        # Compact dark module, rail mount, raised side panel and red optical lens.
+        poly("24292e",(14,48),(50,19),(79,29),(87,55),(49,86),(20,76))
+        poly("48515a",(14,48),(50,19),(79,29),(44,58))
+        poly("373f46",(14,48),(44,58),(49,86),(20,76))
+        poly("626c74",(44,58),(79,29),(87,55),(49,86))
+        poly("252a30",(50,57),(77,35),(81,48),(54,69))
+        poly("41494e",(27,65),(44,70),(48,82),(31,85),(20,77))
+        poly("a12929",(50,23),(66,28),(66,36),(51,42),(43,35))
+        poly("ff4c42",(50,25),(61,28),(60,34),(51,38),(46,34))
+        line("899399",1.1,(18,47),(50,22),(77,31))
     elif name == "Charcoal":
         def lump(x, y, s, dark, mid, light):
             poly(dark,(x,y+18*s),(x+8*s,y+4*s),(x+28*s,y),(x+46*s,y+8*s),(x+50*s,y+26*s),(x+34*s,y+40*s),(x+10*s,y+38*s))

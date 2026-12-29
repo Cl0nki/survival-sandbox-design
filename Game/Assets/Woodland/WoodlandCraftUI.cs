@@ -6,7 +6,7 @@ using static WoodlandWire;
 
 sealed class WoodlandCraftUI
 {
-    enum Tab { Tools, Parts, Light, Care, Weapons }
+    enum Tab { Tools, Parts, Light, Care, Weapons, Farming }
 
     sealed class Card
     {
@@ -38,7 +38,7 @@ sealed class WoodlandCraftUI
     readonly Image[] queueIcons = new Image[QueueSlots];
     readonly List<Item> queue = new();
     readonly Label minus, plus, amount, craftLabel;
-    readonly VisualElement[] tabs = new VisualElement[5];
+    readonly VisualElement[] tabs = new VisualElement[6];
     readonly Image preview;
     readonly Label working, itemName, blurb, title;
     Card selected;
@@ -73,7 +73,7 @@ sealed class WoodlandCraftUI
             var button = Add<Label>(tabRow,"craft-tab");
             button.text = TabName((Tab)i);
             tabs[i] = button;
-            Show(button,(Tab)i != Tab.Care);
+            Show(button,(Tab)i is not (Tab.Care or Tab.Farming));
         }
 
         var body = Add<VisualElement>(panel,"craft-body");
@@ -137,7 +137,7 @@ sealed class WoodlandCraftUI
         bench = station;
         title.text = bench ? "Werkbank" : "Herstellung";
         for (int i=0; i<tabs.Length; i++)
-            Show(tabs[i],bench ? (Tab)i is Tab.Care or Tab.Weapons : (Tab)i != Tab.Care);
+            Show(tabs[i],bench ? (Tab)i is Tab.Care or Tab.Weapons or Tab.Farming : (Tab)i is not (Tab.Care or Tab.Farming));
         ShowTab(bench ? Tab.Care : Tab.Tools);
     }
 
@@ -363,13 +363,16 @@ sealed class WoodlandCraftUI
         Item.Bow or Item.Spear or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound or Item.MagPistol or Item.MagRifle => Tab.Weapons, _ => Tab.Tools
     };
 
-    static Tab BenchGroup(Item item) => item is Item.Bow or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound or Item.MagPistol or Item.MagRifle ? Tab.Weapons : Tab.Care;
+    static Tab BenchGroup(Item item) => item is Item.Planter or Item.Fertilizer ? Tab.Farming :
+        item is Item.Bow or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound or Item.MagPistol or Item.MagRifle ? Tab.Weapons : Tab.Care;
 
     static string TabName(Tab group) => group switch {
-        Tab.Tools => "Werkzeuge", Tab.Parts => "Teile", Tab.Light => "Licht", Tab.Weapons => "Waffen", _ => "Versorgung"
+        Tab.Tools => "Werkzeuge", Tab.Parts => "Teile", Tab.Light => "Licht", Tab.Weapons => "Waffen", Tab.Farming => "Anbau", _ => "Versorgung"
     };
 
     static string Blurb(Item item) => item switch {
+        Item.Planter => "Beet herstellen, im Baumenü unter Einrichtung auswählen und mit F fertigstellen.",
+        Item.Fertilizer => "Optional: einmal je Pflanze einsetzen, damit das Wachstum doppelt so schnell voranschreitet.",
         Item.StoneTool => "Scharfer Stein. Macht aus einem Ast einen Stiel.",
         Item.Handle => "Geglätteter Ast für Axt und Spitzhacke.",
         Item.Pick => "Steinkopf am Stiel. Bricht Stein.",

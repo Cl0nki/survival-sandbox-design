@@ -288,10 +288,13 @@ sealed class WoodlandBuildUI
 
     public void Accept(SiteUpdate msg)
     {
+        bool existingPlanter = msg.Data.Planter && msg.Data.Complete && Sites.TryGetValue(msg.Data.Id,out var prior)
+            && prior.Data.Planter && prior.Data.Complete;
         if (msg.Data.Kind == SiteKind.None) Sites.Remove(msg.Data.Id);
         else Sites[msg.Data.Id] = new WoodlandSites.Site { Owner = msg.Mine, Data = msg.Data };
         RefreshOffers();
         art.Accept(msg.Data,msg.Mine != 0);
+        if (existingPlanter) return; // Growth does not change the bed's collider.
         if (msg.Data.Kind == SiteKind.None || !msg.Data.Complete) solids.Remove(msg.Data.Id);
         else if (msg.Data.Kind == SiteKind.Deck) solids.Deck(msg.Data);
         else
@@ -332,6 +335,13 @@ sealed class WoodlandBuildUI
         SiteResult.HearthOpened => "Feuer geöffnet",
         SiteResult.FurnaceOpened => "Hochofen geöffnet",
         SiteResult.NeedOpen => "Hochofen nur draußen aufstellen",
+        SiteResult.Planted => "Saat eingepflanzt",
+        SiteResult.Fertilized => "Gedüngt – Wachstum doppelt so schnell",
+        SiteResult.Harvested => "Ernte und Samen erhalten",
+        SiteResult.CropGrowing => "Pflanze wächst bereits mit Dünger",
+        SiteResult.NeedSeed => "Samen auf der Hotbar auswählen",
+        SiteResult.NeedFertilizer => "Optional: Dünger auf der Hotbar auswählen",
+        SiteResult.CropFull => "Kein Platz für Ernte und Samen",
         SiteResult.NeedFence => "Fertigen Zaun anvisieren",
         SiteResult.NeedWalkway => "Fertigen Wehrgang anvisieren",
         SiteResult.BenchOpened => "Werkbank geöffnet",
@@ -780,7 +790,7 @@ sealed class WoodlandBuildUI
         foreach (var site in Sites.Values)
         {
             var data = site.Data;
-            if (data.Complete && data.Mark == 0 && data.Wall != WallState.Door && !data.Gate && !data.Storage && !data.Bedroll && !data.Hearth && !data.Furnace && !data.Workbench) continue;
+            if (data.Complete && data.Mark == 0 && data.Wall != WallState.Door && !data.Gate && !data.Storage && !data.Bedroll && !data.Hearth && !data.Furnace && !data.Workbench && !data.Planter) continue;
             float distance = data.Complete ? (data.Point-player).sqrMagnitude : data.DistanceSquared(player);
             if (distance > WoodlandSites.Reach*WoodlandSites.Reach) continue;
             if (!WoodlandStructures.Sees(player,data)) continue;
@@ -800,12 +810,35 @@ sealed class WoodlandBuildUI
                 Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Demolish });
             return true;
         }
+        if (plan.Complete && plan.Planter)
+        {
+            var slots = bag.State.Slots;
+            Item held = slots.Length > 0 ? slots[bag.State.Selected].Kind : Item.None;
+            string keyName = WoodlandBinds.Short(WoodlandAction.Interact);
+            string label;
+            if (best.Owner != 1) label = "Fremdes Beet";
+            else if (plan.CropSeed == Item.None)
+                label = WoodlandFarming.Seed(held) ? $"<color=#FFC443>{keyName}</color>   {WoodlandBagUI.Name(held)} pflanzen" : "Leeres Beet – Samen auswählen";
+            else if (plan.CropProgress >= 1)
+                label = $"<color=#FFC443>{keyName}</color>   {WoodlandBagUI.Name(WoodlandFarming.Crop(plan.CropSeed))} ernten";
+            else
+            {
+                label = $"{WoodlandBagUI.Name(WoodlandFarming.Crop(plan.CropSeed))}  ·  {WoodlandFarming.Percent(plan.CropProgress)} %";
+                if (plan.Fertilized != 0) label += "  ·  Gedüngt";
+                else if (held == Item.Fertilizer) label += $"\n<color=#FFC443>{keyName}</color>   Düngen";
+                else label += "\nDünger optional";
+            }
+            ShowTarget(camera,plan.Point+Vector3.up*.62f,label);
+            if (best.Owner == 1 && WoodlandBinds.Pressed(WoodlandAction.Interact))
+                Request(new SiteRequest { Id = plan.Id, Action = SiteAction.Use });
+            return true;
+        }
         if (plan.Complete && (plan.Storage || plan.Bedroll || plan.Hearth || plan.Furnace || plan.Workbench))
         {
             bool chest = plan.Storage;
             bool active = bag.State.Bed == plan.Id;
             string interact = WoodlandBinds.Short(WoodlandAction.Interact);
-            string label = chest ? (world.Range ? $"<color=#FFC443>{interact}</color>   {CrateName(plan.Point)} öffnen" : $"<color=#FFC443>{interact}</color>   Lager öffnen") :
+            string label = chest ? (plan.Kind == SiteKind.RobotWreck ? $"<color=#FFC443>{interact}</color>   Roboterwrack plündern" : world.Range && plan.Kind == SiteKind.WoodCrate ? $"<color=#FFC443>{interact}</color>   {CrateName(plan.Point)} öffnen" : $"<color=#FFC443>{interact}</color>   Lager öffnen") :
                 plan.Hearth ? $"<color=#FFC443>{interact}</color>   Feuer öffnen" :
                 plan.Furnace ? $"<color=#FFC443>{interact}</color>   Hochofen öffnen" :
                 plan.Workbench ? $"<color=#FFC443>{interact}</color>   Werkbank öffnen" :
@@ -832,7 +865,7 @@ sealed class WoodlandBuildUI
         if (WoodlandBuildCatalog.ChargeMaterials && plan.OtherCost > 0)
         {
             if (costs.Length > 0) costs += "  ·  ";
-            costs += $"{plan.Other}/{plan.OtherCost} " + (plan.Material == Item.Fibre ? "Fasern" : "Stein");
+            costs += $"{plan.Other}/{plan.OtherCost} " + (plan.Material == Item.Fibre ? "Fasern" : plan.Material == Item.Planter ? "Beet" : "Stein");
         }
         string action = best.Owner == 1 ? $"<color=#FFC443>{WoodlandBinds.Short(WoodlandAction.Interact)}</color>   Fertigstellen    ·    <color=#FFC443>{WoodlandBinds.Short(WoodlandAction.CancelPlan)}</color>   Abbrechen" : "Fremder Bauplan";
         ShowTarget(camera,plan.Point+Vector3.up*.9f,$"{name}  ·  {costs}\n{action}");

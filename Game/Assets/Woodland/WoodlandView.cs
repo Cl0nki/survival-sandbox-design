@@ -18,11 +18,12 @@ public sealed class WoodlandView
         readonly AnimationClip idle;
         readonly WoodlandMotion motion;
         readonly WoodlandFirearmPose firearm;
-        readonly Transform hand;
+        readonly Transform hand, head;
         readonly Vector3 rest;
         WoodlandFade fade;
         GameObject equipped, gore, stump;
         Light torch;
+        LineRenderer laserBeam;
         Item previous;
         byte previousSwing, previousDraw;
         bool toolWasSwinging, toolHitPlayed;
@@ -47,7 +48,10 @@ public sealed class WoodlandView
             motion = WoodlandMotion.Load(model, idle);
             firearm = new WoodlandFirearmPose(Figure,model);
             foreach (var joint in model.GetComponentsInChildren<Transform>(true))
+            {
                 if (joint.name == "CC_Base_R_Hand") hand = joint;
+                if (joint.name == "CC_Base_Head") head = joint;
+            }
             if (!hand)
             {
                 hand = new GameObject("Right hand").transform;
@@ -73,6 +77,7 @@ public sealed class WoodlandView
             Received = Time.unscaledTime;
             if (!Figure.gameObject.activeSelf)
             {
+                if (laserBeam) laserBeam.enabled=false;
                 Figure.position = pose.Position;
                 lastPose = pose.Position;
                 lastShown = pose.Position;
@@ -217,7 +222,39 @@ public sealed class WoodlandView
                 torch.intensity = 3.4f+.12f*flicker;
             }
             if (dead && torch) torch.enabled = false;
+            if (!own) ShowLaser(State.Accessory == Item.Laser && !dead,State.FirearmAiming && State.HasLaserMark != 0 && visible,
+                State.LaserMark);
         }
+
+        public void ShowLaser(bool fitted,bool drawing,Vector3 target)
+        {
+            bool mounted=firearm.LaserEmitter(fitted,out var origin);
+            bool show=mounted && drawing && (target-origin).sqrMagnitude>.0001f && State.Dead==0 && Figure.gameObject.activeSelf;
+            if (!show) { if(laserBeam) laserBeam.enabled=false; return; }
+            if (!laserBeam)
+            {
+                laserBeam=new GameObject("Red laser beam").AddComponent<LineRenderer>();
+                laserBeam.transform.SetParent(Figure,false);
+                laserBeam.useWorldSpace=true; laserBeam.positionCount=2;
+                laserBeam.alignment=LineAlignment.View;
+                laserBeam.startWidth=.025f; laserBeam.endWidth=.033f;
+                laserBeam.shadowCastingMode=ShadowCastingMode.Off; laserBeam.receiveShadows=false;
+                laserBeam.sharedMaterial=new Material(Resources.Load<Shader>("WoodlandBlueprint")) {color=new Color(1f,.025f,.025f,.94f)};
+            }
+            // End the beam at the cursor's world mark or the first obstruction.
+            var delta=target-origin; float length=delta.magnitude; var direction=delta/length;
+            foreach(var hit in Physics.RaycastAll(origin,direction,length,~0,QueryTriggerInteraction.Collide))
+            {
+                if (hit.collider.transform.IsChildOf(Figure) || hit.distance>=length) continue;
+                length=hit.distance;
+            }
+            laserBeam.SetPosition(0,origin);
+            laserBeam.SetPosition(1,origin+direction*Mathf.Max(0,length-.008f));
+            laserBeam.enabled=true;
+        }
+
+        public Vector3 ReloadIndicatorPoint => head ? head.position+Vector3.up*.29f :
+            Figure.position+Vector3.up*((State.Crouch != 0 ? WoodlandGun.CrouchHeight : WoodlandGun.PlayerHeight)+.23f);
 
         void ShowGore(WoodlandGathering gathering, bool dead)
         {
@@ -475,11 +512,18 @@ public sealed class WoodlandView
             var move = new Vector3(
                 Axis(WoodlandBinds.Held(WoodlandAction.MoveLeft), WoodlandBinds.Held(WoodlandAction.MoveRight)),
                 0,
-                Axis(WoodlandBinds.Held(WoodlandAction.MoveBack), WoodlandBinds.Held(WoodlandAction.MoveForward)));
+                Axis(!bag.BlocksBack && WoodlandBinds.Held(WoodlandAction.MoveBack), WoodlandBinds.Held(WoodlandAction.MoveForward)));
             move = Quaternion.Euler(0,yaw,0)*move.normalized;
             input.Move = new Vector2(move.x,move.z);
         }
+        bool laserFitted = bag.State.Slots.Length>0 && WoodlandAccessories.Fits(held,bag.State.Slots[bag.State.Selected].Accessory) &&
+            bag.State.Slots[bag.State.Selected].Accessory==Item.Laser && !bag.Hud.Dead;
+        self.ShowLaser(laserFitted,aiming && input.Aimed!=0,input.Mark);
         Follow(self.Figure.position);
+        float reloadAge = Mathf.Max(0,Time.unscaledTime-self.Received);
+        bool showReload = interactive && !bag.Hud.Dead && self.State.Dead == 0 && self.Figure.gameObject.activeSelf &&
+            held == self.State.Equipped && self.State.Reload.Active(reloadAge);
+        bag.ShowReload(camera,self.ReloadIndicatorPoint,self.State.Reload.Progress(reloadAge),showReload);
         return input;
     }
 }

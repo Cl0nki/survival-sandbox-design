@@ -209,6 +209,36 @@ sealed class WoodlandGathering
                 Shape(art.Stone,new(.16f,.03f,.08f),new(.16f,.14f,.15f),0x3a3d40);
                 Shape(art.Stone,new(-.14f,.02f,-.06f),new(.14f,.12f,.13f),0x1c1e20);
                 break;
+            case Item.Laser:
+                art.Box(0,.045f,0,.065f,.07f,.145f,0x353c43);
+                art.Box(0,.015f,0,.084f,.028f,.09f,0x687078);
+                art.Box(0,.046f,.075f,.037f,.037f,.012f,0xe83229);
+                break;
+            case Item.Planter:
+                art.Box(0,.10f,0,.60f,.18f,.42f,0x785034);
+                art.Box(0,.19f,0,.51f,.025f,.33f,0x503720);
+                foreach(int side in new[] {-1,1})
+                {
+                    art.Box(0,.18f,side*.195f,.62f,.12f,.05f,0xa87549);
+                    art.Box(side*.28f,.18f,0,.05f,.12f,.40f,0x98633c);
+                }
+                break;
+            case Item.Fertilizer:
+                Shape(art.Stone,new(0,.11f,0),new(.25f,.22f,.33f),0xb9a57a);
+                art.Box(0,.22f,0,.13f,.06f,.11f,0x766140);
+                break;
+            case Item.BerrySeed:
+            case Item.CornSeed:
+            case Item.CoffeeSeed:
+            case Item.CoffeeBean:
+                for(int i=0;i<5;i++)
+                    Shape(art.Stone,new(.065f*Mathf.Cos(i*2.4f),.035f,.09f*Mathf.Sin(i*2.4f)),new(.05f,.06f,.08f),
+                        kind==Item.CornSeed ? 0xe7bd59 : kind==Item.BerrySeed ? 0x9d845a : kind==Item.CoffeeSeed ? 0x8caa72 : 0x6b402d);
+                break;
+            case Item.Corn:
+                art.Drum(0,.045f,0,.12f,.25f,0xe6be51);
+                Shape(art.Crown,new(0,.04f,0),new(.18f,.065f,.27f),0x6a8b41);
+                break;
             case Item.Axe:
             case Item.Pick:
                 art.Box(0,.13f,0,1,.09f,.09f,0x825631);

@@ -16,6 +16,8 @@ sealed class WoodlandBagUI
     public readonly WoodlandBuildUI Build;
     public readonly WoodlandDebugUI Overlay;
     readonly WoodlandCraftUI craft;
+    readonly WoodlandRecipes salvageRecipes = WoodlandRecipes.Load();
+    readonly Label takeAll, fireTakeAll, kilnTakeAll;
     const int Total = WoodlandChest.Start+WoodlandChest.Size;
     readonly VisualElement[] cells = new VisualElement[Total];
     readonly Image[] icons = new Image[Total];
@@ -28,6 +30,9 @@ sealed class WoodlandBagUI
     readonly Label[] kilnCounts = new Label[WoodlandFurnace.Size];
     readonly Label capacity, prompt, chestTitle, chestCapacity, fireStatus, fireToggle, cookFill, kilnStatus, hoverName;
     readonly VisualElement kilnFlameFill, kilnCookFill;
+    readonly VisualElement reloadRing;
+    const float ReloadRingSize = 24f;
+    float reloadProgress;
     readonly WoodlandWorld world;
     readonly System.Action<SiteRequest> build;
     readonly Texture2D[] pictures = new Texture2D[System.Enum.GetValues(typeof(Item)).Length];
@@ -40,6 +45,7 @@ sealed class WoodlandBagUI
     Item promptTool;
     float lastClick;
     public bool Open { get; private set; }
+    public bool BlocksBack => Open && hovered >= 0 && hovered < Size;
     public BagState State { get; private set; }
 
     static string Label(ItemStack stack) => WoodlandArms.MagItem(stack.Kind)
@@ -48,6 +54,8 @@ sealed class WoodlandBagUI
 
     string ChestTitle()
     {
+        if (State.Station == SiteKind.RobotWreck) return "Roboterwrack";
+        if (State.Station == SiteKind.Chest && world.Range) return "Holztruhe";
         if (!world.Range || State.Chest == 0 || !Build.Sites.TryGetValue(State.Chest,out var site))
             return "Holztruhe";
         return Build.CrateName(site.Data.Point);
@@ -65,6 +73,10 @@ sealed class WoodlandBagUI
         Item.MagPistol => "Pistolenmagazin", Item.MagRifle => "Gewehrmagazin",
         Item.Mushrooms => "Steinpilze", Item.CookedMushrooms => "Gebratene Pilze",
         Item.Charcoal => "Kohle",
+        Item.Laser => "Laseraufsatz",
+        Item.Planter => "Beet", Item.BerrySeed => "Beerensamen",
+        Item.Fertilizer => "Dünger", Item.Corn => "Mais", Item.CornSeed => "Maissamen",
+        Item.CoffeeBean => "Kaffeebohnen", Item.CoffeeSeed => "Kaffeesamen",
         _ => WoodlandArms.Title(item) ?? ""
     };
 
@@ -114,6 +126,8 @@ sealed class WoodlandBagUI
         chestTitle = Add<Label>(chestHeader,"title");
         chestTitle.text = "Holztruhe";
         chestCapacity = Add<Label>(chestHeader,"capacity");
+        takeAll = Add<Label>(chest,"hearth-toggle");
+        takeAll.text = "Alles nehmen [R]";
         Add<VisualElement>(chest,"rule");
         Show(chest,false);
         hearth = Add<VisualElement>(inventory,"recipes");
@@ -135,6 +149,8 @@ sealed class WoodlandBagUI
         }
         cookFill = Add<Label>(hearth,"hearth-cook");
         fireToggle = Add<Label>(hearth,"hearth-toggle");
+        fireTakeAll = Add<Label>(hearth,"hearth-toggle");
+        fireTakeAll.text = "Alles nehmen [R]";
         fireToggle.text = "Anzünden";
         Show(hearth,false);
         furnace = Add<VisualElement>(inventory,"recipes");
@@ -144,6 +160,8 @@ sealed class WoodlandBagUI
         kilnStatus = Add<Label>(kilnHeader,"capacity");
         kilnStatus.text = "kalt";
         Add<Label>(furnace,"detail").text = "Holz wird zu Kohle. Brennstoff: Holz, Kohle oder Äste.";
+        kilnTakeAll = Add<Label>(furnace,"hearth-toggle");
+        kilnTakeAll.text = "Alles nehmen [R]";
         Add<VisualElement>(furnace,"rule");
         var kilnBoard = Add<VisualElement>(furnace,"kiln-board");
         var kilnLeft = Add<VisualElement>(kilnBoard,"kiln-side");
@@ -187,10 +205,17 @@ sealed class WoodlandBagUI
         }
         craft = new WoodlandCraftUI(layer,inventory,pictures);
         Build = new WoodlandBuildUI(world,this,layer,build);
+        reloadRing = new VisualElement { pickingMode = PickingMode.Ignore };
+        reloadRing.style.position = Position.Absolute;
+        reloadRing.style.width = ReloadRingSize;
+        reloadRing.style.height = ReloadRingSize;
+        reloadRing.generateVisualContent += PaintReloadRing;
+        layer.Add(reloadRing);
+        Show(reloadRing,false);
         prompt = Add<Label>(layer,"prompt");
         hoverName = Add<Label>(layer,"item-tip");
         Hud = new WoodlandHud(layer);
-        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,world.Meadow,world.Plains);
+        Overlay = new WoodlandDebugUI(layer,world.Layout,skipClock,setCharge,setMovement,() => Request(BagAction.FarmCheat),world.Meadow,world.Plains,world.Hut != null,world.Range);
         Show(prompt,false);
         Show(hoverName,false);
         Show(cells[Cursor],false);
@@ -198,6 +223,58 @@ sealed class WoodlandBagUI
     }
 
     public void Cover(bool covered) => Show(layer,!covered);
+
+    void PaintReloadRing(MeshGenerationContext context)
+    {
+        var painter = context.painter2D;
+        Vector2 centre = Vector2.one*(ReloadRingSize*.5f);
+        const float radius = 8.5f;
+        // Draw both arcs with the same start angle and rounded endpoints.
+        void Arc(float part,Color color,float width)
+        {
+            if (part <= 0) return;
+            int steps = Mathf.Max(1,Mathf.CeilToInt(48*part));
+            painter.strokeColor = color;
+            painter.lineWidth = width;
+            painter.lineCap = LineCap.Round;
+            painter.BeginPath();
+            for(int i=0;i<=steps;i++)
+            {
+                float a = -Mathf.PI*.5f+Mathf.PI*2*part*i/steps;
+                var p = centre+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius;
+                if(i==0) painter.MoveTo(p); else painter.LineTo(p);
+            }
+            if (part >= 1) painter.ClosePath();
+            painter.Stroke();
+        }
+        Arc(1,new Color(.06f,.065f,.06f,.88f),4.8f);
+        Arc(1,new Color(.45f,.46f,.43f,.85f),2.6f);
+        Arc(Mathf.Clamp01(reloadProgress),new Color(1f,.77f,.26f,1f),2.6f);
+    }
+
+    public void ShowReload(Camera camera,Vector3 head,float progress,bool active)
+    {
+        if (!active || layer.panel == null || !camera)
+        {
+            Show(reloadRing,false);
+            return;
+        }
+        var screen = camera.WorldToScreenPoint(head);
+        if (screen.z <= 0 || screen.x < 0 || screen.x > Screen.width || screen.y < 0 || screen.y > Screen.height)
+        {
+            Show(reloadRing,false);
+            return;
+        }
+        var point=RuntimePanelUtils.ScreenToPanel(layer.panel,new Vector2(screen.x,Screen.height-screen.y));
+        reloadRing.style.left = point.x-ReloadRingSize*.5f;
+        reloadRing.style.top = point.y-ReloadRingSize*.5f;
+        if (Mathf.Abs(reloadProgress-progress) > .0001f)
+        {
+            reloadProgress=progress;
+            reloadRing.MarkDirtyRepaint();
+        }
+        Show(reloadRing,true);
+    }
 
     public void SetOpen(bool open, bool local = true)
     {
@@ -230,7 +307,7 @@ sealed class WoodlandBagUI
 
     public void Request(BagAction action, int index = 0, int key = 0) =>
         send(new BagRequest { Action = action, Index = index, Hotkey = key, Chest = State.Chest,
-            Expected = (index > Cursor || action == BagAction.Accessory) && index >= 0 && index < State.Slots.Length
+            Expected = (index > Cursor || action is BagAction.Accessory or BagAction.Salvage) && index >= 0 && index < State.Slots.Length
                 ? State.Slots[index] : default });
 
     public void Accept(BagState state)
@@ -444,6 +521,28 @@ sealed class WoodlandBagUI
             }
         }
         if (!Open || mouse == null || Overlay.BlocksPointer) return;
+        if (State.Chest != 0 && !WoodlandBuildCatalog.Workbench(State.Station))
+        {
+            var button = WoodlandBuildCatalog.Hearth(State.Station) ? fireTakeAll : WoodlandBuildCatalog.Furnace(State.Station) ? kilnTakeAll : takeAll;
+            bool onButton = button.worldBound.Contains(pointer);
+            button.EnableInClassList("hovered",onButton);
+            if (keyboard.rKey.wasPressedThisFrame || onButton && mouse.leftButton.wasPressedThisFrame)
+            {
+                previous = drag = -1;
+                Request(BagAction.TakeAll);
+                return;
+            }
+        }
+        if (keyboard.sKey.wasPressedThisFrame && over >= 0 && over < Size && held.Count == 0)
+        {
+            var stack = State.Slots[over];
+            if (WoodlandInventory.SalvageYield(stack,salvageRecipes?.FindAny((int)stack.Kind)).Count > 0)
+            {
+                previous = drag = -1;
+                Request(BagAction.Salvage,over);
+                return;
+            }
+        }
         // The carried stack follows the pointer. Letting go outside the window drops it.
         bool outside = over < 0 && !inventory.worldBound.Contains(pointer);
         if (accessoryOver && mouse.leftButton.wasPressedThisFrame)
@@ -518,6 +617,23 @@ sealed class WoodlandBagUI
         Show(hoverName,visible);
         if (!visible) return;
         hoverName.text = title+(IsWeaponSlot(hovered) ? "  ·  Rechtsklick: Zubehör" : "");
+        if (State.Slots[hovered].Kind == Item.Laser) hoverName.text += "\nZielen: 50 % weniger Streuung";
+            if (WoodlandFarming.Seed(State.Slots[hovered].Kind)) hoverName.text += "\nAuf der Hotbar auswählen, dann am Beet F drücken";
+            if (State.Slots[hovered].Kind == Item.Fertilizer) hoverName.text += "\nOptional: doppelte Wachstumsgeschwindigkeit";
+            if (State.Slots[hovered].Kind == Item.Corn) hoverName.text += "\nSättigung: 5 Minuten";
+        if (hovered < Size)
+        {
+            var stack=State.Slots[hovered];
+            var yields=WoodlandInventory.SalvageYield(stack,salvageRecipes?.FindAny((int)stack.Kind));
+            if (yields.Count > 0)
+            {
+                var parts=new System.Collections.Generic.List<string>();
+                foreach(var value in yields) parts.Add($"{value.Count}x {Name(value.Kind)}");
+                if (stack.Accessory != Item.None) parts.Add(Name(stack.Accessory));
+                if (WoodlandArms.MagItem(stack.Kind) && stack.Fill>0) parts.Add($"{stack.Fill}x {Name(WoodlandArms.AmmoOf(stack.Kind))}");
+                hoverName.text += "\n[S] Zerlegen: " + string.Join(", ",parts);
+            }
+        }
         var bound = cell.worldBound;
         hoverName.style.left = Mathf.Clamp(bound.center.x,80,layer.resolvedStyle.width-80);
         hoverName.style.top = Mathf.Max(28,bound.yMin-6);

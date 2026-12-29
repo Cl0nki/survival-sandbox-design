@@ -57,7 +57,10 @@ public static class WoodlandWire
         public Vector3 Position;
         public float Aim, Pitch, Lean;
         public byte Crouch, Swing, Draw, Nocked, Dead, Loaded, Gore;
-        public Item Equipped;
+        public Item Equipped, Accessory;
+        public Vector3 LaserMark;
+        public byte HasLaserMark;
+        public WoodlandReloadState Reload;
 
         // Draw is only a bow charge for bows. For firearms the same visual
         // byte carries the raised/lowered state without changing the packet layout.

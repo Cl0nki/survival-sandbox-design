@@ -86,7 +86,7 @@ public sealed class WoodlandSession : MonoBehaviour
         net = network.AddComponent<NetworkManager>();
         net.NetworkConfig = new NetworkConfig {
             NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 20, TickRate = 30 // Combined accessory/debug and Plains/furnace wire formats.
+            ProtocolVersion = 24, TickRate = 30 // Authoritative reload progress in Pose.
         };
         network.SetActive(true);
     }

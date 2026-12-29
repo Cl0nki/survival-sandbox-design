@@ -337,9 +337,12 @@ public static class WoodlandArms
         _ => .1f
     };
 
-    public static Vector3 Spread(Vector3 dir, float spread, bool aiming)
+    public static float SpreadCone(float spread,bool aiming,ItemStack weapon = default) =>
+        spread*(aiming ? .42f : 1f)*(WoodlandAccessories.LaserActive(weapon,aiming) ? .5f : 1f);
+
+    public static Vector3 Spread(Vector3 dir, float spread, bool aiming, ItemStack weapon = default)
     {
-        float cone = spread*(aiming ? .42f : 1f);
+        float cone = SpreadCone(spread,aiming,weapon);
         if (cone <= 0 || dir.sqrMagnitude < 1e-8f) return dir.sqrMagnitude > 1e-8f ? dir.normalized : Vector3.forward;
         dir.Normalize();
         var right = Vector3.Cross(dir,Vector3.up);
@@ -429,8 +432,27 @@ public static class WoodlandArms
         kit != null && kit.Length > 0 ? Title(kit[0]) ?? "Munitionskiste" : "Munitionskiste";
 }
 
+// Server-clock reload snapshot. The client can animate the remaining interval
+// between pose messages without guessing a weapon's reload duration.
+public readonly struct WoodlandReloadState
+{
+    public readonly float Left, Duration;
+
+    public WoodlandReloadState(double now,double until,float duration)
+    {
+        Duration = duration > 0 && until > now ? duration : 0;
+        Left = Duration > 0 ? (float)System.Math.Clamp(until-now,0,Duration) : 0;
+    }
+
+    public bool Active(float elapsed = 0) => Duration > 0 && Left > System.Math.Max(0,elapsed);
+
+    public float Progress(float elapsed = 0) => Duration > 0
+        ? System.Math.Clamp(1-(Left-System.Math.Max(0,elapsed))/Duration,0,1) : 0;
+}
+
 public sealed class WoodlandRack
 {
+    public const float MagazineFillSeconds = .45f;
     readonly Dictionary<Item,int> loaded = new();
     readonly HashSet<Item> seated = new();
     public double NextShot, ReloadUntil;
@@ -454,6 +476,14 @@ public sealed class WoodlandRack
 
     public bool ReloadingNow(double now) => now < ReloadUntil;
 
+    public WoodlandReloadState ReloadState(Item held,double now)
+    {
+        if (held != Reloading || !ReloadingNow(now)) return default;
+        float duration = WoodlandArms.MagItem(held) ? MagazineFillSeconds :
+            WoodlandArms.Try(held,out var spec) && spec.Firearm ? spec.Reload : 0;
+        return new WoodlandReloadState(now,ReloadUntil,duration);
+    }
+
     public BagResult Reload(WoodlandInventory bag, double now)
     {
         var weapon = bag.Equipped;
@@ -462,7 +492,7 @@ public sealed class WoodlandRack
             var filled = WoodlandArms.Fill(bag,weapon);
             if (filled == BagResult.Ok)
             {
-                ReloadUntil = now+.45f;
+                ReloadUntil = now+MagazineFillSeconds;
                 Reloading = weapon;
             }
             return filled;
