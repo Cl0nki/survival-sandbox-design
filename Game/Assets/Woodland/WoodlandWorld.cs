@@ -300,10 +300,10 @@ public sealed class WoodlandWorld
     bool FloorOnMap(SiteData tile)
     {
         var basis = tile.Basis;
-        for (int x=-2; x<=2; x++)
-        for (int z=-2; z<=2; z++)
+        for (int x=-1; x<=1; x++)
+        for (int z=-1; z<=1; z++)
         {
-            var p = tile.Point+basis*new Vector3(x,0,z);
+            var p = tile.Point+basis*new Vector3(x*WoodlandGrid.Half,0,z*WoodlandGrid.Half);
             if (layout.EdgeDistance(p.x,p.z)<.35f) return false;
         }
         return true;
@@ -313,7 +313,7 @@ public sealed class WoodlandWorld
     {
         if (Hut != null)
         {
-            var footprint = tile.Floor ? new Vector2(2,2) : tile.Edge ? new Vector2(2,.12f) : tile.Footprint;
+            var footprint = tile.Floor ? new Vector2(WoodlandGrid.Half,WoodlandGrid.Half) : tile.Edge ? new Vector2(WoodlandGrid.Half,.12f) : tile.Footprint;
             if (PoiReserved(tile.Point.x,tile.Point.z,footprint.magnitude)) return false;
         }
         // Test the snapped footprint, not the original cursor position and yaw.

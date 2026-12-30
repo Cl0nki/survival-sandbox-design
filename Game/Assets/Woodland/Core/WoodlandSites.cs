@@ -683,7 +683,17 @@ public sealed class WoodlandSites
         if (data.Walkway) return WoodlandWalkway.Hosted(All,data);
         if (data.Ladder) return WoodlandWalkway.LadderHosted(All,data);
         if (data.WalkStair) return WoodlandWalkway.StairHosted(All,data);
-        if (data.Stair || data.Furniture) return FloorAt(data.Grid,data.Level,data.Cell,out _);
+        if (data.Furniture)
+        {
+            bool onFloor = false;
+            foreach (var site in sites.Values)
+                if (site.Data.Floor && site.Data.Complete && site.Data.Grid == data.Grid &&
+                    site.Data.Level == data.Level && site.Data.DistanceSquared(data.Point,true) <= .0001f)
+                { onFloor = true; break; }
+            bool fence = WoodlandBuildCatalog.Get(data.Kind).Tab == BuildTab.Fences;
+            return fence || !onFloor || WoodlandGrid.FullySupported(All,sites[data.Id].Owner,data);
+        }
+        if (data.Stair) return WoodlandStairs.HasPad(All,data);
         return true;
     }
 
@@ -779,7 +789,8 @@ public sealed class WoodlandSites
     public static bool HostsStair(SiteData foundation,SiteData stair) =>
         foundation.Complete && foundation.Kind is SiteKind.Flag or SiteKind.Floor &&
         stair.Complete && stair.Stair && !stair.WalkStair && foundation.Grid != 0 &&
-        foundation.Grid == stair.Grid && foundation.Level == stair.Level && foundation.Cell == stair.Cell;
+        foundation.Grid == stair.Grid && foundation.Level == stair.Level &&
+        WoodlandStairs.Covers(stair,foundation.Point);
 
     public static Site FoundationUnder(IEnumerable<Site> nearby,Site stair)
     {
@@ -838,7 +849,7 @@ public sealed class WoodlandSites
         var local = new Ray(inv*(ray.origin-data.Point),inv*ray.direction);
         bool hit = false;
         if (data.Edge)
-            Consider(new Bounds(new Vector3(0,1.4f,0),new Vector3(4,2.8f,.2f)),local,ref distance,ref hit);
+            Consider(new Bounds(new Vector3(0,1.4f,0),new Vector3(WoodlandGrid.Size,2.8f,.2f)),local,ref distance,ref hit);
         else if (data.Floor)
         {
             var span = data.Footprint*2;
@@ -1039,7 +1050,9 @@ public sealed class WoodlandSites
                 }};
                 sites.Add(deck.Data.Id,deck);
             }
-            stairs.TryGetValue(tile.Cell,out var stair);
+            SiteData stair = default;
+            foreach (var candidate in stairs.Values)
+                if (WoodlandStairs.Covers(candidate,tile.Point)) { stair = candidate; break; }
             byte openingRotation = stair.Stair ? stair.Rotation : tile.Rotation;
             if (deck.Revision != 0 && deck.Data.Opening == stair.Kind && deck.Data.Lane == stair.Lane &&
                 deck.Data.OpeningRotation == openingRotation) continue;

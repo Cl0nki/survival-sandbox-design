@@ -431,9 +431,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 image = write_atlas(out / "Stone.png")
 floor_image = bpy.data.images.load(str(out / "StoneFloor.png")) if (out / "StoneFloor.png").exists() else image
 meshes = [
-    ashlar_wall("SM_Stone_Wall_Lvl_1", 4.0, 2.85, 0.22),
-    ashlar_wall("SM_Stone_Door_Lvl_1", 4.0, 2.85, 0.22, hole=(-0.70, 0.70, 0.0, 2.20)),
-    ashlar_wall("SM_Stone_Window_Lvl_1", 4.0, 2.85, 0.22, hole=(-0.70, 0.70, 1.04, 2.20)),
+    ashlar_wall("SM_Stone_Wall_Lvl_1", 4.0 / 3.0, 2.85, 0.22),
+    ashlar_wall("SM_Stone_Door_Lvl_1", 4.0 / 3.0, 2.85, 0.22, hole=(-0.46, 0.46, 0.0, 2.20)),
+    ashlar_wall("SM_Stone_Window_Lvl_1", 4.0 / 3.0, 2.85, 0.22, hole=(-0.35, 0.35, 1.04, 2.20)),
     make_floor(),
     make_pillar(),
 ]

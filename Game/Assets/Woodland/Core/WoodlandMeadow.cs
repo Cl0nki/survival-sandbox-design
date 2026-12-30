@@ -14,13 +14,15 @@ public static class WoodlandMeadow
 
     public static float CanopyAt(WoodlandLayout layout, float x, float z)
     {
+        EnsurePonds(layout);
         float cover = 0;
-        EachPond(layout,(cx,cz,radius,_) =>
+        foreach (int index in PondBin(x,z))
         {
-            float reach = radius+18f;
-            if (Mathf.Abs(x-cx) > reach || Mathf.Abs(z-cz) > reach) return;
-            cover = Mathf.Max(cover,GroveCover(new Vector2(cx,cz),reach,x,z));
-        });
+            var pond = ponds[index];
+            float reach = pond.Radius+18f;
+            if (Mathf.Abs(x-pond.X) > reach || Mathf.Abs(z-pond.Z) > reach) continue;
+            cover = Mathf.Max(cover,GroveCover(new Vector2(pond.X,pond.Z),reach,x,z));
+        }
         float spawn = SpawnClear(x,z);
         return cover * spawn;
     }
@@ -77,6 +79,7 @@ public static class WoodlandMeadow
     const float RockSpacing = 58f;
     const float LoneSpacing = 62f;
     const float PondSpacing = 168f;
+    const float PondBinSize = 32f;
 
     struct Pond
     {
@@ -86,6 +89,9 @@ public static class WoodlandMeadow
     static int pondSeed = int.MinValue, pondSize;
     static bool pondSurvival;
     static readonly System.Collections.Generic.List<Pond> ponds = new();
+    static System.Collections.Generic.List<int>[] pondBins = System.Array.Empty<System.Collections.Generic.List<int>>();
+    static float pondBinOrigin;
+    static int pondBinCount;
 
     public static Vector2 Ahead(float dist, float side)
     {
@@ -249,19 +255,46 @@ public static class WoodlandMeadow
                 Depth = PondDepth*(.86f+((site >> 20) & 31)*(.006f))
             });
         }
+        BuildPondBins(layout);
     }
 
     public static float PondAt(WoodlandLayout layout, float x, float z)
     {
+        EnsurePonds(layout);
         float cover = 0;
-        EachPond(layout,(cx,cz,radius,_) =>
+        foreach (int index in PondBin(x,z))
         {
-            if (Mathf.Abs(x-cx) > radius || Mathf.Abs(z-cz) > radius) return;
-            float dx = (x-cx)/radius, dz = (z-cz)/(radius*.88f);
+            var pond = ponds[index];
+            if (Mathf.Abs(x-pond.X) > pond.Radius || Mathf.Abs(z-pond.Z) > pond.Radius) continue;
+            float dx = (x-pond.X)/pond.Radius, dz = (z-pond.Z)/(pond.Radius*.88f);
             cover = Mathf.Max(cover,Mathf.SmoothStep(1,0,dx*dx+dz*dz));
-        });
+        }
         return cover;
     }
+
+    static void BuildPondBins(WoodlandLayout layout)
+    {
+        pondBinOrigin = -layout.TerrainSize*.5f - PondBinSize;
+        pondBinCount = Mathf.CeilToInt((layout.TerrainSize + PondBinSize*2)/PondBinSize)+1;
+        pondBins = new System.Collections.Generic.List<int>[pondBinCount*pondBinCount];
+        for (int i=0; i<pondBins.Length; i++) pondBins[i] = new System.Collections.Generic.List<int>(2);
+        for (int i=0; i<ponds.Count; i++)
+        {
+            var pond = ponds[i];
+            float reach = pond.Radius+18f;
+            int minX = PondBinCoord(pond.X-reach), maxX = PondBinCoord(pond.X+reach);
+            int minZ = PondBinCoord(pond.Z-reach), maxZ = PondBinCoord(pond.Z+reach);
+            for (int iz=minZ; iz<=maxZ; iz++)
+            for (int ix=minX; ix<=maxX; ix++)
+                pondBins[iz*pondBinCount+ix].Add(i);
+        }
+    }
+
+    static System.Collections.Generic.List<int> PondBin(float x, float z) =>
+        pondBins[PondBinCoord(z)*pondBinCount+PondBinCoord(x)];
+
+    static int PondBinCoord(float value) =>
+        Mathf.Clamp(Mathf.FloorToInt((value-pondBinOrigin)/PondBinSize),0,pondBinCount-1);
 
     public static void Carve(WoodlandLayout layout, float[,] map, ref uint signature)
     {

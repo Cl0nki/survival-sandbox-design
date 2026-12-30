@@ -98,7 +98,15 @@ def read(path: Path) -> str:
 
 
 def number(text: str) -> float:
-    return float(text.strip().rstrip("fF"))
+    token = text.strip()
+    grid = {
+        "WoodlandGrid.Size": 4 / 3,
+        "WoodlandGrid.Half": 2 / 3,
+        "WoodlandGrid.LegacySize": 4,
+    }
+    if token in grid:
+        return grid[token]
+    return float(token.rstrip("fF"))
 
 
 def sight_values() -> dict[str, float]:

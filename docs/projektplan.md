@@ -68,7 +68,7 @@ Solange der Server läuft, gehen Weltzeit, Nachwachsen und Weltzustand weiter. E
 
 ## Sammeln, Inventar und Herstellung
 
-Auf der Lichtung und im Wald liegen Stein und Äste. Wacholder liefert Fasern, Himbeere Waldbeeren. Steinpilze wachsen selten im geschlossenen Wald. Die größeren grauen Prop-Steine lassen sich mit **F** als Stein aufheben. Kleine Bodensteine bleiben Deko.
+Auf der Lichtung und im Wald liegen Stein und Äste. Wacholder liefert Fasern, Himbeere Waldbeeren. Himbeersträucher stehen nur im Wald. Steinpilze wachsen selten im geschlossenen Wald. Die größeren grauen Prop-Steine lassen sich mit **F** als Stein aufheben. Kleine Bodensteine bleiben Deko. Im Grasland fehlen aufhebbare Funde, weil das hohe Gras sie verdeckt.
 
 - Aufheben bis 2,5 m mit freier Sichtlinie. Wände, geschlossene Türen, Bäume, Felsen und Böden anderer Geschosse sperren.
 - 30 Rucksackplätze und 10 Hotbarplätze, ohne Gewichtslimit.
@@ -126,7 +126,7 @@ Grasland: eigene lokale Karte für das gemäßigte Grasland. Start mit `.\tools\
 
 Ebene: eigene lokale Karte zum Gestalten. Start mit `.\tools\plains.ps1`. Birken, kurzes Gras mit vereinzelten Wildblumen, dichtere große Felsen, Seen etwa fünfmal so groß und tiefer als die Graslandteiche, ohne Schilf. Hohes Gras bleibt im Grasland. Hunger steht still, kein Weltspeicher. Dieselbe Kamera wie im Wald. Die Kantenlänge bleibt 1000 m.
 
-Survival: Seed-Welt aus Wald, Grasland und Ebene. Start mit `.\tools\survival.ps1`. Der Einstieg liegt auf der Waldlichtung mit Hütte und Lager. Grasland bringt hohes Gras, Eichen, Teiche und Schilf. Die Ebene bringt kurzes Gras, Birken, Blumen, große Steine und Seen ohne Schilf. Die Biomränder laufen unregelmäßig ineinander, der Waldrand öffnet sich wie eine Lichtung. Hunger, Sammeln, Bauen, Jagd, POIs und Weltspeicher gelten wie in der Waldwelt. Seed und Größe wie in der Waldwelt, Standard 2031 und 2000 m. Dieselbe Kamera wie im Wald.
+Survival: Seed-Welt aus Wald, Grasland und Ebene. Start mit `.\tools\survival.ps1`. Der Einstieg liegt auf der Waldlichtung mit Hütte und Lager. Grasland bringt hohes Gras, Eichen, Teiche und Schilf, ohne aufhebbare Funde. Himbeersträucher mit Waldbeeren stehen nur im Wald. Die Ebene bringt kurzes Gras, Birken, Blumen, große Steine und Seen ohne Schilf. Die Biomränder laufen rund und unregelmäßig ineinander, der Waldrand öffnet sich wie eine Lichtung. Hunger, Sammeln, Bauen, Jagd, POIs und Weltspeicher gelten wie in der Waldwelt. Seed und Größe wie in der Waldwelt, Standard 2031 und 2000 m. Dieselbe Kamera wie im Wald.
 
 Tiere im ersten Biom:
 
@@ -152,11 +152,11 @@ Wölfe und Nexus fehlen noch. Spieler können sich mit Nahkampf, Bogen, Pistole 
 
 | Teil | Kosten | Hinweis |
 | --- | --- | --- |
-| Fahnenfundament | 7 Holz + 3 Fasern | 4 × 4 m, Baufläche 30 m Halbkante |
-| Fundament | 5 Holz | im Flaggenraster |
-| Holzwand, Türwand, Fensterwand | je 3 Holz | Öffnungswand direkt oder über fertige Holzwand |
+| Fahnenfundament | 7 Holz + 3 Fasern | 4/3 × 4/3 m, Baufläche 30 m Halbkante |
+| Fundament | 5 Holz | im Flaggenraster, ein Feld je Fundament |
+| Holzwand, Türwand, Fensterwand | je 3 Holz | eine Wand je Fundamentkante, Öffnungswand direkt oder über fertige Holzwand |
 | Tür, Glasscheibe, Fenstergitter | kostenlos | Einsätze, nur der Besitzer öffnet die Tür |
-| Ecktreppe, Treppe | je 5 Holz | vier Geschosse, Dach wird Boden der nächsten Etage. Dieselbe Treppe dient innen, außen und am Wehrgang |
+| Ecktreppe, Treppe | je 5 Holz | vier Geschosse, Dach wird Boden der nächsten Etage. Die Ecktreppe braucht 3 × 3 Felder, die gerade Treppe vier Felder plus Landung. Dieselbe Treppe dient innen, außen und am Wehrgang |
 | Schlafsack | 2 Holz + 6 Fasern | Startpunkt |
 | Einzelbett | 3 Holz | Startpunkt |
 | Werkbank | 3 Holz | Werkbankrezepte |

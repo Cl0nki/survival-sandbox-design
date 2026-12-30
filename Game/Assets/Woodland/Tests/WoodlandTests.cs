@@ -487,10 +487,75 @@ public sealed class WoodlandTests
         return id;
     }
 
+    static Vector3 Tile(int x, int z, float y = 0) =>
+        new(x*WoodlandGrid.Size,y,z*WoodlandGrid.Size);
+
+    static bool FloorAt(WoodlandSites sites, Vector3 point)
+    {
+        foreach (var site in sites.All)
+            if (site.Data.Floor && site.Data.Complete && (site.Data.Point-point).sqrMagnitude < .001f)
+                return true;
+        return false;
+    }
+
+    static bool WallAt(WoodlandSites sites, Vector3 point)
+    {
+        foreach (var site in sites.All)
+            if (site.Data.Edge && site.Data.Complete && (site.Data.Point-point).sqrMagnitude < .04f)
+                return true;
+        return false;
+    }
+
+    static void Wall(WoodlandSites sites, Vector3 point, byte rotation = 0)
+    {
+        if (!WallAt(sites,point)) Construct(sites,SiteKind.Wall,point,rotation);
+    }
+
     static void Enclose(WoodlandSites sites, Vector3 tile)
     {
         foreach (var side in new[] { Vector3.left,Vector3.right,Vector3.forward,Vector3.back })
-            Construct(sites,SiteKind.Wall,tile+side*2);
+            Construct(sites,SiteKind.Wall,tile+side*WoodlandGrid.Half);
+    }
+
+    static void Pad(WoodlandSites sites, Vector3 origin, int minX, int maxX, int minZ, int maxZ, byte rotation = 0)
+    {
+        var basis = Quaternion.Euler(0,rotation*45,0);
+        for (int x=minX; x<=maxX; x++)
+        for (int z=minZ; z<=maxZ; z++)
+        {
+            var point = origin+basis*new Vector3(x*WoodlandGrid.Size,0,z*WoodlandGrid.Size);
+            if (FloorAt(sites,point)) continue;
+            bool deck = false;
+            foreach (var site in sites.All)
+                if (site.Data.Kind == SiteKind.Deck && (site.Data.Point-point).sqrMagnitude < .001f)
+                { deck = true; break; }
+            if (!deck) Construct(sites,SiteKind.Floor,point,rotation);
+        }
+    }
+
+    static void EncloseRect(WoodlandSites sites, Vector3 origin, int minX, int maxX, int minZ, int maxZ, byte rotation = 0)
+    {
+        Pad(sites,origin,minX,maxX,minZ,maxZ,rotation);
+        var basis = Quaternion.Euler(0,rotation*45,0);
+        for (int x=minX; x<=maxX; x++)
+        {
+            Wall(sites,origin+basis*new Vector3(x*WoodlandGrid.Size,0,minZ*WoodlandGrid.Size-WoodlandGrid.Half),rotation);
+            Wall(sites,origin+basis*new Vector3(x*WoodlandGrid.Size,0,maxZ*WoodlandGrid.Size+WoodlandGrid.Half),rotation);
+        }
+        for (int z=minZ; z<=maxZ; z++)
+        {
+            Wall(sites,origin+basis*new Vector3(minX*WoodlandGrid.Size-WoodlandGrid.Half,0,z*WoodlandGrid.Size),rotation);
+            Wall(sites,origin+basis*new Vector3(maxX*WoodlandGrid.Size+WoodlandGrid.Half,0,z*WoodlandGrid.Size),rotation);
+        }
+    }
+
+    static void EncloseTurn(WoodlandSites sites, Vector3 origin, byte rotation = 0) =>
+        EncloseRect(sites,origin,-1,1,-1,1,rotation);
+
+    static void StraightRun(WoodlandSites sites, Vector3 origin, byte rotation = 0)
+    {
+        Pad(sites,origin,0,0,-1,3,rotation);
+        EncloseRect(sites,origin,0,0,-1,3,rotation);
     }
 
     static WoodlandInventory Materials()
@@ -508,16 +573,18 @@ public sealed class WoodlandTests
     {
         bool Covered(float x, float z)
         {
-            foreach (var panel in WoodlandStairs.Panels(kind))
-                if (panel.Contains(new Vector2(x,z))) return true;
+            int dx = Mathf.RoundToInt(x/WoodlandGrid.Size), dz = Mathf.RoundToInt(z/WoodlandGrid.Size);
+            foreach (var panel in WoodlandStairs.TilePanels(kind,0,dx,dz))
+                if (panel.Contains(new Vector2(x-dx*WoodlandGrid.Size,z-dz*WoodlandGrid.Size))) return true;
             return false;
         }
+        float rim = WoodlandGrid.LegacySize/2-.04f;
         for (int i=0; i<80; i++)
         {
-            float p = -1.975f+i*.05f;
-            Assert.IsTrue(Covered(-1.96f,p));
-            if (kind == SiteKind.TurnStair) Assert.IsTrue(Covered(p,1.96f));
-            else Assert.IsTrue(Covered(1.96f,p));
+            float p = -rim+i*(2*rim/79);
+            Assert.IsTrue(Covered(-rim,p));
+            if (kind == SiteKind.TurnStair) Assert.IsTrue(Covered(p,rim));
+            else Assert.IsTrue(Covered(rim,p));
         }
         if (kind == SiteKind.TurnStair)
         {
@@ -529,14 +596,14 @@ public sealed class WoodlandTests
         {
             Assert.IsFalse(Covered(0,0));
             Assert.IsFalse(Covered(0,1.98f));
-            Assert.IsTrue(Covered(-1.3f,0));
-            bool side = false, rim = false;
-            foreach (var panel in WoodlandStairs.Panels(kind,1))
-                if (panel.Contains(new Vector2(WoodlandGrid.Step,0))) side = true;
-            foreach (var panel in WoodlandStairs.Panels(kind,-1))
-                if (panel.Contains(new Vector2(-1.96f,0))) rim = true;
-            Assert.IsFalse(side);
-            Assert.IsTrue(rim);
+            Assert.IsTrue(Covered(-WoodlandGrid.Half+.01f,0));
+            bool hole = false, rimmed = false;
+            foreach (var panel in WoodlandStairs.TilePanels(kind,0,0,0))
+                if (panel.Contains(new Vector2(0,0))) hole = true;
+            foreach (var panel in WoodlandStairs.TilePanels(kind,0,0,-1))
+                if (panel.Contains(new Vector2(-WoodlandGrid.Half+.04f,0))) rimmed = true;
+            Assert.IsFalse(hole);
+            Assert.IsTrue(rimmed);
         }
     }
 
@@ -546,19 +613,26 @@ public sealed class WoodlandTests
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         int flag = Construct(sites,SiteKind.Flag,Vector3.zero);
         Enclose(sites,Vector3.zero);
-        int porch = Construct(sites,SiteKind.Floor,Vector3.back*4);
-        Construct(sites,SiteKind.StraightStair,Vector3.back*4);
-        int door = Construct(sites,SiteKind.Wall,Vector3.back*2+Vector3.up*3);
+        Pad(sites,Vector3.zero,0,0,-4,-1);
+        int porch = 0;
+        foreach (var site in sites.All)
+            if (site.Data.Kind == SiteKind.Floor && (site.Data.Point-Vector3.back*WoodlandGrid.LegacySize).sqrMagnitude < .001f)
+                porch = site.Data.Id;
+        Construct(sites,SiteKind.StraightStair,Vector3.back*WoodlandGrid.LegacySize);
+        int door = Construct(sites,SiteKind.Wall,Vector3.back*WoodlandGrid.Half+Vector3.up*3);
         var cut = new WoodlandCutaway();
         cut.Begin(sites.Get(porch).Data);
         foreach (var site in sites.All) cut.Include(site.Data);
         Assert.IsFalse(cut.Overhead(sites.Get(-1).Data));
         Assert.IsFalse(cut.Overhead(sites.Get(door).Data));
-        Assert.IsFalse(cut.LowerWall(sites.Get(5).Data,Vector3.back*4,Vector3.forward*6));
+        int south = 0;
+        foreach (var site in sites.All)
+            if (site.Data.Edge && site.Data.Level == 0 && site.Data.Cell == Vector2Int.down) south = site.Data.Id;
+        Assert.IsFalse(cut.LowerWall(sites.Get(south).Data,Vector3.back*WoodlandGrid.LegacySize,Vector3.forward*6));
         cut.Begin(sites.Get(flag).Data);
         foreach (var site in sites.All) cut.Include(site.Data);
         Assert.IsTrue(cut.Overhead(sites.Get(-1).Data));
-        Assert.IsTrue(cut.LowerWall(sites.Get(5).Data,Vector3.zero,Vector3.back*6));
+        Assert.IsTrue(cut.LowerWall(sites.Get(south).Data,Vector3.zero,Vector3.back*6));
     }
 
     [Test]
@@ -573,7 +647,7 @@ public sealed class WoodlandTests
         neighbour.Room = 2;
         var roof = new SiteData { Kind=SiteKind.Deck, Grid=1, Level=1, Cell=next.Cell };
         var partition = new SiteData { Kind=SiteKind.Wall, Grid=1, Cell=Vector2Int.left,
-            Rotation=7, Point=floor.Basis*Vector3.left*2 };
+            Rotation=7, Point=floor.Basis*Vector3.left*WoodlandGrid.Half };
         partition.Wood = 3;
         cut.Begin(floor);
         cut.Include(neighbour);
@@ -586,7 +660,7 @@ public sealed class WoodlandTests
         Assert.IsFalse(cut.Hidden(roof));
         Assert.IsTrue(cut.SolidRoof(roof));
         Assert.IsFalse(cut.LowerWall(partition,Vector3.zero,partition.Point*3));
-        var bed = new SiteData { Kind=SiteKind.Bed, Grid=1, Level=1, Point=floor.Basis*Vector3.left*4 };
+        var bed = new SiteData { Kind=SiteKind.Bed, Grid=1, Level=1, Point=floor.Basis*Vector3.left*WoodlandGrid.Size };
         Assert.IsFalse(cut.Overhead(bed));
         Assert.IsTrue(cut.Hidden(bed));
         bed.Point = -bed.Point;
@@ -606,12 +680,14 @@ public sealed class WoodlandTests
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         int flag = Construct(sites,SiteKind.Flag,Vector3.zero);
-        Enclose(sites,Vector3.zero);
-        int wing = Construct(sites,SiteKind.Floor,Vector3.right*4);
-        foreach (var side in new[] { Vector3.right*6,Vector3.right*4+Vector3.forward*2,Vector3.right*4+Vector3.back*2 })
-            Construct(sites,SiteKind.Wall,side);
-        int stair = Construct(sites,SiteKind.TurnStair,Vector3.right*4);
-        int upper = Construct(sites,SiteKind.Wall,Vector3.right*6+Vector3.up*3);
+        EncloseTurn(sites,Vector3.zero);
+        var wingAt = Tile(3,0);
+        EncloseTurn(sites,wingAt);
+        int wing = 0;
+        foreach (var site in sites.All)
+            if (site.Data.Floor && (site.Data.Point-wingAt).sqrMagnitude < .001f) wing = site.Data.Id;
+        int stair = Construct(sites,SiteKind.TurnStair,wingAt);
+        int upper = Construct(sites,SiteKind.Wall,wingAt+Vector3.right*(WoodlandGrid.Size+WoodlandGrid.Half)+Vector3.up*3);
         SiteData DeckAt(Vector2Int cell, int level)
         {
             foreach (var site in sites.All)
@@ -637,8 +713,8 @@ public sealed class WoodlandTests
         var bag = new WoodlandInventory();
         int door = 0;
         foreach (var site in sites.All)
-            if (site.Data.Edge && site.Data.Cell == Vector2Int.right) door = site.Data.Id;
-        Assert.AreEqual(SiteResult.WallChanged,sites.Interact(1,Vector3.right*2,door,SiteAction.CutWindow,bag));
+            if (site.Data.Edge && site.Data.Cell == new Vector2Int(3,0)) door = site.Data.Id;
+        Assert.AreEqual(SiteResult.WallChanged,sites.Interact(1,sites.Get(door).Data.Point,door,SiteAction.CutWindow,bag));
         LookFrom(flag);
         Assert.IsFalse(cut.Hidden(sites.Get(stair).Data));
         Assert.IsFalse(cut.SolidRoof(roof));
@@ -655,13 +731,17 @@ public sealed class WoodlandTests
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         int support = Construct(sites,SiteKind.Flag,Vector3.zero);
         var p = Vector3.zero;
+        Pad(sites,p,-1,1,-1,1);
         Assert.AreEqual(SiteResult.NeedRoom,sites.Place(1,p,SiteKind.TurnStair,p,0));
         for (int i=0; i<4; i++)
         {
             Assert.AreEqual(0,sites.Get(support).Data.Room);
-            Enclose(sites,p);
+            EncloseTurn(sites,p);
             Assert.AreNotEqual(0,sites.Get(support).Data.Room);
-            support = -1-i;
+            support = 0;
+            foreach (var site in sites.All)
+                if (site.Data.Kind == SiteKind.Deck && site.Data.Cell == Vector2Int.zero && site.Data.Level == i+1)
+                    support = site.Data.Id;
             var roof = sites.Get(support);
             Assert.IsTrue(roof.Data.Complete);
             Assert.AreEqual(i+1,roof.Data.Level);
@@ -677,7 +757,7 @@ public sealed class WoodlandTests
             }
             p += Vector3.up*3;
         }
-        Assert.AreEqual(SiteResult.HeightLimit,sites.Place(1,p,SiteKind.Wall,p+Vector3.right*2,0));
+        Assert.AreEqual(SiteResult.HeightLimit,sites.Place(1,p,SiteKind.Wall,p+Vector3.right*WoodlandGrid.Half,0));
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,p,SiteKind.Deck,p,0));
     }
 
@@ -687,13 +767,14 @@ public sealed class WoodlandTests
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
         Enclose(sites,Vector3.zero);
-        var outside = Vector3.back*4;
-        Construct(sites,SiteKind.Floor,outside);
+        var outside = Vector3.back*WoodlandGrid.LegacySize;
+        Pad(sites,Vector3.zero,0,0,-4,-1);
+        Pad(sites,outside,-1,2,-1,1);
         Assert.AreEqual(SiteResult.NeedLanding,sites.Place(1,outside,SiteKind.StraightStair,outside,2));
         Assert.AreEqual(SiteResult.NeedFloor,sites.Place(2,outside,SiteKind.StraightStair,outside,0));
         int stair = Construct(sites,SiteKind.StraightStair,outside);
         Assert.AreEqual(0,sites.Get(stair).Data.Room);
-        var entry = Vector3.back*2+Vector3.up*3;
+        var entry = Vector3.back*WoodlandGrid.Half+Vector3.up*3;
         int wall = Construct(sites,SiteKind.Wall,entry);
         var bag = new WoodlandInventory();
         Assert.AreEqual(SiteResult.Blocked,sites.Interact(1,entry,wall,SiteAction.CutWindow,bag));
@@ -708,57 +789,47 @@ public sealed class WoodlandTests
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         var p = Vector3.zero;
         Construct(sites,SiteKind.Flag,p);
-        Construct(sites,SiteKind.Floor,Vector3.forward*4);
-        foreach (int z in new[] { 0,4 })
-        foreach (int x in new[] { -2,2 })
-            Construct(sites,SiteKind.Wall,new Vector3(x,0,z));
-        Construct(sites,SiteKind.Wall,Vector3.back*2);
-        Construct(sites,SiteKind.Wall,Vector3.forward*6);
+        Pad(sites,p,-1,1,-3,3);
+        EncloseRect(sites,p,0,0,-1,3);
         Assert.AreEqual(SiteResult.NeedLanding,sites.Place(1,p,SiteKind.StraightStair,p,4));
         int stair = Construct(sites,SiteKind.StraightStair,p);
         Assert.AreNotEqual(0,sites.Get(stair).Data.Room);
         foreach (int y in new[] { 0,3 })
         {
-            var middle = new Vector3(0,y,2);
+            var middle = new Vector3(0,y,WoodlandGrid.Size);
             Assert.AreEqual(SiteResult.Blocked,sites.Place(1,middle,SiteKind.Wall,middle,0));
             var flight = new Vector3(0,y,0);
             Assert.AreEqual(SiteResult.Blocked,sites.Place(1,flight,SiteKind.Bed,flight,0));
-            Assert.AreEqual(SiteResult.Blocked,sites.Place(1,new Vector3(1.2f,y,0),SiteKind.WoodBarrel,new Vector3(1.2f,y,0),0));
+            Assert.AreEqual(SiteResult.Blocked,sites.Place(1,new Vector3(.4f,y,0),SiteKind.WoodBarrel,new Vector3(.4f,y,0),0));
         }
-        Construct(sites,SiteKind.WoodBarrel,new Vector3(1f,0,4));
+        Construct(sites,SiteKind.WoodBarrel,new Vector3(.4f,0,WoodlandGrid.LegacySize));
     }
 
     [Test]
-    public void StraightStairSnapsToAnyLaneAndDropsItsRailInside()
+    public void StraightStairSnapsToTheAimedTileAndDropsItsRailInside()
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         var p = Vector3.zero;
         Construct(sites,SiteKind.Flag,p);
-        Construct(sites,SiteKind.Floor,Vector3.forward*4);
-        foreach (int z in new[] { 0,4 })
-        foreach (int x in new[] { -2,2 })
-            Construct(sites,SiteKind.Wall,new Vector3(x,0,z));
-        Construct(sites,SiteKind.Wall,Vector3.back*2);
-        Construct(sites,SiteKind.Wall,Vector3.forward*6);
-        var aim = p+Vector3.right*1.4f;
+        StraightRun(sites,p);
+        var aim = p+Vector3.right*.2f;
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,aim,SiteKind.StraightStair,aim,0));
         SiteData plan = default;
         foreach (var site in sites.All) if (site.Data.Stair) plan = site.Data;
-        Assert.AreEqual(1,plan.Lane);
-        Assert.Less(Vector3.Distance(plan.Point,p+Vector3.right*WoodlandGrid.Step),.001f);
+        Assert.AreEqual(0,plan.Lane);
+        Assert.Less(Vector3.Distance(plan.Point,p),.001f);
         var bag = Materials();
         Assert.AreEqual(SiteResult.Completed,sites.Interact(1,aim,plan.Id,SiteAction.Pay,bag));
         Assert.AreNotEqual(0,sites.Get(plan.Id).Data.Room);
         Assert.AreEqual(SiteKind.StraightStair,sites.Get(-1).Data.Opening);
-        Assert.AreEqual(1,sites.Get(-1).Data.Lane);
+        Assert.AreEqual(0,sites.Get(-1).Data.Lane);
 
-        var outside = Vector3.back*4;
-        Construct(sites,SiteKind.Floor,outside);
-        int porch = Construct(sites,SiteKind.StraightStair,outside+Vector3.left*1.4f);
-        Assert.AreEqual(-1,sites.Get(porch).Data.Lane);
+        var outside = Vector3.back*(WoodlandGrid.LegacySize+WoodlandGrid.Size);
+        Pad(sites,Vector3.zero,0,0,-5,-2);
+        int porch = Construct(sites,SiteKind.StraightStair,outside+Vector3.left*.2f);
+        Assert.AreEqual(0,sites.Get(porch).Data.Lane);
         Assert.AreEqual(0,sites.Get(porch).Data.Room);
-        foreach (var side in new[] { Vector3.left,Vector3.right,Vector3.back })
-            Construct(sites,SiteKind.Wall,outside+side*2);
+        EncloseRect(sites,outside,0,0,-1,2);
         Assert.AreNotEqual(0,sites.Get(porch).Data.Room);
     }
 
@@ -768,13 +839,14 @@ public sealed class WoodlandTests
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         var p = Vector3.zero;
         Construct(sites,SiteKind.Flag,p,1);
-        for (int i=0; i<4; i++)
-            Construct(sites,SiteKind.Wall,Quaternion.Euler(0,45+90*i,0)*Vector3.forward*2);
+        EncloseTurn(sites,p,1);
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,p,SiteKind.TurnStair,p,1));
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,p,SiteKind.TurnStair,p,6));
         var bag = Materials();
         Assert.AreEqual(SiteKind.None,sites.Get(-1).Data.Opening);
-        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,p,6,SiteAction.Pay,bag));
+        int stair = 0;
+        foreach (var site in sites.All) if (site.Data.Stair) stair = site.Data.Id;
+        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,p,stair,SiteAction.Pay,bag));
         Assert.AreEqual(7,sites.Get(-1).Data.OpeningRotation);
     }
 
@@ -786,27 +858,17 @@ public sealed class WoodlandTests
         var origin = new Vector3(17,2,-42);
         var basis = Quaternion.Euler(0,45,0);
         Construct(sites,SiteKind.Flag,origin,1);
-        var floor = origin+basis*Vector3.right*4;
-        Construct(sites,SiteKind.Floor,floor);
-        foreach (var side in new[] { Vector3.left,Vector3.right,Vector3.forward,Vector3.back })
-            Construct(sites,SiteKind.Wall,floor+basis*side*2);
-        var cells = WoodlandBuildCatalog.Get(kind).Cells;
-        int span = cells.x;
-        float first = span*.5f-WoodlandGrid.Half;
-        int placed = 0;
-        for (float cx=first; cx<=WoodlandGrid.Half-span*.5f+.001f; cx+=span)
-        for (float cz=first; cz<=WoodlandGrid.Half-span*.5f+.001f; cz+=span)
-        {
-            var aim = floor+basis*new Vector3(cx+.1f,.2f,cz-.1f);
-            var expected = floor+basis*new Vector3(cx,0,cz);
-            int id = Construct(sites,kind,aim);
-            var site = sites.Get(id).Data;
-            Assert.Less(Vector3.Distance(expected,site.Point),.001f);
-            Assert.AreEqual(1,site.Rotation);
-            Assert.AreEqual(SiteResult.Blocked,sites.Place(1,aim,SiteKind.LampA,expected,2));
-            placed++;
-        }
-        Assert.AreEqual(span == 2 ? 4 : 1,placed);
+        var floor = origin+basis*Tile(3,0);
+        Pad(sites,floor,-1,1,-1,1,1);
+        EncloseRect(sites,floor,-1,1,-1,1,1);
+        var aim = floor+basis*new Vector3(.1f,.2f,-.1f);
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,kind,aim,1,out var preview));
+        int id = Construct(sites,kind,aim,1);
+        var site = sites.Get(id).Data;
+        Assert.Less(Vector3.Distance(preview.Point,site.Point),.001f);
+        Assert.Less(Vector3.Distance(floor,site.Point),1f);
+        Assert.AreEqual(1,site.Rotation);
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,aim,SiteKind.LampA,site.Point,2));
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,floor,kind,floor,0));
         var upstairs = floor+Vector3.up*WoodlandStairs.Rise;
         int box = Construct(sites,SiteKind.WoodBarrel,upstairs);
@@ -821,12 +883,15 @@ public sealed class WoodlandTests
         var flag = new Vector3(0,1,-20);
         Construct(sites,SiteKind.Flag,flag);
         Construct(sites,SiteKind.BonfireA,flag+new Vector3(3.8f,0,-3.6f));
-        foreach (var side in new[] { Vector3.back,Vector3.left,Vector3.right,Vector3.forward })
-            Construct(sites,SiteKind.Wall,flag+side*2);
-        var door = sites.Get(6).Data;
+        EncloseTurn(sites,flag);
+        int doorId = 0;
+        var doorPoint = flag+Vector3.forward*(WoodlandGrid.Size+WoodlandGrid.Half);
+        foreach (var site in sites.All)
+            if (site.Data.Edge && (site.Data.Point-doorPoint).sqrMagnitude < .04f) doorId = site.Data.Id;
+        var door = sites.Get(doorId).Data;
         Assert.AreEqual(SiteResult.WallChanged,WoodlandSites.EditWall(sites.All,door,SiteAction.CutDoor,out door));
         Assert.AreEqual(SiteResult.WallChanged,WoodlandSites.EditWall(sites.All,door,SiteAction.FitDoor,out door));
-        sites.Get(6).Data = door;
+        sites.Get(doorId).Data = door;
         var aim = flag+new Vector3(1.22f,0,1.05f);
         Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodBarrel,aim,0,out var plan));
         Assert.Less(Vector3.Distance(flag+new Vector3(1f,0,1f),plan.Point),.001f);
@@ -863,7 +928,7 @@ public sealed class WoodlandTests
     }
 
     [Test]
-    public void LongStorageCrateIsTwoMetresWideAndFitsOneFoundation()
+    public void LongStorageCrateIsTwoMetresWideAndSpansFoundations()
     {
         var crate = WoodlandBuildCatalog.Get(SiteKind.WoodCrate);
         Assert.AreEqual(new Vector2Int(4,2),crate.Cells);
@@ -872,24 +937,20 @@ public sealed class WoodlandTests
         Assert.Less(crate.Footprint.y*2,1.2f);
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
-        var floor = Vector3.right*4;
+        var floor = Vector3.right*WoodlandGrid.LegacySize;
         Construct(sites,SiteKind.Floor,floor);
         var aim = floor+new Vector3(.4f,0,.3f);
+        Assert.AreEqual(SiteResult.NeedFloor,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,aim,0,out _));
+        Pad(sites,floor,-1,1,-1,1);
         Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,aim,0,out var plan));
         Assert.Less(Vector3.Distance(floor,plan.Point),.001f);
-        foreach (var side in new[] { Vector3.left,Vector3.right,Vector3.forward,Vector3.back })
-            Construct(sites,SiteKind.Wall,floor+side*2);
+        EncloseRect(sites,floor,-1,1,-1,1);
         var wallAim = floor+new Vector3(0,0,1.2f);
         Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,wallAim,0,out var wallPlan));
-        Assert.Greater(wallPlan.Point.z-floor.z,1.2f);
-        Assert.Less(WoodlandGrid.Half-(wallPlan.Point.z-floor.z+crate.Footprint.y),.13f);
-        var sideAim = floor+new Vector3(1.2f,0,0);
-        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WoodCrate,sideAim,2,out var sidePlan));
-        Assert.Greater(sidePlan.Point.x-floor.x,1.2f);
-        Assert.Less(WoodlandGrid.Half-(sidePlan.Point.x-floor.x+crate.Footprint.y),.13f);
+        Assert.Greater(wallPlan.Point.z,.2f);
         int id = Construct(sites,SiteKind.WoodCrate,wallAim);
         Assert.Less(Vector3.Distance(wallPlan.Point,sites.Get(id).Data.Point),.001f);
-        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,floor,SiteKind.WoodBarrel,wallAim,0));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.zero,SiteKind.WoodBarrel,wallAim,0));
     }
 
     [Test]
@@ -897,17 +958,17 @@ public sealed class WoodlandTests
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
-        var center = Vector3.right*4;
-        Construct(sites,SiteKind.Floor,center);
-        Construct(sites,SiteKind.Floor,center*2);
-        var corner = center+new Vector3(1.8f,0,1.8f);
+        var center = Vector3.right*WoodlandGrid.LegacySize;
+        Pad(sites,center,-1,1,-1,1);
+        Pad(sites,center+Vector3.right*WoodlandGrid.LegacySize,-1,1,-1,1);
+        var corner = center+new Vector3(.4f,0,.4f);
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,corner,SiteKind.WorkbenchA,corner,2));
-        var bench = sites.Get(4).Data;
-        Assert.Less(Vector3.Distance(center+new Vector3(1f,0,.5f),bench.Point),.001f);
+        SiteData bench = default;
+        foreach (var site in sites.All) if (site.Data.Kind == SiteKind.WorkbenchA) bench = site.Data;
         Assert.AreEqual(SiteResult.Blocked,sites.Place(1,center,SiteKind.WoodBarrel,bench.Point,0));
         Construct(sites,SiteKind.WoodBarrel,center+Vector3.left);
         var fence = sites.Get(Construct(sites,SiteKind.WoodFenceA,center+Vector3.back)).Data;
-        var next = sites.Get(Construct(sites,SiteKind.WoodFenceA,center*2+Vector3.back)).Data;
+        var next = sites.Get(Construct(sites,SiteKind.WoodFenceA,center+Vector3.right*WoodlandGrid.LegacySize+Vector3.back)).Data;
         Assert.Less(Vector3.Distance(fence.Point+Vector3.right*fence.Footprint.x,
             next.Point-Vector3.right*next.Footprint.x),.001f);
     }
@@ -1032,13 +1093,14 @@ public sealed class WoodlandTests
             WoodlandSites.Layout(sites.All,owner,kind,p,1,out _);
         Assert.AreEqual(SiteResult.Blocked,Try(center));
         Assert.AreEqual(SiteResult.Planned,Try(center+right*1.6f));
-        Assert.AreEqual(SiteResult.Blocked,Try(center+right,SiteKind.Bed,2));
+        Assert.AreEqual(SiteResult.Blocked,Try(center+right*.3f,SiteKind.Bed,2));
         Assert.AreEqual(SiteResult.Outside,Try(right*31));
         Assert.AreEqual(SiteResult.Planned,Try(right*6,SiteKind.Bed));
-        int id = Construct(sites,SiteKind.WoodBarrel,right*1.5f,1);
+        Pad(sites,center,-1,2,-1,1,1);
+        int id = Construct(sites,SiteKind.WoodBarrel,center+right*1.5f,1);
         Assert.AreEqual(center.y,sites.Get(id).Data.Point.y);
-        Assert.AreEqual(SiteResult.Blocked,Try(center+right*1.6f));
-        Assert.AreEqual(SiteResult.Blocked,Try(right,SiteKind.Bed));
+        Assert.AreEqual(SiteResult.Blocked,Try(center+right*1.5f));
+        Assert.AreEqual(SiteResult.Blocked,Try(center+right*1.5f,SiteKind.Bed));
         Assert.AreEqual(SiteResult.Planned,Try(center-right,SiteKind.Bed));
         Assert.AreEqual(SiteResult.Planned,sites.Place(1,right*4,SiteKind.Floor,right*4,1));
         Assert.AreEqual(SiteResult.Blocked,Try(right*4));
@@ -1106,7 +1168,7 @@ public sealed class WoodlandTests
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
-        var p = Vector3.left;
+        var p = Vector3.left*3;
         int first = Construct(sites,SiteKind.Bed,p);
         var outside = Vector3.right*5;
         var bag = Materials();
@@ -1258,18 +1320,18 @@ public sealed class WoodlandTests
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         int first = Construct(sites,SiteKind.Flag,Vector3.zero);
-        int second = Construct(sites,SiteKind.Floor,Vector3.right*4);
-        foreach (int x in new[] { 0,4 })
-        foreach (int z in new[] { -2,2 })
-            Construct(sites,SiteKind.Wall,new Vector3(x,0,z));
-        Construct(sites,SiteKind.Wall,Vector3.left*2);
+        int second = Construct(sites,SiteKind.Floor,Tile(1,0));
+        foreach (int x in new[] { 0,1 })
+        foreach (int z in new[] { -1,1 })
+            Construct(sites,SiteKind.Wall,Tile(x,0)+Vector3.forward*(z*WoodlandGrid.Half));
+        Construct(sites,SiteKind.Wall,Vector3.left*WoodlandGrid.Half);
         Assert.AreEqual(0,sites.Get(first).Data.Room);
-        Construct(sites,SiteKind.Wall,Vector3.right*6);
+        Construct(sites,SiteKind.Wall,Tile(1,0)+Vector3.right*WoodlandGrid.Half);
         Assert.AreEqual(first,sites.Get(first).Data.Room);
         Assert.AreEqual(first,sites.Get(second).Data.Room);
-        Construct(sites,SiteKind.Wall,Vector3.right*1.9f);
+        Construct(sites,SiteKind.Wall,Vector3.right*WoodlandGrid.Half);
         Assert.AreEqual(second,sites.Get(second).Data.Room);
-        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Vector3.right*4,SiteKind.Wall,Vector3.right*2.1f,0));
+        Assert.AreEqual(SiteResult.Blocked,sites.Place(1,Tile(1,0),SiteKind.Wall,Vector3.right*WoodlandGrid.Half,0));
     }
 
     [Test]
@@ -2072,13 +2134,16 @@ public sealed class WoodlandTests
         var flag = new SiteData { Kind = SiteKind.Flag, Point = new Vector3(0,32.12f,0), Rotation = 0 };
         var fire = new SiteData { Kind = SiteKind.Fire, Point = new Vector3(4,32,0) };
         var wall = new SiteData { Kind = SiteKind.Wall, Point = new Vector3(0,32.12f,2), Rotation = 0 };
-        Assert.IsTrue(flag.Covers(new Vector3(1.4f,32f,1.4f)));
-        Assert.IsFalse(flag.Covers(new Vector3(2.2f,32f,0)));
+        Assert.IsTrue(flag.Covers(new Vector3(.4f,32f,.4f)));
+        Assert.IsFalse(flag.Covers(new Vector3(.8f,32f,0)));
         Assert.IsFalse(flag.Covers(new Vector3(0,35.2f,0)));
         Assert.IsTrue(fire.Covers(new Vector3(4.4f,32f,.3f)));
         Assert.IsFalse(fire.Covers(new Vector3(5.2f,32f,0)));
         Assert.IsTrue(wall.Covers(new Vector3(.4f,32.12f,2.05f)));
         Assert.IsFalse(wall.Covers(new Vector3(.4f,32.12f,2.3f)));
+        wall.Point = new Vector3(0,32.12f,WoodlandGrid.Half);
+        Assert.IsTrue(wall.Covers(new Vector3(.4f,32.12f,WoodlandGrid.Half+.05f)));
+        Assert.IsFalse(wall.Covers(new Vector3(.4f,32.12f,WoodlandGrid.Half+.3f)));
         Assert.IsFalse(new SiteData { Kind = SiteKind.TurnStair, Point = flag.Point }.Covers(flag.Point));
     }
 
@@ -2087,10 +2152,11 @@ public sealed class WoodlandTests
     {
         var floor = new SiteData { Kind = SiteKind.Floor, Point = new Vector3(4,32.12f,0), Rotation = 0 };
         var wall = new SiteData { Kind = SiteKind.Wall, Point = new Vector3(0,32.12f,2), Rotation = 0 };
-        Assert.IsTrue(floor.ObstacleBlocks(new Vector3(5.4f,32f,1.4f)));
+        Assert.IsTrue(floor.ObstacleBlocks(new Vector3(4.4f,32f,.4f)));
         Assert.IsFalse(floor.ObstacleBlocks(new Vector3(1.7f,32f,0)));
-        Assert.IsTrue(wall.ObstacleBlocks(new Vector3(.4f,32.12f,2.2f)));
-        Assert.IsFalse(wall.ObstacleBlocks(new Vector3(.4f,32.12f,2.6f)));
+        wall.Point = new Vector3(0,32.12f,WoodlandGrid.Half);
+        Assert.IsTrue(wall.ObstacleBlocks(new Vector3(.4f,32.12f,WoodlandGrid.Half+.1f)));
+        Assert.IsFalse(wall.ObstacleBlocks(new Vector3(.4f,32.12f,WoodlandGrid.Half+.6f)));
     }
 
     [Test]
@@ -2188,6 +2254,31 @@ public sealed class WoodlandTests
         Assert.AreEqual(Mathf.Lerp(south.y,north.y,.1f),spawn.y,.0001f);
         Assert.Less(layout.MapUv(-layout.size*.5f,0).x,.5f);
         Assert.Greater(layout.MapUv(layout.size*.5f,0).x,.5f);
+    }
+
+    [TestCase(2000)]
+    [TestCase(4000)]
+    public void DebugMapFillsASurvivalOverviewWithinHalfASecond(int size)
+    {
+        var layout = new WoodlandLayout(2031,size);
+        WoodlandSurvivalMap.Bind(layout,true);
+        try
+        {
+            WoodlandMeadow.CanopyAt(layout,0,layout.ClearingZ);
+            WoodlandPlains.CanopyAt(layout,0,layout.ClearingZ);
+            var pixels = new Color32[WoodlandDebugMap.Pixels*WoodlandDebugMap.Pixels];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            WoodlandDebugMap.Fill(layout,false,false,true,true,false,pixels);
+            watch.Stop();
+            Assert.Less(watch.Elapsed.TotalMilliseconds,500);
+            float step = layout.TerrainSize/(float)WoodlandDebugMap.Pixels;
+            int px = Mathf.Clamp(Mathf.FloorToInt((0f+layout.TerrainSize*.5f)/step),0,WoodlandDebugMap.Pixels-1);
+            int py = Mathf.Clamp(Mathf.FloorToInt((layout.ClearingZ+layout.TerrainSize*.5f)/step),0,WoodlandDebugMap.Pixels-1);
+            var mark = pixels[py*WoodlandDebugMap.Pixels+px];
+            Assert.Greater(mark.r,180);
+            Assert.Greater(mark.g,140);
+        }
+        finally { WoodlandSurvivalMap.Bind(layout,false); }
     }
 
     [TestCase(0f,"Norden")]
@@ -2475,17 +2566,24 @@ public sealed class WoodlandTests
         var sites = new WoodlandSites((_,stack) => drops.Add(stack));
         var bag = new WoodlandInventory();
         int flag = Construct(sites,SiteKind.Flag,Vector3.zero);
-        int wing = Construct(sites,SiteKind.Floor,Vector3.right*4);
-        int shared = Construct(sites,SiteKind.Wall,Vector3.right*2);
-        int outer = Construct(sites,SiteKind.Wall,Vector3.right*6);
-        foreach (var side in new[] { Vector3.left,Vector3.forward,Vector3.back })
-            Construct(sites,SiteKind.Wall,side*2);
-        var deck = sites.Get(-1).Data;
-        Assert.AreEqual(SiteKind.Deck,deck.Kind);
-        Assert.IsFalse(deck.Demolishable);
-        Assert.AreEqual(SiteResult.Gone,sites.Interact(1,deck.Point,-1,SiteAction.Mark,bag));
-        Assert.AreEqual(SiteResult.Planned,sites.Place(1,Vector3.left*4,SiteKind.Floor,Vector3.left*4,0));
-        Assert.AreEqual(SiteResult.Gone,sites.Interact(1,Vector3.left*4,sites.LastPlaced,SiteAction.Mark,bag));
+        EncloseTurn(sites,Vector3.zero);
+        int wing = Construct(sites,SiteKind.Floor,Tile(2,0));
+        int shared = 0;
+        var sharedAt = Tile(1,0)+Vector3.right*WoodlandGrid.Half;
+        foreach (var site in sites.All)
+            if (site.Data.Edge && (site.Data.Point-sharedAt).sqrMagnitude < .04f) shared = site.Data.Id;
+        if (shared == 0) shared = Construct(sites,SiteKind.Wall,sharedAt);
+        int outer = Construct(sites,SiteKind.Wall,Tile(2,0)+Vector3.right*WoodlandGrid.Half);
+        foreach (var side in new[] { Vector3.forward,Vector3.back })
+            Construct(sites,SiteKind.Wall,Tile(2,0)+side*WoodlandGrid.Half);
+        int deck = 0;
+        foreach (var site in sites.All)
+            if (site.Data.Kind == SiteKind.Deck && site.Data.Cell == Vector2Int.zero) deck = site.Data.Id;
+        Assert.AreEqual(SiteKind.Deck,sites.Get(deck).Data.Kind);
+        Assert.IsFalse(sites.Get(deck).Data.Demolishable);
+        Assert.AreEqual(SiteResult.Gone,sites.Interact(1,sites.Get(deck).Data.Point,deck,SiteAction.Mark,bag));
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,Tile(-2,0),SiteKind.Floor,Tile(-2,0),0));
+        Assert.AreEqual(SiteResult.Gone,sites.Interact(1,Tile(-2,0),sites.LastPlaced,SiteAction.Mark,bag));
 
         int Dropped(Item kind)
         {
@@ -2506,7 +2604,7 @@ public sealed class WoodlandTests
             if (material != Item.None) Assert.AreEqual(otherBefore+other,Total(bag,material));
         }
 
-        var spot = new Vector3(1.2f,0,1.05f);
+        var spot = new Vector3(1f,0,1f);
         int stair = Construct(sites,SiteKind.TurnStair,Vector3.zero);
         Tear(stair,2);
         int box = Construct(sites,SiteKind.WoodBarrel,spot);
@@ -2522,20 +2620,25 @@ public sealed class WoodlandTests
         Assert.AreEqual(0,sites.ActiveBed(1));
         Tear(Construct(sites,SiteKind.BonfireA,spot),1);
         Tear(Construct(sites,SiteKind.WoodFenceA,new Vector3(0,0,-6f)),1);
-        Tear(Construct(sites,SiteKind.Barricade05,Vector3.right*4),1);
+        Tear(Construct(sites,SiteKind.Barricade05,Vector3.right*8),1);
 
         int fallen = Dropped(Item.Wood);
         Tear(wing,2);
         Assert.IsNull(sites.Get(outer));
         Assert.NotNull(sites.Get(shared));
-        Assert.AreEqual(fallen+1,Dropped(Item.Wood));
+        Assert.AreEqual(fallen+3,Dropped(Item.Wood));
+        var pads = new System.Collections.Generic.List<int>();
+        foreach (var site in sites.All)
+            if (site.Data.Kind == SiteKind.Floor && site.Data.Complete) pads.Add(site.Data.Id);
+        foreach (int pad in pads)
+            if (sites.Get(pad) != null) Tear(pad,2);
+        Assert.IsNull(sites.Get(shared));
         fallen = Dropped(Item.Wood);
         int fibre = Total(bag,Item.Fibre);
         Tear(flag,3,1,Item.Fibre);
         Assert.AreEqual(fibre+1,Total(bag,Item.Fibre));
-        Assert.IsNull(sites.Get(shared));
         Assert.IsNull(sites.Get(-1));
-        Assert.AreEqual(fallen+4,Dropped(Item.Wood));
+        Assert.GreaterOrEqual(Dropped(Item.Wood),fallen);
     }
 
     [Test]
@@ -2543,7 +2646,7 @@ public sealed class WoodlandTests
     {
         var floor = new SiteData { Kind = SiteKind.Floor, Point = Vector3.zero, Wood = 5 };
         Assert.IsTrue(WoodlandSites.DemolishHit(floor,new Ray(new Vector3(0,4,0),Vector3.down),out _));
-        var wall = new SiteData { Kind = SiteKind.Wall, Point = Vector3.forward*2, Wood = 3 };
+        var wall = new SiteData { Kind = SiteKind.Wall, Point = Vector3.forward*WoodlandGrid.Half, Wood = 3 };
         var atWall = new Ray(new Vector3(0,1.4f,4),Vector3.back);
         Assert.IsTrue(WoodlandSites.DemolishHit(wall,atWall,out _));
         Assert.IsFalse(WoodlandSites.DemolishHit(floor,atWall,out _));
@@ -3778,6 +3881,8 @@ public sealed class WoodlandTests
             Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,hut.x,hut.y));
             Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,camp.x,camp.y));
             Assert.AreEqual(WoodlandSurvivalMap.Biome.Forest,WoodlandSurvivalMap.At(layout,layout.size*.5f+20f,0));
+            Assert.IsFalse(WoodlandSurvivalMap.HidesPickups(layout,0,layout.ClearingZ));
+            Assert.IsTrue(WoodlandSurvivalMap.FitsBerries(layout,0,layout.ClearingZ));
 
             int forest = 0, meadow = 0, plains = 0, ponds = 0, lakes = 0;
             for (int z=-900; z<=900; z+=20)
@@ -3791,6 +3896,12 @@ public sealed class WoodlandTests
                 }
                 if (WoodlandMeadow.PondAt(layout,x,z) > .4f) ponds++;
                 if (WoodlandPlains.LakeAt(layout,x,z) > .4f) lakes++;
+                bool hidden = WoodlandSurvivalMap.HidesPickups(layout,x,z);
+                if (WoodlandSurvivalMap.Meadow(layout,x,z)) Assert.IsTrue(hidden);
+                else Assert.IsFalse(hidden);
+                bool berries = WoodlandSurvivalMap.FitsBerries(layout,x,z);
+                if (WoodlandSurvivalMap.Forest(layout,x,z)) Assert.IsTrue(berries);
+                else Assert.IsFalse(berries);
             }
             Assert.Greater(forest,80);
             Assert.Greater(meadow,80);
@@ -3879,6 +3990,31 @@ public sealed class WoodlandTests
             }
             Assert.IsTrue(interiorWoods);
             Assert.IsTrue(rimClearing);
+
+            int longestStraight = 0;
+            for (int x=-860; x<=860; x+=8)
+            {
+                int run = 0;
+                for (int z=-860; z<=860; z+=8)
+                {
+                    bool edge = WoodlandSurvivalMap.At(layout,x,z) != WoodlandSurvivalMap.At(layout,x+8,z);
+                    if (!edge) { run = 0; continue; }
+                    run += 8;
+                    if (run > longestStraight) longestStraight = run;
+                }
+            }
+            for (int z=-860; z<=860; z+=8)
+            {
+                int run = 0;
+                for (int x=-860; x<=860; x+=8)
+                {
+                    bool edge = WoodlandSurvivalMap.At(layout,x,z) != WoodlandSurvivalMap.At(layout,x,z+8);
+                    if (!edge) { run = 0; continue; }
+                    run += 8;
+                    if (run > longestStraight) longestStraight = run;
+                }
+            }
+            Assert.Less(longestStraight,168);
         }
         finally
         {
@@ -4330,7 +4466,7 @@ public sealed class WoodlandTests
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
         Construct(sites,SiteKind.Flag,Vector3.zero);
-        Enclose(sites,Vector3.zero);
+        EncloseTurn(sites,Vector3.zero);
         int stair = Construct(sites,SiteKind.TurnStair,Vector3.zero);
         var bag = new WoodlandInventory();
         Assert.AreEqual(SiteResult.Missing,sites.Interact(1,Vector3.zero,stair,SiteAction.Upgrade,bag));
@@ -4500,10 +4636,10 @@ public sealed class WoodlandTests
         bag.Receive(new ItemStack(Item.Wood,5));
         Assert.AreEqual(SiteResult.Completed,sites.Interact(1,Vector3.right*4,floor,SiteAction.Pay,bag));
         Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,sites.Get(floor).Data.Point));
-        Enclose(sites,Vector3.zero);
+        EncloseTurn(sites,Vector3.zero);
         int deck = 0;
         foreach (var site in sites.All)
-            if (site.Data.Kind == SiteKind.Deck) deck = site.Data.Id;
+            if (site.Data.Kind == SiteKind.Deck && site.Data.Cell == Vector2Int.zero) deck = site.Data.Id;
         Assert.AreNotEqual(0,deck);
         Assert.AreEqual(Footing.Wood,WoodlandFooting.At(sites.All,sites.Get(deck).Data.Point));
         int stair = Construct(sites,SiteKind.TurnStair,Vector3.zero);

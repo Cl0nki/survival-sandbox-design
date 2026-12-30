@@ -4,9 +4,13 @@ using Site = WoodlandSites.Site;
 
 public static class WoodlandGrid
 {
-    public const float Size = 4, Half = Size/2;
+    // One foundation is one grid block: a third of the former 4 m tile.
+    public const float Size = 4f/3f, Half = Size/2;
     public const float Step = 1;
     public const int Divisions = 4;
+    public const int LegacySpan = 3;
+    public const float LegacySize = Size*LegacySpan;
+    public const float Door = .92f, Window = .70f;
     public const float FlagHeight = 2.45f;
     static readonly Vector2Int[] Sides = {
         Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left
@@ -98,53 +102,94 @@ public static class WoodlandGrid
             basis = tile;
         }
         if (basis.Id == 0) return cells.x == 0 ? SiteResult.Planned : SiteResult.Outside;
+        SiteData flag = basis;
+        if (supported)
+        {
+            foreach (var site in nearby)
+                if (site.Data.Kind == SiteKind.Flag && site.Data.Id == basis.Grid)
+                { flag = site.Data; break; }
+        }
         plan.Grid = basis.Grid;
         plan.Level = basis.Level;
         if (supported) plan.Point.y = basis.Point.y;
         if (cells.x == 0) return SiteResult.Planned;
 
-        // Odd spans sit on cell centres, even spans on the lines between them.
-        // A 4×4 tile has no centre cell, so 1 m pieces land on ±0.5 m and ±1.5 m.
-        // Fence thickness snaps to the metre lines, including the tile edge, so a run can close at a corner.
-        float extent = supported ? Half : WoodlandSites.Radius;
+        // Furniture keeps the claim metre grid, even when a piece spans several foundations.
+        // Fence thickness snaps to the metre lines, including a foundation edge, so a run can close at a corner.
+        float extent = supported ? WoodlandSites.Radius : WoodlandSites.Radius;
         bool fence = WoodlandBuildCatalog.Get(plan.Kind).Tab == BuildTab.Fences;
         float SnapAxis(float value, int span, bool line)
         {
             if (line) return Mathf.Clamp(Mathf.Floor(value/Step+.5f)*Step,-extent,extent);
-            float offset = span%2 == Divisions%2 ? 0 : .5f;
+            float offset = span%2 == 0 ? 0 : .5f;
             float limit = extent-span*Step/2;
             return Mathf.Clamp((Mathf.Round(value/Step-offset)+offset)*Step,-limit,limit);
         }
         int turns = plan.Rotation/2;
         if (turns%2 != 0) cells = new Vector2Int(cells.y,cells.x);
-        plan.Rotation = (byte)((basis.Rotation+2*turns)%8);
-        var local = Quaternion.Inverse(basis.Basis)*(plan.Point-basis.Point);
-        plan.Point = basis.Point+basis.Basis*new Vector3(
+        plan.Rotation = (byte)((flag.Rotation+2*turns)%8);
+        var local = Quaternion.Inverse(flag.Basis)*(plan.Point-flag.Point);
+        plan.Point = flag.Point+flag.Basis*new Vector3(
             SnapAxis(local.x,cells.x,fence && cells.x < cells.y),local.y,
             SnapAxis(local.z,cells.y,fence && cells.y < cells.x));
-        // The 2 m crate has two useful seats: tile centre, or flush to one inner wall.
-        // The metre slot at ±1 m sits in between and leaves a loose gap, so it is skipped.
-        // Storage already keeps 12 cm inside the tile edge, which puts the back just
-        // inside the inner wall boards.
         if (supported && plan.Kind == SiteKind.WoodCrate)
-        {
-            var piece = WoodlandBuildCatalog.Get(plan.Kind);
-            bool turned = turns%2 != 0;
-            float halfX = turned ? piece.Footprint.y : piece.Footprint.x;
-            float halfZ = turned ? piece.Footprint.x : piece.Footprint.y;
-            float Reach(float half) => Mathf.Max(0,Half-.12f-half);
-            float Seat(float aim, float reach) => aim > .55f ? reach : aim < -.55f ? -reach : 0;
-            float x = Seat(local.x,Reach(halfX));
-            float z = Seat(local.z,Reach(halfZ));
-            if (x != 0 && z != 0)
-            {
-                if (Mathf.Abs(local.x) >= Mathf.Abs(local.z)) z = 0;
-                else x = 0;
-            }
-            plan.Point = basis.Point+basis.Basis*new Vector3(x,local.y,z);
-        }
+            SeatCrate(nearby, flag, ref plan, local, turns);
+        if (supported && !fence && !FullySupported(nearby, owner, plan)) return SiteResult.NeedFloor;
         if (!supported && ground != null) plan.Point.y = ground(plan.Point.x,plan.Point.z);
         return SiteResult.Planned;
+    }
+
+    static void SeatCrate(IEnumerable<Site> nearby, SiteData flag, ref SiteData plan, Vector3 aim, int turns)
+    {
+        var piece = WoodlandBuildCatalog.Get(plan.Kind);
+        bool turned = turns%2 != 0;
+        float halfX = turned ? piece.Footprint.y : piece.Footprint.x;
+        float halfZ = turned ? piece.Footprint.x : piece.Footprint.y;
+        float best = float.MaxValue;
+        Vector3 seat = plan.Point;
+        foreach (var site in nearby)
+        {
+            var wall = site.Data;
+            if (!wall.Edge || !wall.Complete || wall.Grid != plan.Grid || wall.Level != plan.Level) continue;
+            var inward = wall.Basis*Vector3.forward;
+            var toCrate = plan.Point-wall.Point;
+            if (Vector3.Dot(toCrate,inward) < 0) inward = -inward;
+            float depth = halfX*Mathf.Abs(Vector3.Dot(plan.Basis*Vector3.right,inward))+
+                halfZ*Mathf.Abs(Vector3.Dot(plan.Basis*Vector3.forward,inward));
+            var target = wall.Point+inward*(.12f+depth);
+            target.y = plan.Point.y;
+            var along = wall.Basis*Vector3.right;
+            float alongLimit = Mathf.Max(0,Half-.12f-halfX);
+            target += along*Mathf.Clamp(Vector3.Dot(plan.Point-wall.Point,along),-alongLimit,alongLimit);
+            float d = (target-plan.Point).sqrMagnitude;
+            if (d >= best || d > 1.1f*1.1f) continue;
+            best = d;
+            seat = target;
+        }
+        if (best < float.MaxValue && (Mathf.Abs(aim.x) > .35f || Mathf.Abs(aim.z) > .35f))
+            plan.Point = seat;
+    }
+
+    public static bool FullySupported(IEnumerable<Site> nearby, int owner, SiteData item)
+    {
+        var size = item.Footprint;
+        for (int ix=-1; ix<=1; ix++)
+        for (int iz=-1; iz<=1; iz++)
+        {
+            var point = item.Point+item.Basis*new Vector3(ix*size.x*.92f,0,iz*size.y*.92f);
+            bool covered = false;
+            foreach (var site in nearby)
+            {
+                var floor = site.Data;
+                if (!floor.Floor || !floor.Complete || site.Owner != owner || floor.Grid != item.Grid ||
+                    floor.Level != item.Level || Mathf.Abs(floor.Point.y-item.Point.y) > 1.25f) continue;
+                if (floor.DistanceSquared(point,true) > .0001f) continue;
+                covered = true;
+                break;
+            }
+            if (!covered) return false;
+        }
+        return true;
     }
 
     internal static Vector2 ProjectedSize(SiteData frame, SiteData item)
@@ -165,22 +210,9 @@ public static class WoodlandGrid
     {
         if (WoodlandSites.DistanceSquared(item.Point,other.Point) > 25) return false;
         bool fence = WoodlandBuildCatalog.Get(item.Kind).Tab == BuildTab.Fences;
-        if (other.Floor && other.Complete && other.DistanceSquared(item.Point,true) < .0001f)
+        // Floors are support, not obstacles. Pieces may span neighbouring foundations.
+        if (other.Floor && other.Complete)
         {
-            // Fence ends reach the boundary so the next section can join flush.
-            // The thin side may sit on the edge; neighbouring tiles share that line.
-            var local = Quaternion.Inverse(other.Basis)*(item.Point-other.Point);
-            var size = ProjectedSize(other,item);
-            bool storage = item.Kind is SiteKind.BoxA or SiteKind.BarrelA or SiteKind.WoodBarrel or SiteKind.WoodCrate;
-            if (fence)
-            {
-                if (Mathf.Abs(local.x) > Half+.001f || Mathf.Abs(local.z) > Half+.001f) return true;
-            }
-            else
-            {
-                float limit = Half-(storage ? .12f : .2f);
-                if (Mathf.Abs(local.x)+size.x > limit || Mathf.Abs(local.z)+size.y > limit) return true;
-            }
             if (other.Kind != SiteKind.Flag) return false;
             var pole = Quaternion.Inverse(other.Basis)*(item.Point-other.Point);
             var poleSize = ProjectedSize(other,item);

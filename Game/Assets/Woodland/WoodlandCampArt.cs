@@ -43,9 +43,9 @@ sealed class WoodlandCampArt
     readonly GameObject closedDoorShadow;
     readonly GameObject post;
     GameObject stonePost;
-    readonly Dictionary<(SiteKind opening, sbyte lane),GameObject> decks = new();
-    readonly Dictionary<(SiteKind opening, sbyte lane),GameObject> stoneDecks = new();
-    readonly Dictionary<(SiteKind opening, sbyte lane),GameObject> deckShadows = new();
+    readonly Dictionary<(SiteKind opening, int dx, int dz),GameObject> decks = new();
+    readonly Dictionary<(SiteKind opening, int dx, int dz),GameObject> stoneDecks = new();
+    readonly Dictionary<(SiteKind opening, int dx, int dz),GameObject> deckShadows = new();
     GameObject railPreview;
     public int Story { get; private set; }
     readonly List<Corner> corners = new();
@@ -84,20 +84,22 @@ sealed class WoodlandCampArt
         flame = g.Crown;
         // Exposed beams below a staggered plank deck. The flag uses the same tile.
         int[] timber = { 0x98633c,0xa87549,0x905f3e,0xaf7a4e,0x976442 };
-        g.Box(0,-.43f,0,3.94f,.67f,3.94f,0x563922);
-        for (int i=0; i<16; i++)
+        float tile = WoodlandGrid.Size, half = WoodlandGrid.Half;
+        g.Box(0,-.43f,0,tile-.06f,.67f,tile-.06f,0x563922);
+        int planks = Mathf.Max(4,Mathf.RoundToInt(tile/.25f));
+        for (int i=0; i<planks; i++)
         {
-            float z = -1.875f+i*.25f;
-            float cut = -.95f+i%4*.63f;
-            g.Box((cut-2)*.5f,-.055f,z,cut+1.988f,.11f,.228f,timber[i%5]);
-            g.Box((cut+2)*.5f,-.055f,z,1.988f-cut,.11f,.228f,timber[(i+2)%5]);
+            float z = -half+.125f+i*(tile/planks);
+            float cut = -half*.48f+i%4*(tile*.16f);
+            g.Box((cut-half)*.5f,-.055f,z,cut+half-.012f,.11f,.228f,timber[i%5]);
+            g.Box((cut+half)*.5f,-.055f,z,half-cut-.012f,.11f,.228f,timber[(i+2)%5]);
         }
         foreach (int side in new[] { -1,1 })
         {
-            g.Box(0,-.21f,side*1.94f,4,.2f,.12f,0x754727);
-            g.Box(side*1.94f,-.21f,0,.12f,.2f,3.76f,0x70462a);
+            g.Box(0,-.21f,side*(half-.06f),tile,.2f,.12f,0x754727);
+            g.Box(side*(half-.06f),-.21f,0,.12f,.2f,tile-.24f,0x70462a);
             foreach (int end in new[] { -1,1 })
-                g.Box(end*1.86f,-.42f,side*1.86f,.27f,.74f,.27f,0x48311f);
+                g.Box(end*(half-.14f),-.42f,side*(half-.14f),.27f,.74f,.27f,0x48311f);
         }
         var deck = g.Flush(root,"Holzfundament").gameObject;
         templates.Add(SiteKind.Floor,deck);
@@ -125,19 +127,19 @@ sealed class WoodlandCampArt
         var flag = g.Flush(root,"Fahnenfundament").gameObject;
         Object.Instantiate(deck,flag.transform,false);
         templates.Add(SiteKind.Flag,flag);
-        g.Box(0,-.1f,0,3.94f,.2f,3.94f,0x7a8188);
+        g.Box(0,-.1f,0,tile-.06f,.2f,tile-.06f,0x7a8188);
         foreach (int side in new[] { -1,1 })
         {
-            g.Box(0,-.1f,side*1.94f,4,.22f,.12f,0x6a7178);
-            g.Box(side*1.94f,-.1f,0,.12f,.22f,3.76f,0x656c73);
+            g.Box(0,-.1f,side*(half-.06f),tile,.22f,.12f,0x6a7178);
+            g.Box(side*(half-.06f),-.1f,0,.12f,.22f,tile-.24f,0x656c73);
         }
         stoneFloor = g.Flush(root,"Steinfundament").gameObject;
         stoneFloor.SetActive(false);
         // Stop the boards and cap just inside the joint. Perpendicular panels
         // must not share an exposed strip of horizontal faces at the corner.
-        const float postWidth = .30f;
+        const float postWidth = .18f;
         const float span = WoodlandGrid.Size-postWidth+.02f;
-        const float jambWidth = (span-1.4f)/2;
+        const float jambWidth = (span-WoodlandGrid.Door)/2;
         g.Box(0,1.4f,0,postWidth,2.8f,postWidth,0x573922);
         post = g.Flush(root,"Eckpfosten").gameObject;
         post.SetActive(false);
@@ -155,13 +157,15 @@ sealed class WoodlandCampArt
         {
             void Panel(float x, float width, float bottom, float topY) =>
                 g.Box(x,(bottom+topY)/2,0,width,topY-bottom,.14f,0x573922);
-            if (shape == WallState.Solid) Panel(0,4.2f,-.2f,2.92f);
+            float hole = shape == WallState.Window ? WoodlandGrid.Window : WoodlandGrid.Door;
+            float jamb = (WoodlandGrid.Size-hole)/2;
+            if (shape == WallState.Solid) Panel(0,WoodlandGrid.Size+.2f,-.2f,2.92f);
             else
             {
-                Panel(-1.4f,1.4f,-.2f,2.92f);
-                Panel(1.4f,1.4f,-.2f,2.92f);
-                Panel(0,1.44f,2.2f,2.92f);
-                if (shape == WallState.Window) Panel(0,1.44f,-.2f,1.04f);
+                Panel(-(hole+jamb)/2,jamb,-.2f,2.92f);
+                Panel((hole+jamb)/2,jamb,-.2f,2.92f);
+                Panel(0,hole+.04f,2.2f,2.92f);
+                if (shape == WallState.Window) Panel(0,hole+.04f,-.2f,1.04f);
             }
             wallShadows.Add(shape,ShadowTemplate());
         }
@@ -170,10 +174,11 @@ sealed class WoodlandCampArt
         {
             void Panel(float x, float width, float bottom, float topY) =>
                 g.Box(x,(bottom+topY)/2,0,width,topY-bottom,.14f,0x573922);
-            Panel(-1.4f,1.4f,-.2f,2.92f);
-            Panel(1.4f,1.4f,-.2f,2.92f);
-            Panel(0,1.44f,2.2f,2.92f);
-            g.Box(0,1f,0,1.44f,2.4f,.08f,0x573922);
+            float hole = WoodlandGrid.Door, jamb = (WoodlandGrid.Size-hole)/2;
+            Panel(-(hole+jamb)/2,jamb,-.2f,2.92f);
+            Panel((hole+jamb)/2,jamb,-.2f,2.92f);
+            Panel(0,hole+.04f,2.2f,2.92f);
+            g.Box(0,1f,0,hole,2.4f,.08f,0x573922);
             closedDoorShadow = ShadowTemplate();
         }
         int[] stone = { 0x6a7178,0x61686f,0x737a81,0x5c636a,0x7a8188 };
@@ -195,13 +200,16 @@ sealed class WoodlandCampArt
         templates.Add(SiteKind.WallWindow,walls[WallState.Window]);
         foreach (var kind in new[] { SiteKind.None, SiteKind.TurnStair, SiteKind.StraightStair })
         {
-            int last = kind == SiteKind.StraightStair ? 1 : 0;
-            for (int lane=-last; lane<=last; lane++)
+            int minX = kind == SiteKind.TurnStair ? -1 : 0, maxX = kind == SiteKind.TurnStair ? 1 : 0;
+            int minZ = kind == SiteKind.None ? 0 : kind == SiteKind.TurnStair ? -1 : -1;
+            int maxZ = kind == SiteKind.None ? 0 : kind == SiteKind.TurnStair ? 1 : 2;
+            for (int dx=minX; dx<=maxX; dx++)
+            for (int dz=minZ; dz<=maxZ; dz++)
             {
-                foreach (var panel in WoodlandStairs.Panels(kind,(sbyte)lane))
+                foreach (var panel in WoodlandStairs.TilePanels(kind,0,dx,dz))
                 {
                     g.Box(panel.center.x,-.14f,panel.center.y,panel.width,.12f,panel.height,0x422f24);
-                    int boards = Mathf.CeilToInt(panel.width/.27f);
+                    int boards = Mathf.Max(1,Mathf.CeilToInt(panel.width/.27f));
                     float width = panel.width/boards;
                     for (int i=0; i<boards; i++)
                         g.Box(panel.x+(i+.5f)*width,-.04f,panel.center.y,Mathf.Max(.08f,width-.016f),.08f,
@@ -209,13 +217,13 @@ sealed class WoodlandCampArt
                 }
                 var slab = g.Flush(root,"Geschossdecke").gameObject;
                 slab.SetActive(false);
-                decks.Add((kind,(sbyte)lane),slab);
+                decks.Add((kind,dx,dz),slab);
                 var stoneSlab = Object.Instantiate(slab,root);
                 stoneSlab.name = "Steingeschossdecke";
-                stoneDecks.Add((kind,(sbyte)lane),stoneSlab);
-                foreach (var panel in WoodlandStairs.Panels(kind,(sbyte)lane))
+                stoneDecks.Add((kind,dx,dz),stoneSlab);
+                foreach (var panel in WoodlandStairs.TilePanels(kind,0,dx,dz))
                     g.Box(panel.center.x,-.1f,panel.center.y,panel.width+.02f,.18f,panel.height+.02f,0x573922);
-                deckShadows.Add((kind,(sbyte)lane),ShadowTemplate());
+                deckShadows.Add((kind,dx,dz),ShadowTemplate());
             }
             if (kind == SiteKind.None) continue;
             templates.Add(kind,MakeStair(g,kind,timber,false));
@@ -613,11 +621,13 @@ sealed class WoodlandCampArt
         bool window = !entry && state != WallState.Solid;
         bool wood = ((boards[0] >> 16) & 255) - (boards[0] & 255) >= 18;
         float boardH = wood ? .208f : .224f;
+        float hole = entry ? WoodlandGrid.Door : WoodlandGrid.Window;
+        jambWidth = (span-hole)/2;
         if (wood)
         {
             // Dark boards behind the plank gaps. Door and window holes stay open
             // so the doorway, glass and bars read through the wall.
-            const float backH = 2.72f, backY = 1.38f, backZ = .09f, hole = 1.4f;
+            const float backH = 2.72f, backY = 1.38f, backZ = .09f;
             float backW = span-.04f;
             if (!entry && !window) g.Box(0,backY,0,backW,backH,backZ,0x3a271c);
             else
@@ -635,7 +645,7 @@ sealed class WoodlandCampArt
             int board = boards[(i*3)%boards.Length];
             if ((entry || window && i>=4) && i<10)
             {
-                float offset = .7f+jambWidth/2;
+                float offset = hole/2+jambWidth/2;
                 g.Box(-offset,y,0,jambWidth,boardH,.14f,board);
                 g.Box(offset,y,0,jambWidth,boardH,.14f,board);
             }
@@ -643,28 +653,28 @@ sealed class WoodlandCampArt
         }
         foreach (int sign in new[] { -1,1 })
         {
-            if (entry) g.Box(.76f*sign,1.13f,0,.14f,2.26f,.24f,frame);
-            else if (window) g.Box(.76f*sign,1.61f,0,.14f,1.3f,.24f,frame);
-            else g.Box(.69f*sign,1.36f,0,.105f,2.72f,.18f,post);
+            if (entry) g.Box((hole/2+.06f)*sign,1.13f,0,.12f,2.26f,.24f,frame);
+            else if (window) g.Box((hole/2+.06f)*sign,1.61f,0,.12f,1.3f,.24f,frame);
+            else g.Box((span/2-.08f)*sign,1.36f,0,.105f,2.72f,.18f,post);
         }
         if (entry)
             foreach (int sign in new[] { -1,1 })
-                g.Box(sign*(.7f+jambWidth/2),.045f,0,jambWidth,.13f,.2f,seat);
+                g.Box(sign*(hole/2+jambWidth/2),.045f,0,jambWidth,.13f,.2f,seat);
         else g.Box(0,.045f,0,span,.13f,.2f,seat);
         g.Box(0,2.715f,0,span,.19f,.26f,seat);
-        if (entry || window) g.Box(0,2.29f,0,1.68f,.16f,.28f,lintel);
-        if (window) g.Box(0,.97f,0,1.76f,.15f,.36f,sill);
+        if (entry || window) g.Box(0,2.29f,0,hole+.28f,.16f,.28f,lintel);
+        if (window) g.Box(0,.97f,0,hole+.36f,.15f,.36f,sill);
         if (state == WallState.Bars)
         {
-            for (int i=-2; i<=2; i++) g.Box(i*.25f,1.62f,0,.048f,1.18f,.055f,0x34383b);
+            for (int i=-1; i<=1; i++) g.Box(i*.18f,1.62f,0,.048f,1.18f,.055f,0x34383b);
             foreach (int sign in new[] { -1,1 })
-                g.Box(0,1.62f+sign*.34f,0,1.43f,.06f,.068f,0x484c4d);
+                g.Box(0,1.62f+sign*.34f,0,hole,.06f,.068f,0x484c4d);
         }
         var wall = g.Flush(root,name).gameObject;
         if (state == WallState.Glass)
         {
             var glass = new Material(shader) { color = new Color(.43f,.8f,.96f,.35f) };
-            g.Place(g.Cube,new(0,1.62f,0),new(1.4f,1.17f,.026f),glass,Quaternion.identity);
+            g.Place(g.Cube,new(0,1.62f,0),new(hole,1.17f,.026f),glass,Quaternion.identity);
             foreach (int side in new[] { -1,1 })
             {
                 g.Place(g.Cube,new(-.33f,1.69f,.016f*side),new(.032f,.71f,.004f),
@@ -676,12 +686,13 @@ sealed class WoodlandCampArt
         }
         if (state == WallState.Door)
         {
-            g.Box(0,1.1f,0,1.38f,2.18f,.07f,0x3a271c);
-            for (int i=0; i<7; i++) g.Box(i*.2f-.6f,1.1f,0,.180f,2.2f,.1f,i%2==0 ? 0x71432b : 0x805134);
+            float leaf = hole-.04f;
+            g.Box(0,1.1f,0,leaf,2.18f,.07f,0x3a271c);
+            for (int i=0; i<5; i++) g.Box((i-2)*leaf/5,1.1f,0,leaf/5-.02f,2.2f,.1f,i%2==0 ? 0x71432b : 0x805134);
             foreach (int sign in new[] { -1,1 })
             {
-                g.Box(0,1.1f+sign*.78f,0,1.38f,.12f,.15f,0x412f23);
-                g.Box(.5f,1.1f,sign*.1f,.13f,.18f,.1f,0xe0aa52);
+                g.Box(0,1.1f+sign*.78f,0,leaf,.12f,.15f,0x412f23);
+                g.Box(leaf*.36f,1.1f,sign*.1f,.13f,.18f,.1f,0xe0aa52);
                 g.Place(g.Cube,new(0,1.1f,sign*.064f),new(.105f,1.9f,.04f),
                     g.Paint(0x4e3221),Quaternion.Euler(0,0,-38));
             }
@@ -733,9 +744,9 @@ sealed class WoodlandCampArt
         var bars = new GameObject("Steingitter");
         bars.transform.SetParent(host.transform,false);
         var g = new YardGeometry(natureOnly:true);
-        for (int i=-2; i<=2; i++) g.Box(i*.25f,1.62f,0,.048f,1.18f,.055f,0x34383b);
-        foreach (int sign in new[] { -1,1 })
-            g.Box(0,1.62f+sign*.34f,0,1.43f,.06f,.068f,0x484c4d);
+            for (int i=-1; i<=1; i++) g.Box(i*.18f,1.62f,0,.048f,1.18f,.055f,0x34383b);
+            foreach (int sign in new[] { -1,1 })
+                g.Box(0,1.62f+sign*.34f,0,WoodlandGrid.Window,.06f,.068f,0x484c4d);
         g.Flush(bars.transform,"Steingitter");
     }
 
@@ -746,21 +757,19 @@ sealed class WoodlandCampArt
             var host = pair.Value;
             if (pair.Key.opening != SiteKind.None)
             {
-                DressStoneOpening(g,host,pair.Key.opening,pair.Key.lane);
+                DressStoneOpening(g,host,pair.Key.opening,pair.Key.dx,pair.Key.dz);
                 continue;
             }
             var tiles = new List<GameObject>();
-            foreach (int x in new[] { -1,1 })
-                foreach (int z in new[] { -1,1 })
-                {
-                    var part = g.ShowSurvival(host.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
-                    if (!part) continue;
-                    part.transform.localPosition = new Vector3(x,0,z);
-                    part.transform.localRotation = (x > 0) != (z > 0) ? Quaternion.Euler(0,90,0) : Quaternion.identity;
-                    part.transform.localScale = Vector3.one;
-                    tiles.Add(part);
-                }
-            if (tiles.Count != 4)
+            var part = g.ShowSurvival(host.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
+            if (part)
+            {
+                part.transform.localPosition = Vector3.zero;
+                part.transform.localRotation = Quaternion.identity;
+                part.transform.localScale = Vector3.one*(WoodlandGrid.Size/2f);
+                tiles.Add(part);
+            }
+            if (tiles.Count != 1)
             {
                 foreach (var tile in tiles) Object.Destroy(tile);
                 continue;
@@ -791,7 +800,7 @@ sealed class WoodlandCampArt
         }
     }
 
-    void DressStoneOpening(YardGeometry g, GameObject host, SiteKind opening, sbyte lane)
+    void DressStoneOpening(YardGeometry g, GameObject host, SiteKind opening, int dx, int dz)
     {
         foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
             renderer.enabled = false;
@@ -800,7 +809,7 @@ sealed class WoodlandCampArt
         var norms = new List<Vector3>();
         var tris = new List<int>();
         int tile = 0;
-        var panels = WoodlandStairs.Panels(opening,lane);
+        var panels = WoodlandStairs.TilePanels(opening,0,dx,dz);
         foreach (var panel in panels)
             AddStoneBox(verts,uvs,norms,tris,new Vector3(panel.center.x,-.11f,panel.center.y),
                 new Vector3(panel.width,.04f,panel.height),mortar:true,tile);
@@ -863,25 +872,26 @@ sealed class WoodlandCampArt
             new[] { -.052f,.448f,.40f,.552f },
             new[] { .376f,.656f,.624f,.344f }
         };
+        float scale = WoodlandGrid.Size/4f;
         foreach (int tx in new[] { -1,1 })
         foreach (int tz in new[] { -1,1 })
         {
             bool turn = (tx > 0) != (tz > 0);
             foreach (var stone in stones)
             {
-                float x = stone[0], z = stone[1], width = stone[2], depth = stone[3];
+                float x = stone[0]*scale, z = stone[1]*scale, width = stone[2]*scale, depth = stone[3]*scale;
                 if (turn)
                 {
                     float nx = -(z+depth), nz = x;
                     x = nx; z = nz;
                     float swap = width; width = depth; depth = swap;
                 }
-                var paver = Rect.MinMaxRect(tx+x,tz+z,tx+x+width,tz+z+depth);
+                var paver = Rect.MinMaxRect(tx*scale+x,tz*scale+z,tx*scale+x+width,tz*scale+z+depth);
                 foreach (var panel in panels)
                 {
                     float x0 = Mathf.Max(paver.xMin,panel.xMin), x1 = Mathf.Min(paver.xMax,panel.xMax);
                     float z0 = Mathf.Max(paver.yMin,panel.yMin), z1 = Mathf.Min(paver.yMax,panel.yMax);
-                    if (x1-x0 < .04f || z1-z0 < .04f) continue;
+                    if (x1-x0 < .012f || z1-z0 < .012f) continue;
                     AddStoneBox(verts,uvs,norms,tris,new Vector3((x0+x1)*.5f,-.09f,(z0+z1)*.5f),
                         new Vector3(x1-x0,.18f,z1-z0),mortar:false,tile);
                 }
@@ -1062,26 +1072,15 @@ sealed class WoodlandCampArt
     void DressStoneFloor(YardGeometry g)
     {
         var tiles = new List<GameObject>();
-        bool missing = false;
-        foreach (int x in new[] { -1,1 })
+        var part = g.ShowSurvival(stoneFloor.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
+        if (part)
         {
-            foreach (int z in new[] { -1,1 })
-            {
-                var part = g.ShowSurvival(stoneFloor.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
-                if (!part) { missing = true; break; }
-                part.transform.localPosition = new Vector3(x,0,z);
-                part.transform.localRotation = (x > 0) != (z > 0) ? Quaternion.Euler(0,90,0) : Quaternion.identity;
-                part.transform.localScale = Vector3.one;
-                tiles.Add(part);
-            }
-            if (missing) break;
+            part.transform.localPosition = Vector3.zero;
+            part.transform.localRotation = Quaternion.identity;
+            part.transform.localScale = Vector3.one*(WoodlandGrid.Size/2f);
+            tiles.Add(part);
         }
-        if (missing)
-        {
-            foreach (var tile in tiles) Object.Destroy(tile);
-            tiles.Clear();
-        }
-        if (tiles.Count == 4)
+        if (tiles.Count == 1)
         {
             float top = float.NegativeInfinity;
             foreach (var tile in tiles)
@@ -1150,13 +1149,21 @@ sealed class WoodlandCampArt
         if (gelander) gelander.gameObject.SetActive(rail);
     }
 
-    static (SiteKind opening, sbyte lane) DeckShape(SiteData deck)
+    (SiteKind opening, int dx, int dz) DeckShape(SiteData deck)
     {
         var opening = deck.Opening == SiteKind.OuterStair ? SiteKind.StraightStair : deck.Opening;
-        sbyte lane = opening == SiteKind.StraightStair ? deck.Lane : (sbyte)0;
-        if (opening == SiteKind.StraightStair && lane is < -1 or > 1)
-            return (SiteKind.None,(sbyte)0);
-        return (opening,lane);
+        if (opening == SiteKind.StraightStair && deck.Lane is < -1 or > 1)
+            return (SiteKind.None,0,0);
+        if (opening == SiteKind.None) return (SiteKind.None,0,0);
+        var stair = WoodlandStairs.FindStair(Models(),deck);
+        var offset = stair.Id != 0 ? WoodlandStairs.DeckOffset(deck,stair) : Vector2Int.zero;
+        return (opening,offset.x,offset.y);
+    }
+
+    IEnumerable<WoodlandSites.Site> Models()
+    {
+        foreach (var model in models.Values)
+            yield return new WoodlandSites.Site { Data = model.Data };
     }
 
     public void Preview(SiteKind kind, Vector3 point, byte rotation, bool allowed, bool rail = false, SiteData plan = default)
@@ -1254,7 +1261,7 @@ sealed class WoodlandCampArt
     Corner AttachPost(Vector3 point, Quaternion rotation, bool stone)
     {
         // Rotated tiles can compute the same endpoint with slightly different
-        // rounding. Only weld within 1 cm; distinct grid vertices are 4 m apart.
+        // rounding. Only weld within 1 cm; distinct grid vertices are 4/3 m apart.
         foreach (var corner in corners)
             if ((corner.Post.position-point).sqrMagnitude < .0001f)
             {
@@ -1305,9 +1312,9 @@ sealed class WoodlandCampArt
 
     GameObject DeckTemplate(SiteData deck, SiteKind opening)
     {
-        var shape = DeckShape(new SiteData { Opening = opening, Lane = deck.Lane });
+        var shape = DeckShape(new SiteData { Opening = opening, Lane = deck.Lane, Grid = deck.Grid, Level = deck.Level, Cell = deck.Cell, Point = deck.Point });
         if (FloorBelowStone(deck) && stoneDecks.TryGetValue(shape,out var stone)) return stone;
-        return decks.TryGetValue(shape,out var slab) ? slab : decks[(SiteKind.None,(sbyte)0)];
+        return decks.TryGetValue(shape,out var slab) ? slab : decks[(SiteKind.None,0,0)];
     }
 
     void RefreshDeckAbove(SiteData floor)
@@ -1399,7 +1406,7 @@ sealed class WoodlandCampArt
             if (data.Wall == WallState.Door && data.Open != 0)
             {
                 var leaf = go.transform.Find("Türblatt");
-                if (leaf) leaf.localPosition = new Vector3(-1.35f,0,.22f);
+                if (leaf) leaf.localPosition = new Vector3(-(WoodlandGrid.Half+.02f),0,.22f);
             }
         }
         else if (WoodlandBuildCatalog.Lit(data))
@@ -1564,7 +1571,7 @@ sealed class WoodlandCampArt
         model.Root.SetActive(visible);
         foreach (var renderer in model.Root.GetComponentsInChildren<MeshRenderer>(true))
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-        var cover = DeckShape(new SiteData { Opening = opening, Lane = data.Lane });
+        var cover = DeckShape(new SiteData { Opening = opening, Lane = data.Lane, Grid = data.Grid, Level = data.Level, Cell = data.Cell, Point = data.Point });
         model.Shadow = Object.Instantiate(deckShadows[cover],data.Point,rotation,root);
         model.Shadow.SetActive(true);
     }
