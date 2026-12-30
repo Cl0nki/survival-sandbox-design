@@ -7,22 +7,26 @@ sealed class WoodlandFirearmPose
 {
     readonly Transform figure;
     readonly Arm right, left;
-    readonly Transform chest, neck;
+    readonly Transform waist, spine, chest, neck, head;
+    readonly Quaternion headRest;
     readonly List<Transform> overlayBones = new();
     readonly Quaternion[] sampledRotations;
     bool overlayApplied;
     GameObject weapon;
     ArmSpec spec;
     Quaternion modelBasis;
-    Vector3 grip, support, modelForward, modelRight;
+    Vector3 grip, support, stock, modelForward, modelRight;
     Vector3 laserOrigin;
+    Transform muzzleSocket;
     bool pistol;
-    float raised, moving;
+    float raised, moving, sprinting, aimPitch, recoilVisual;
     BowVisual bow;
     float bowPull, bowRelease;
     bool wasNocked;
     Vector3 releaseHand;
     ToolVisual tool;
+    GameObject handheld;
+    Vector3 handheldGrip;
 
     public WoodlandFirearmPose(Transform figure, GameObject character)
     {
@@ -31,10 +35,17 @@ sealed class WoodlandFirearmPose
         if (character)
             foreach (var joint in character.GetComponentsInChildren<Transform>(true))
                 if (!joints.ContainsKey(joint.name)) joints.Add(joint.name,joint);
+        joints.TryGetValue("CC_Base_Waist",out waist);
+        joints.TryGetValue("CC_Base_Spine01",out spine);
         joints.TryGetValue("CC_Base_Spine02",out chest);
         joints.TryGetValue("CC_Base_NeckTwist01",out neck);
+        joints.TryGetValue("CC_Base_Head",out head);
+        headRest = head ? Quaternion.Inverse(figure.rotation)*head.rotation : Quaternion.identity;
+        Track(waist);
+        Track(spine);
         Track(chest);
         Track(neck);
+        Track(head);
         // Use the actual skin bind matrices. An idle/retargeted animation can
         // already contain substantial arm roll, so it is not an anatomical rest pose.
         var bind = new Dictionary<Transform,Matrix4x4>();
@@ -110,9 +121,11 @@ sealed class WoodlandFirearmPose
         bow?.Dispose();
         bow = null;
         tool = null;
+        handheld = null;
         weapon = null;
+        muzzleSocket = null;
         spec = default;
-        raised = moving = 0f;
+        raised = moving = sprinting = aimPitch = recoilVisual = 0f;
         bowPull = bowRelease = 0f;
         wasNocked = false;
         if (next && WoodlandToolSwing.IsTool(kind))
@@ -127,10 +140,16 @@ sealed class WoodlandFirearmPose
             bow = new BowVisual(next,stringMaterial);
             return;
         }
+        if (next && (WoodlandArms.Melee(kind) || kind is Item.Spear or Item.StoneTool or Item.Torch or Item.ThrowingKnife))
+        {
+            handheld = next;
+            handheldGrip = HandheldGrip(next,kind);
+            return;
+        }
         if (!next || !WoodlandArms.Try(kind,out spec) || !spec.Firearm) return;
         weapon = next;
         pistol = spec.Fx == ShotFx.Pistol;
-        bool imported = TryBody(weapon,out var bounds,out _);
+        bool imported = TryBody(weapon,out var bounds,out var points);
         if (!imported)
         {
             // The procedural substitutes use +Z as forward, unlike some imported
@@ -154,14 +173,25 @@ sealed class WoodlandFirearmPose
             return point + modelRight*side;
         }
         grip = Point(profile.grip,profile.height,.019f);
+        stock = Point(.025f,.68f,0f);
         // The laser is a stat-only accessory; calculate a virtual beam origin
         // near the muzzle without adding or altering any weapon geometry.
         laserOrigin = Point(1f,pistol ? .76f : .68f,0);
+        muzzleSocket = new GameObject("Muzzle FX").transform;
+        muzzleSocket.SetParent(weapon.transform,false);
+        muzzleSocket.localPosition = WoodlandEquipmentMotion.MuzzlePoint(bounds,modelForward,points,
+            pistol ? .76f : .68f,spec.Fx == ShotFx.Shotgun);
+        muzzleSocket.localPosition += modelForward*(.008f/Mathf.Max(.001f,weapon.transform.TransformVector(modelForward).magnitude));
+        muzzleSocket.localRotation = modelBasis;
         if (pistol)
             support = grip + modelForward*.015f - modelRight*.044f - Vector3.up*.013f;
         else
             support = Point(profile.support,profile.supportHeight,-.018f)-Vector3.up*.025f;
     }
+
+    public Transform MuzzleFor(byte kind) =>
+        weapon && muzzleSocket && spec.Firearm && (byte)spec.Fx==kind && muzzleSocket.gameObject.activeInHierarchy
+            ? muzzleSocket : null;
 
     public bool LaserEmitter(bool fitted,out Vector3 emitter)
     {
@@ -169,6 +199,47 @@ sealed class WoodlandFirearmPose
         if (!weapon || !spec.Firearm || !fitted) return false;
         emitter=weapon.transform.TransformPoint(laserOrigin);
         return true;
+    }
+
+    // The existing one-handed animations remain in charge of the arm. Seat
+    // the prop in the palm rather than on the wrist joint, and close fingers.
+    public void ApplyHandheld()
+    {
+        if (!handheld || !right.HasPalm) return;
+        BeginOverlay();
+        handheld.transform.position += right.PalmWorld-handheld.transform.TransformPoint(handheldGrip);
+        right.GripFingers(.85f);
+    }
+
+    static Vector3 HandheldGrip(GameObject model,Item kind)
+    {
+        if (!TryBody(model,out var bounds,out var points) || points == null || points.Length == 0)
+            return kind == Item.Spear ? FallbackBounds(model).center : Vector3.zero;
+        int axis = bounds.size.x >= bounds.size.y && bounds.size.x >= bounds.size.z ? 0 : bounds.size.y >= bounds.size.z ? 1 : 2;
+        float length=bounds.size[axis];
+        Bounds Section(float fraction)
+        {
+            float at=bounds.min[axis]+length*fraction;
+            float nearest=float.MaxValue;
+            foreach(var p in points) nearest=Mathf.Min(nearest,Mathf.Abs(p[axis]-at));
+            Bounds section=default; bool found=false;
+            foreach(var p in points)
+            {
+                if (Mathf.Abs(p[axis]-at)>nearest+length*.055f) continue;
+                if (!found) { section=new Bounds(p,Vector3.zero); found=true; }
+                else section.Encapsulate(p);
+            }
+            return section;
+        }
+        if (kind == Item.Spear) return Section(.46f).center;
+        var a=Section(.2f); var b=Section(.8f);
+        bool broadHead=kind is Item.StoneTool or Item.Torch or Item.CombatAxe or Item.SapperShovel or Item.SapperShovelB;
+        float Thickness(Bounds section) => Mathf.Min(section.size[(axis+1)%3],section.size[(axis+2)%3]);
+        float Width(Bounds section) => Mathf.Max(section.size[(axis+1)%3],section.size[(axis+2)%3]);
+        // A knife handle has more thickness than its flat blade, while a
+        // hammer, torch or spade has the narrower shaft on the grip end.
+        bool low=broadHead ? Width(a)<=Width(b) : Thickness(a)>=Thickness(b);
+        return low ? a.center : b.center;
     }
 
     // Use the source model bounding box in its equipment-root coordinate system.
@@ -263,86 +334,116 @@ sealed class WoodlandFirearmPose
         };
     }
 
-    public void Apply(float pitch, float recoil, bool aiming, float speed, bool crouch)
+    void BeginOverlay()
     {
-        if (!weapon) return;
-        // The overlay is always relative to this frame's locomotion pose.
         for (int i=0; i<overlayBones.Count; i++) sampledRotations[i] = overlayBones[i].localRotation;
         overlayApplied = true;
-        float shot = Mathf.Clamp01(recoil);
-        float kick = shot*spec.Kick;
+    }
+
+    void Locomotion(float speed)
+    {
+        moving = WoodlandEquipmentMotion.Damp(moving,Mathf.InverseLerp(.25f,4.2f,speed),9f,Time.deltaTime);
+        sprinting = WoodlandEquipmentMotion.Damp(sprinting,Mathf.InverseLerp(4.5f,6f,speed),8f,Time.deltaTime);
+    }
+
+    // Distribute the turn and weight transfer across the spine rather than
+    // making the chest hinge against a frozen waist. Keep gaze on the target.
+    void Torso(float yaw,float lean,float roll,float pitch,float gaze)
+    {
+        var shift = Quaternion.AngleAxis(yaw,figure.up)*Quaternion.AngleAxis(lean,figure.right)*Quaternion.AngleAxis(roll,figure.forward);
+        if (waist) waist.rotation = Quaternion.Slerp(Quaternion.identity,shift,.18f)*waist.rotation;
+        if (spine) spine.rotation = Quaternion.Slerp(Quaternion.identity,shift,.32f)*spine.rotation;
+        if (chest) chest.rotation = Quaternion.Slerp(Quaternion.identity,shift,.50f)*chest.rotation;
+        if (neck) neck.rotation = Quaternion.AngleAxis(-pitch*.55f,figure.right)*
+            Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(shift),.75f)*neck.rotation;
+        if (head) head.rotation = Quaternion.Slerp(head.rotation,figure.rotation*Quaternion.Euler(-pitch,0f,0f)*headRest,gaze);
+    }
+
+    // Project the whole prop into each arm's comfortable reach, alternating
+    // the two corrections. Averaging opposite corrections can leave both
+    // hands floating when the span is close to the maximum.
+    void FitBoth(Vector3 rPoint,Quaternion rRot,Vector3 rPole,Vector3 lPoint,Quaternion lRot,Vector3 lPole)
+    {
+        for (int i=0;i<8;i++)
+        {
+            var rw = right.ComfortableWrist(weapon.transform.TransformPoint(rPoint),rRot,rPole,out _);
+            var rShift = right.ReachCorrection(rw);
+            weapon.transform.position += rShift*.82f;
+            var lw = left.ComfortableWrist(weapon.transform.TransformPoint(lPoint),lRot,lPole,out _);
+            var lShift = left.ReachCorrection(lw);
+            weapon.transform.position += lShift*.82f;
+            if (rShift.sqrMagnitude+lShift.sqrMagnitude < .000001f) break;
+        }
+    }
+
+    public void Apply(float pitch, float recoil, bool aiming, float speed, bool crouch,float stride)
+    {
+        if (!weapon) return;
+        BeginOverlay();
         float dt = Time.deltaTime;
+        float shot = Mathf.Clamp01(recoil);
+        recoilVisual=WoodlandEquipmentMotion.Damp(recoilVisual,shot,shot>recoilVisual ? 35f : 20f,dt);
+        float kick = recoilVisual*spec.Kick;
         float target = Mathf.Max(aiming ? 1f : 0f,shot*.80f);
-        raised = Mathf.Lerp(raised,target,1f-Mathf.Exp(-(target>raised ? 13f : 7f)*dt));
-        moving = Mathf.Lerp(moving,Mathf.InverseLerp(.35f,4f,speed),1f-Mathf.Exp(-9f*dt));
-        float elevation = Mathf.Lerp(pistol ? -20f : -12f,Mathf.Clamp(pitch,-55f,45f),raised) + kick*7f;
-        float carryYaw = pistol ? 0f : Mathf.Lerp(-27f,0f,raised);
-        Quaternion aim = figure.rotation*Quaternion.Euler(0,carryYaw,0)*Quaternion.Euler(-elevation,0,0);
+        raised = WoodlandEquipmentMotion.Damp(raised,target,target>raised ? 11f : 8f,dt);
+        aimPitch = WoodlandEquipmentMotion.Damp(aimPitch,pitch,19f,dt);
+        Locomotion(speed);
+        bool heavy=spec.Fx is ShotFx.Mg or ShotFx.Rocket || spec.Held>1.18f;
+        var frame=WoodlandEquipmentMotion.Gun(pistol,heavy,raised,moving,sprinting,aimPitch,stride);
+        Quaternion aim = figure.rotation*Quaternion.Euler(0,frame.Yaw,0)*Quaternion.Euler(-frame.Elevation-kick*7f,0,0);
         Vector3 forward = aim*Vector3.forward, up = aim*Vector3.up, side = aim*Vector3.right;
         Vector3 torsoRight = figure.right, torsoUp = figure.up, torsoForward = figure.forward;
 
         // Turn and lean the chest a little into the pose, not the pelvis or legs.
         // The neck counterturns to keep the head facing the character's look direction.
-        float yaw = Mathf.Lerp(2f,pistol ? 1f : 12f,raised);
-        float lean = Mathf.Lerp(2f+moving*2f,crouch ? 5f : 7f,raised);
-        Quaternion chestShift = Quaternion.AngleAxis(yaw,torsoUp)*Quaternion.AngleAxis(lean,torsoRight);
-        if (chest) chest.rotation = chestShift*chest.rotation;
-        if (neck)
-        {
-            neck.rotation = Quaternion.Inverse(chestShift)*neck.rotation;
-            neck.rotation = Quaternion.AngleAxis(-Mathf.Clamp(pitch,-35f,35f)*raised*.40f,torsoRight)*neck.rotation;
-        }
-        right.Shoulder(torsoForward,Mathf.Lerp(.10f,.55f,raised));
-        left.Shoulder(torsoForward,Mathf.Lerp(.18f,.65f,raised));
+        Torso(frame.ChestYaw,frame.ChestLean+(crouch ? 2f : 0f),frame.ChestRoll,
+            Mathf.Clamp(aimPitch,-45f,45f)*raised*.62f,.35f+raised*.55f);
+        right.Shoulder(torsoForward,Mathf.Lerp(.12f,.46f,raised));
+        left.Shoulder(torsoForward,Mathf.Lerp(.25f,.78f,raised));
         var shoulders = right.Valid && left.Valid
             ? (right.Upper.position+left.Upper.position)*.5f
             : figure.TransformPoint(new Vector3(0,1.35f,0));
         float width = right.Valid && left.Valid
             ? Vector3.Distance(right.Upper.position,left.Upper.position) : .36f;
         float reach = right.Valid ? right.Reach : .58f;
-        float ahead = pistol ? Mathf.Lerp(.57f,.86f,raised) : Mathf.Lerp(.53f,.48f,raised);
-        float down = pistol ? Mathf.Lerp(.62f,.13f,raised) : Mathf.Lerp(.44f,.12f,raised);
-        // Only while travelling: keep a small buffer between the arms and
-        // shirt as the pelvis bobs/turns. The approved standing pose is unchanged.
-        float travelClearance = moving*Mathf.Lerp(.055f,.095f,Mathf.InverseLerp(4f,6f,speed));
-        ahead += travelClearance*(1f-raised*.65f);
         // Let the lowered weapon travel with the breathing/gait rather than
         // floating rigidly at the chest. Shoulder motion already supplies gait bob.
         float breathe = Mathf.Sin(Time.time*2.7f)*.006f*(1f-raised*.75f)*(1f-moving);
-        Vector3 desiredPalm = shoulders + torsoRight*width*(pistol ? .12f : .42f) +
-            torsoForward*reach*ahead - torsoUp*(reach*down-breathe) - forward*(kick*.035f);
-        desiredPalm += torsoUp*(Mathf.Sin(Mathf.Clamp(pitch,-45f,35f)*Mathf.Deg2Rad)*reach*.15f*raised);
+        Vector3 desiredPalm = shoulders + torsoRight*width*frame.Across +
+            torsoForward*reach*frame.Ahead - torsoUp*(reach*frame.Down-breathe) - forward*(kick*.035f);
+        desiredPalm += torsoUp*(Mathf.Sin(Mathf.Clamp(aimPitch,-60f,50f)*Mathf.Deg2Rad)*reach*.19f*raised);
 
         // A long fore-end cannot push the supporting arm past its reach. Move
         // the support point back along the model, while keeping the main grip fixed.
         var leftGrip = support;
         float handSpan = Vector3.Dot(support-grip,modelForward);
-        if (!pistol && handSpan > reach*.55f)
-            leftGrip -= modelForward*(handSpan-reach*.55f);
+        if (!pistol && handSpan > reach*.63f)
+            leftGrip -= modelForward*(handSpan-reach*.63f);
         Quaternion rotation = aim*Quaternion.Inverse(modelBasis);
         weapon.transform.SetPositionAndRotation(desiredPalm,rotation);
+        // Bring the rear of a long prop towards the shoulder as it is raised,
+        // without using the same rigid placement for pistols and launchers.
+        if (!pistol && right.Valid && spec.Fx != ShotFx.Rocket)
+        {
+            var rearAnchor=right.Upper.position+torsoForward*reach*.13f+torsoUp*reach*.025f-torsoRight*width*.10f;
+            var anchoredPalm=rearAnchor+weapon.transform.TransformVector(grip-stock);
+            desiredPalm=Vector3.Lerp(desiredPalm,anchoredPalm,raised*(heavy ? .28f : .48f));
+            desiredPalm -= forward*(kick*.018f);
+        }
         weapon.transform.position += desiredPalm-weapon.transform.TransformPoint(grip);
         if (!right.Valid || !left.Valid) return;
 
-        Quaternion rightRotation = right.Orientation(forward*.95f-up*.31f,up);
+        Quaternion rightRotation = right.Orientation(forward*.91f-up*.35f,up);
         // The support palm faces the other hand for a pistol, and the underside
         // of a long prop for a long gun. These are different wrist poses.
         Quaternion leftRotation = pistol
-            ? left.Orientation(forward*.82f-up*.55f,up)
-            : left.Orientation(forward*.68f+side*.49f+up*.18f,-side+up*.15f);
-        Vector3 rightPole = right.Upper.position+torsoRight*reach*(Mathf.Lerp(.07f,.27f,raised)+travelClearance)-torsoUp*reach*.96f+torsoForward*reach*(.02f+travelClearance);
-        Vector3 leftPole = left.Upper.position-torsoRight*reach*(Mathf.Lerp(.06f,.23f,raised)+travelClearance)-torsoUp*reach*.96f+torsoForward*reach*(.18f+travelClearance);
+            ? left.Orientation(forward*.83f-up*.36f,up+side*.28f)
+            : left.Orientation(forward*.57f+side*.54f+up*.20f,-side+up*.35f);
+        Vector3 rightPole = right.Upper.position+torsoRight*reach*(Mathf.Lerp(.30f,.44f,raised)+sprinting*.15f)-torsoUp*reach*Mathf.Lerp(.89f,.65f,raised)+torsoForward*reach*.06f;
+        Vector3 leftPole = left.Upper.position-torsoRight*reach*(Mathf.Lerp(.32f,.37f,raised)+sprinting*.12f)-torsoUp*reach*Mathf.Lerp(.91f,.74f,raised)+torsoForward*reach*.20f;
         // Keep both wrists inside their reachable spheres. Small translation of
         // the whole prop preserves contact at both grip points.
-        for (int i=0; i<6; i++)
-        {
-            var rightTarget = right.ComfortableWrist(weapon.transform.TransformPoint(grip),rightRotation,rightPole,out _);
-            var leftTarget = left.ComfortableWrist(weapon.transform.TransformPoint(leftGrip),leftRotation,leftPole,out _);
-            Vector3 shift = right.ReachCorrection(rightTarget) + left.ReachCorrection(leftTarget);
-            if (shift.sqrMagnitude < .000001f) break;
-            shift *= .5f;
-            weapon.transform.position += shift;
-        }
+        FitBoth(grip,rightRotation,rightPole,leftGrip,leftRotation,leftPole);
         // Re-evaluate the wrist cone after adjusting the shared prop position.
         var finalRight = right.ComfortableWrist(weapon.transform.TransformPoint(grip),rightRotation,rightPole,out var rightWristRotation);
         var finalLeft = left.ComfortableWrist(weapon.transform.TransformPoint(leftGrip),leftRotation,leftPole,out var leftWristRotation);
@@ -353,11 +454,10 @@ sealed class WoodlandFirearmPose
     // Sample the original gait before solving the archer's upper body. Both
     // palms are placed in world space so the imported wrist axes cannot roll
     // the bow out of the grip when running or changing direction.
-    public void ApplyBow(float pitch,float draw,bool nocked,float speed)
+    public void ApplyBow(float pitch,float draw,bool nocked,float speed,float stride)
     {
         if (!weapon || bow == null) return;
-        for (int i=0; i<overlayBones.Count; i++) sampledRotations[i] = overlayBones[i].localRotation;
-        overlayApplied = true;
+        BeginOverlay();
         float dt = Time.deltaTime;
         if (wasNocked && !nocked && bowPull > .15f && right.Valid)
         {
@@ -368,19 +468,19 @@ sealed class WoodlandFirearmPose
         bowPull = Mathf.MoveTowards(bowPull,nocked ? Mathf.Clamp01(draw) : 0f,
             dt*(nocked ? 3.5f : 20f));
         bowRelease = Mathf.MoveTowards(bowRelease,0f,dt*4.5f);
-        float targetRaise = Mathf.Max(Mathf.SmoothStep(0f,1f,Mathf.Clamp01(bowPull*2f)),bowRelease);
+        float targetRaise = Mathf.Max(nocked ? Mathf.Lerp(.55f,1f,WoodlandEquipmentMotion.Ease(bowPull)) : 0f,bowRelease);
         raised = Mathf.MoveTowards(raised,targetRaise,dt*(targetRaise>raised ? 7f : 4.5f));
-        moving = Mathf.Lerp(moving,Mathf.InverseLerp(.35f,5f,speed),1f-Mathf.Exp(-9f*dt));
+        aimPitch = WoodlandEquipmentMotion.Damp(aimPitch,pitch,19f,dt);
+        Locomotion(speed);
 
         var up = figure.up;
         var forward = figure.forward;
         var side = figure.right;
         // Bring the left shoulder forward during the draw; the pelvis still
         // follows the usual walk/sprint and the head still looks at the target.
-        var shift = Quaternion.AngleAxis(Mathf.Lerp(5f,39f,raised),up);
-        if (chest) chest.rotation = shift*chest.rotation;
-        if (neck) neck.rotation = Quaternion.AngleAxis(-Mathf.Clamp(pitch,-40f,40f)*raised*.35f,side)*
-            Quaternion.Inverse(shift)*neck.rotation;
+        Torso(Mathf.Lerp(4f,38f,raised),Mathf.Lerp(2f+moving*3f,4f,raised),
+            Mathf.Sin(stride*Mathf.PI*2f)*moving*(1f-raised)*2f,
+            Mathf.Clamp(aimPitch,-45f,45f)*raised*.66f,.32f+raised*.55f);
         left.Shoulder(forward,Mathf.Lerp(.20f,.75f,raised));
         right.Shoulder(forward,Mathf.Lerp(.25f,-.20f,raised));
         bool valid = left.Valid && right.Valid;
@@ -388,39 +488,44 @@ sealed class WoodlandFirearmPose
             figure.TransformPoint(new Vector3(0,1.35f,0));
         float width = valid ? Vector3.Distance(right.Upper.position,left.Upper.position) : .36f;
         float reach = valid ? left.Reach : .58f;
-        float elevation = Mathf.Lerp(-28f,Mathf.Clamp(pitch,-55f,55f),raised);
-        Quaternion aim = figure.rotation*Quaternion.Euler(-elevation,0f,Mathf.Lerp(-52f,-4f,raised));
+        float elevation = Mathf.Lerp(-36f,Mathf.Clamp(aimPitch,-65f,60f),raised);
+        Quaternion aim = figure.rotation*Quaternion.Euler(-elevation,0f,Mathf.Lerp(-38f,-4f,raised));
         var shot = aim*Vector3.forward;
         var bowUp = aim*Vector3.up;
         var bowSide = aim*Vector3.right;
-        Vector3 lowered = shoulders-side*width*.42f+forward*reach*(.62f+.13f*moving)-up*reach*.66f;
-        Vector3 lifted = shoulders+side*width*.12f+shot*reach*.84f+up*reach*.17f;
+        float gaitSway=Mathf.Sin(stride*Mathf.PI*2f)*moving*(1f-raised);
+        Vector3 lowered = shoulders-side*width*.64f+forward*reach*(.42f+.15f*moving+.09f*sprinting)-up*reach*(.83f+.025f*gaitSway);
+        Vector3 lifted = shoulders-side*width*.10f+shot*reach*.82f+up*reach*.18f;
         var palm = Vector3.Lerp(lowered,lifted,raised);
         weapon.transform.SetPositionAndRotation(palm,aim*Quaternion.Inverse(bow.Basis));
         weapon.transform.position += palm-weapon.transform.TransformPoint(bow.Grip);
-        bow.Draw(nocked ? bowPull*reach*.63f : 0f,nocked);
+        bow.Draw(0f,nocked);
+        if (nocked)
+        {
+            // End the draw near the head/cheek instead of using a fixed pull
+            // length for every character scale and aim angle.
+            var anchor = (head ? head.position : shoulders+up*reach*.36f)+side*width*.25f-up*reach*.15f+forward*reach*.12f;
+            float distance = Mathf.Clamp(Vector3.Dot(bow.DrawPointWorld-anchor,shot),reach*.22f,reach*.90f);
+            bow.Draw(distance*bowPull,true);
+        }
         if (!valid) return;
 
         var leftRotation = left.Orientation(shot*.85f+bowUp*.20f,bowUp);
         var rightRotation = right.Orientation(shot*.8f-bowSide*.5f,bowUp);
         var leftPole = left.Upper.position-side*reach*(.32f+.12f*moving)-up*reach*.85f+forward*reach*.26f;
-        var rightPole = right.Upper.position+side*reach*Mathf.Lerp(.55f,1.05f,raised)-
-            up*reach*Mathf.Lerp(.95f,.08f,raised)-forward*reach*Mathf.Lerp(-.15f,.45f,raised);
+        var rightPole = right.Upper.position+side*reach*Mathf.Lerp(.40f,.95f,raised)-
+            up*reach*Mathf.Lerp(.95f,.12f,raised)-forward*reach*Mathf.Lerp(-.12f,.40f,raised);
         // Preserve the grip before trying to reach the string. The right
         // hand can relax away from the prop while no arrow is nocked.
-        for (int i=0;i<6;i++)
+        if (nocked) FitBoth(bow.DrawPointLocal,rightRotation,rightPole,bow.Grip,leftRotation,leftPole);
+        else for (int i=0;i<6;i++)
         {
             var l = left.ComfortableWrist(weapon.transform.TransformPoint(bow.Grip),leftRotation,leftPole,out _);
             var correction = left.ReachCorrection(l);
-            if (nocked)
-            {
-                var r = right.ComfortableWrist(bow.DrawPointWorld,rightRotation,rightPole,out _);
-                correction = (correction+right.ReachCorrection(r))*.5f;
-            }
             if (correction.sqrMagnitude < .000001f) break;
             weapon.transform.position += correction;
         }
-        var rightRest = shoulders+side*width*.55f+forward*reach*(.50f+.10f*moving)-up*reach*.65f;
+        var rightRest = shoulders+side*width*.72f+forward*reach*(.27f+.15f*moving+.055f*gaitSway)-up*reach*.91f;
         var rightPalm = nocked ? bow.DrawPointWorld : rightRest;
         if (bowRelease > 0f)
         {
@@ -430,26 +535,25 @@ sealed class WoodlandFirearmPose
         var leftWrist = left.ComfortableWrist(weapon.transform.TransformPoint(bow.Grip),leftRotation,leftPole,out var leftHand);
         var rightWrist = right.ComfortableWrist(rightPalm,rightRotation,rightPole,out var rightHand);
         left.Pose(leftWrist,leftHand,leftPole);
-        right.Pose(rightWrist,rightHand,rightPole,nocked || bowRelease > 0f ? .8f : .45f);
+        right.Pose(rightWrist,rightHand,rightPole,nocked || bowRelease > 0f ? .8f : .25f);
     }
 
     // Tool poses share grip IK with the guns and bow, but have their own
     // upper-body keyframes. The locomotion pose is still responsible for feet.
-    public void ApplyTool(float phase,float speed,bool crouch)
+    public void ApplyTool(float phase,float speed,bool crouch,float stride)
     {
         if (!weapon || tool == null) return;
-        for (int i=0;i<overlayBones.Count;i++) sampledRotations[i] = overlayBones[i].localRotation;
-        overlayApplied = true;
-        moving = Mathf.Lerp(moving,Mathf.InverseLerp(.35f,4.7f,speed),1f-Mathf.Exp(-9f*Time.deltaTime));
-        var frame = ToolFrame.Sample(tool.Pick,phase);
+        BeginOverlay();
+        Locomotion(speed);
+        var frame = WoodlandEquipmentMotion.Tool(tool.Pick,phase);
         var up = figure.up;
         var front = figure.forward;
         var side = figure.right;
-        var chestShift = Quaternion.AngleAxis(frame.Yaw,up)*Quaternion.AngleAxis(frame.Lean,side);
-        if (chest) chest.rotation = chestShift*chest.rotation;
-        if (neck) neck.rotation = Quaternion.Inverse(chestShift)*neck.rotation;
-        right.Shoulder(front,.22f);
-        left.Shoulder(front,.38f);
+        float action=phase>0f && phase<1f ? Mathf.Sin(phase*Mathf.PI) : 0f;
+        float sway=Mathf.Sin(stride*Mathf.PI*2f)*moving*(1f-action);
+        Torso(frame.Yaw,frame.Lean+sprinting*3f*(1f-action),frame.Roll+sway*2f,tool.Pick ? -12f*action : -3f*action,.55f+action*.28f);
+        right.Shoulder(front,Mathf.Lerp(.38f,.06f,frame.Wind));
+        left.Shoulder(front,Mathf.Lerp(.25f,.48f,frame.Wind));
         bool valid = right.Valid && left.Valid;
         var centre = valid ? (right.Upper.position+left.Upper.position)*.5f :
             figure.TransformPoint(new Vector3(0,1.35f,0));
@@ -457,8 +561,8 @@ sealed class WoodlandFirearmPose
         float reach = valid ? right.Reach : .58f;
         // A little extra space in front of the chest while travelling prevents
         // the axe handle and cuffs from crossing the running torso.
-        var palm = centre+side*width*frame.Palm.x+up*reach*frame.Palm.y+
-            front*reach*(frame.Palm.z+.11f*moving);
+        var palm = centre+side*width*(frame.Palm.x+.035f*sway)+up*reach*(frame.Palm.y+.025f*sway)+
+            front*reach*(frame.Palm.z+(.09f*moving+.10f*sprinting)*(1f-action));
         var shaft = figure.TransformDirection(frame.Shaft).normalized;
         var edge = Vector3.ProjectOnPlane(figure.TransformDirection(frame.Edge),shaft).normalized;
         if (edge.sqrMagnitude < .001f) edge = Vector3.ProjectOnPlane(front,shaft).normalized;
@@ -474,66 +578,17 @@ sealed class WoodlandFirearmPose
 
         Quaternion rGrip = right.Orientation(edge*.75f+front*.30f,shaft);
         Quaternion lGrip = left.Orientation(edge*.72f+front*.28f-side*.12f,shaft);
-        float high = Mathf.InverseLerp(-.45f,.13f,frame.Palm.y);
-        // Slide the supporting hand towards the lower hand at the peak of
-        // the backswing. This allows a wider arc without overstretching it.
-        float windup = phase <= WoodlandToolSwing.WindupPhase
-            ? Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(0f,WoodlandToolSwing.WindupPhase,phase))
-            : 1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(WoodlandToolSwing.WindupPhase,WoodlandToolSwing.ImpactPhase,phase));
-        Vector3 supportPoint = Vector3.Lerp(tool.Support,tool.Grip,windup*.42f);
-        var rightPole = right.Upper.position+side*reach*.80f-up*reach*Mathf.Lerp(.91f,.20f,high)+front*reach*.08f;
-        var leftPole = left.Upper.position-side*reach*.75f-up*reach*Mathf.Lerp(.92f,.27f,high)+front*reach*.18f;
-        for (int i=0;i<8;i++)
-        {
-            var rw = right.ComfortableWrist(weapon.transform.TransformPoint(tool.Grip),rGrip,rightPole,out _);
-            var lw = left.ComfortableWrist(weapon.transform.TransformPoint(supportPoint),lGrip,leftPole,out _);
-            var shift = (right.ReachCorrection(rw)+left.ReachCorrection(lw))*.5f;
-            if (shift.sqrMagnitude < .000001f) break;
-            weapon.transform.position += shift;
-        }
-        var rightWrist = right.ComfortableWrist(weapon.transform.TransformPoint(tool.Grip),rGrip,rightPole,out var rightHand);
-        var leftWrist = left.ComfortableWrist(weapon.transform.TransformPoint(supportPoint),lGrip,leftPole,out var leftHand);
+        float high = Mathf.InverseLerp(-.45f,.38f,frame.Palm.y);
+        // Left hand holds the handle end, the right holds closer to the head.
+        // Do not exchange hands when the tool passes across the body.
+        Vector3 supportPoint = Vector3.Lerp(tool.Support,tool.Grip,frame.Wind*.20f);
+        var rightPole = right.Upper.position+side*reach*Mathf.Lerp(.43f,.78f,high)-up*reach*Mathf.Lerp(.92f,-.08f,high)+front*reach*.06f;
+        var leftPole = left.Upper.position-side*reach*Mathf.Lerp(.45f,.72f,high)-up*reach*Mathf.Lerp(.94f,.18f,high)+front*reach*.21f;
+        FitBoth(supportPoint,rGrip,rightPole,tool.Grip,lGrip,leftPole);
+        var rightWrist = right.ComfortableWrist(weapon.transform.TransformPoint(supportPoint),rGrip,rightPole,out var rightHand);
+        var leftWrist = left.ComfortableWrist(weapon.transform.TransformPoint(tool.Grip),lGrip,leftPole,out var leftHand);
         right.Pose(rightWrist,rightHand,rightPole);
         left.Pose(leftWrist,leftHand,leftPole);
-    }
-
-    readonly struct ToolFrame
-    {
-        // Palm: horizontal in shoulder widths; height and depth in arm lengths.
-        // Shaft: direction from the lower hand towards the metal head.
-        public readonly Vector3 Palm,Shaft,Edge;
-        public readonly float Yaw,Lean;
-        ToolFrame(Vector3 palm,Vector3 shaft,Vector3 edge,float yaw,float lean)
-        { Palm=palm; Shaft=shaft.normalized; Edge=edge.normalized; Yaw=yaw; Lean=lean; }
-        static ToolFrame Blend(ToolFrame a,ToolFrame b,float t)
-        {
-            t = Mathf.SmoothStep(0f,1f,t);
-            return new ToolFrame(Vector3.Lerp(a.Palm,b.Palm,t),Vector3.Slerp(a.Shaft,b.Shaft,t),
-                Vector3.Slerp(a.Edge,b.Edge,t),Mathf.Lerp(a.Yaw,b.Yaw,t),Mathf.Lerp(a.Lean,b.Lean,t));
-        }
-        public static ToolFrame Sample(bool pick,float phase)
-        {
-            var carry = new ToolFrame(new(.53f,-.65f,.58f),new(-.67f,.66f,.33f),new(.12f,.18f,1f),2f,2f);
-            // Axe: draw back beside the right shoulder and sweep the blade
-            // sideways into the trunk. Pick: lift above the head and drive down.
-            var wind = pick
-                ? new ToolFrame(new(.63f,.28f,.09f),new(.17f,.54f,-.82f),new(0f,.84f,.54f),15f,-13f)
-                : new ToolFrame(new(.82f,.16f,.02f),new(.59f,.54f,-.60f),new(-.68f,.18f,.71f),42f,-9f);
-            var impact = pick
-                ? new ToolFrame(new(.38f,-.56f,.71f),new(-.16f,-.42f,.89f),new(.03f,-1f,-.18f),-5f,15f)
-                : new ToolFrame(new(.34f,-.37f,.78f),new(-.43f,.02f,.90f),new(-1f,.02f,-.18f),-21f,8f);
-            var follow = pick
-                ? new ToolFrame(new(.41f,-.69f,.62f),new(-.25f,-.53f,.81f),new(.02f,-1f,-.30f),-3f,13f)
-                : new ToolFrame(new(.12f,-.55f,.61f),new(-.79f,-.30f,.53f),new(-.81f,-.36f,-.30f),-28f,9f);
-            float t = Mathf.Clamp01(phase);
-            if (t <= WoodlandToolSwing.WindupPhase)
-                return Blend(carry,wind,t/WoodlandToolSwing.WindupPhase);
-            if (t <= WoodlandToolSwing.ImpactPhase)
-                return Blend(wind,impact,Mathf.InverseLerp(WoodlandToolSwing.WindupPhase,WoodlandToolSwing.ImpactPhase,t));
-            if (t <= WoodlandToolSwing.FollowThroughPhase)
-                return Blend(impact,follow,Mathf.InverseLerp(WoodlandToolSwing.ImpactPhase,WoodlandToolSwing.FollowThroughPhase,t));
-            return Blend(follow,carry,Mathf.InverseLerp(WoodlandToolSwing.FollowThroughPhase,1f,t));
-        }
     }
 
     sealed class ToolVisual
@@ -634,6 +689,7 @@ sealed class WoodlandFirearmPose
         public readonly Vector3 Grip;
         public readonly Quaternion Basis;
         public Vector3 DrawPointWorld => model.transform.TransformPoint(drawPoint);
+        public Vector3 DrawPointLocal => drawPoint;
 
         public BowVisual(GameObject model,Material material)
         {
@@ -791,6 +847,8 @@ sealed class WoodlandFirearmPose
         readonly bool calibrated;
         readonly List<Finger> fingers = new();
         public bool Valid => Upper && lower && hand;
+        public bool HasPalm => Valid && calibrated;
+        public Vector3 PalmWorld => hand.TransformPoint(palmOffset);
         public float Reach => Valid ? Vector3.Distance(Upper.position,lower.position)+
             Vector3.Distance(lower.position,hand.position) : .58f;
 
@@ -852,7 +910,7 @@ sealed class WoodlandFirearmPose
             forearmAcross = Quaternion.Inverse(Rest(lower).rotation)*across;
             palmOffset = Rest(hand).inverse.MultiplyPoint3x4(Vector3.Lerp(RestPoint(hand),knuckles,.64f));
             var inward = Vector3.Cross(along,across)*sign;
-            foreach (string digit in new[] {"Index","Mid","Middle","Ring","Pinky"})
+            foreach (string digit in new[] {"Thumb","Index","Mid","Middle","Ring","Pinky"})
             {
                 for (int i=1; i<=3; i++)
                 {
@@ -861,7 +919,8 @@ sealed class WoodlandFirearmPose
                     var direction = (RestPoint(joint.GetChild(0))-RestPoint(joint)).normalized;
                     var curl = Vector3.Cross(direction,inward);
                     if (curl.sqrMagnitude < .001f) continue;
-                    float angle = (i == 1 ? 24f : i == 2 ? 38f : 22f)*(digit == "Index" ? .65f : 1f);
+                    float angle = digit == "Thumb" ? (i == 1 ? 12f : 19f) :
+                        (i == 1 ? 29f : i == 2 ? 43f : 29f)*(digit == "Index" ? .65f : 1f);
                     fingers.Add(new Finger(joint,Quaternion.Inverse(Rest(joint).rotation)*curl.normalized,angle,RestLocal(joint)));
                     track(joint);
                 }
@@ -897,7 +956,7 @@ sealed class WoodlandFirearmPose
                 var target = Wrist(palm,rotation);
                 if (!Solve(target,pole,out var elbow,out var wrist)) return target;
                 var forearm = (wrist-elbow).normalized;
-                var comfortable = Vector3.RotateTowards(forearm,requested,32f*Mathf.Deg2Rad,0f);
+                var comfortable = Vector3.RotateTowards(forearm,requested,36f*Mathf.Deg2Rad,0f);
                 var breadth = Vector3.ProjectOnPlane(across,comfortable);
                 if (breadth.sqrMagnitude < .0001f) break;
                 rotation = Quaternion.LookRotation(comfortable,breadth)*Quaternion.Inverse(basis);
@@ -907,9 +966,7 @@ sealed class WoodlandFirearmPose
 
         public Vector3 ReachCorrection(Vector3 target)
         {
-            var delta = target-Upper.position;
-            float length = delta.magnitude, limit = Reach*.96f;
-            return length > limit ? -delta*(1f-limit/length) : Vector3.zero;
+            return WoodlandEquipmentMotion.ReachCorrection(Upper.position,target,Reach);
         }
 
         bool Solve(Vector3 target,Vector3 pole,out Vector3 elbow,out Vector3 wrist)
@@ -975,6 +1032,11 @@ sealed class WoodlandFirearmPose
                 if (twist2) twist2.rotation = Quaternion.AngleAxis(twist*.40f,axis)*twist2.rotation;
             }
             hand.rotation = handRotation;
+            GripFingers(grasp);
+        }
+
+        public void GripFingers(float grasp)
+        {
             foreach (var finger in fingers) finger.Apply(grasp);
         }
 

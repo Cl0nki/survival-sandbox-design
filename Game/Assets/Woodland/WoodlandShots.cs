@@ -9,9 +9,12 @@ sealed class WoodlandShots
     sealed class Burst
     {
         public Transform Root;
+        public Transform Muzzle;
         public Light Glow;
         public float Born, Life, Size, Power;
         public bool Smoke, Billboard;
+        public bool FollowMuzzle;
+        public float Roll;
     }
 
     readonly YardGeometry art;
@@ -78,22 +81,26 @@ sealed class WoodlandShots
         return figure;
     }
 
-    public void Flash(ShotState shot)
+    public void Flash(ShotState shot,Transform muzzle)
     {
-        if (shot.Kind is (byte)ShotFx.Throw or (byte)ShotFx.Blast) return;
+        if (!muzzle || shot.Kind is (byte)ShotFx.Throw or (byte)ShotFx.Blast) return;
         float size = shot.Kind == (byte)ShotFx.Shotgun ? .32f : shot.Kind == (byte)ShotFx.Rocket ? .42f :
             shot.Kind == (byte)ShotFx.Mg ? .28f : shot.Kind == (byte)ShotFx.Smg ? .24f :
             shot.Kind is (byte)ShotFx.Bolt or (byte)ShotFx.Assault ? .26f : .22f;
         bool heavy = size >= .21f;
-        var dir = shot.To-shot.From;
-        var aim = dir.sqrMagnitude > 1e-5f ? dir.normalized : Vector3.forward;
+        var aim = muzzle.forward;
+        float roll=Random.Range(0f,360f);
 
         var go = new GameObject("Muzzle flash").transform;
         go.SetParent(root,false);
-        go.position = shot.From;
-        go.rotation = Quaternion.LookRotation(aim)*Quaternion.Euler(0,0,Random.Range(0f,360f));
-        Stamp(go,"Stern",star,flash,Vector3.zero,Vector3.one*size,Quaternion.identity);
-        Stamp(go,"Kern",star,core,Vector3.zero,Vector3.one*size*.42f,Quaternion.Euler(0,0,22f));
+        go.position = muzzle.position;
+        go.rotation = muzzle.rotation*Quaternion.Euler(0,0,roll);
+        // Keep the billboard from visually swallowing a short pistol barrel
+        // and the gripping hands. The directional streak still starts at the tip.
+        float starSize=shot.Kind==(byte)ShotFx.Pistol ? size*.65f : size;
+        var starOffset=Vector3.forward*(starSize*.25f);
+        Stamp(go,"Stern",star,flash,starOffset,Vector3.one*starSize,Quaternion.identity);
+        Stamp(go,"Kern",star,core,starOffset,Vector3.one*starSize*.42f,Quaternion.Euler(0,0,22f));
         float nose = shot.Kind == (byte)ShotFx.Shotgun ? .28f : shot.Kind == (byte)ShotFx.Rocket ? .40f : .22f;
         Streak(go,flash,nose,shot.Kind == (byte)ShotFx.Shotgun ? .09f : .055f);
         if (shot.Kind == (byte)ShotFx.Shotgun)
@@ -109,13 +116,14 @@ sealed class WoodlandShots
         glow.shadows = LightShadows.None;
         bursts.Add(new Burst {
             Root = go, Glow = glow, Born = Time.unscaledTime,
-            Life = heavy ? .14f : .12f, Size = size, Power = glow.intensity, Billboard = true
+            Life = heavy ? .14f : .12f, Size = size, Power = glow.intensity, Billboard = true,
+            Muzzle = muzzle, FollowMuzzle = true, Roll = roll
         });
 
         var haze = new GameObject("Muzzle smoke").transform;
         haze.SetParent(root,false);
-        haze.position = shot.From+aim*.06f;
-        haze.rotation = Quaternion.LookRotation(aim);
+        haze.position = muzzle.position+aim*.06f;
+        haze.rotation = muzzle.rotation;
         int puffs = shot.Kind == (byte)ShotFx.Rocket ? 4 : 2;
         for (int i=0; i<puffs; i++)
             Stamp(haze,"Rauch",puff,smoke,new Vector3((i%2==0 ? -.02f : .025f),.02f,.04f+i*.05f),
@@ -153,12 +161,14 @@ sealed class WoodlandShots
         {
             var burst = bursts[i];
             float t = (Time.unscaledTime-burst.Born)/burst.Life;
-            if (!burst.Root || t >= 1)
+            if (!burst.Root || t >= 1 || (burst.FollowMuzzle && (!burst.Muzzle || !burst.Muzzle.gameObject.activeInHierarchy)))
             {
                 if (burst.Root) Object.Destroy(burst.Root.gameObject);
                 bursts.RemoveAt(i);
                 continue;
             }
+            if (burst.FollowMuzzle)
+                burst.Root.SetPositionAndRotation(burst.Muzzle.position,burst.Muzzle.rotation*Quaternion.Euler(0,0,burst.Roll));
             float fade = 1-t;
             if (burst.Billboard && cam)
             {

@@ -83,6 +83,7 @@ public static class WoodlandWire
         public ItemStack Received, Extra;
         public Item Crafting;
         public float SecondsLeft, FuelLeft, CookLeft;
+        public float LootCastDuration, LootCastLeft;
         public SiteKind Station;
         public byte Lit;
     }
@@ -119,7 +120,9 @@ public static class WoodlandWire
     {
         public int Id;
         public Vector3 From, To;
-        public byte Hit, Kind, Mode;
+        // Reuse the previously unused Hit byte without changing the wire layout.
+        // Shooter is player slot + 1; zero denotes a legacy/unknown shooter.
+        public byte Shooter, Kind, Mode;
     }
 
     public struct TargetState : INetworkSerializeByMemcpy

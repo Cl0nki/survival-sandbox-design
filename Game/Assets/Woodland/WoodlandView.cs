@@ -34,6 +34,9 @@ public sealed class WoodlandView
         public float Received;
         public CapsuleCollider Hit;
 
+        public Transform MuzzleFor(byte kind) =>
+            Figure.gameObject.activeInHierarchy && State.Dead==0 ? firearm.MuzzleFor(kind) : null;
+
         public Survivor(int slot, bool own)
         {
             Slot = slot;
@@ -188,12 +191,14 @@ public sealed class WoodlandView
                     model.transform.localPosition = rest+
                         Figure.InverseTransformDirection(WoodlandSight.LeanShift(State.Aim,State.Lean))*.55f;
                 Figure.localScale = State.Crouch != 0 && (motion == null || !motion.HasCrouch) ? new Vector3(1,.68f,1) : Vector3.one;
+                float stride = motion != null ? motion.StridePhase : Time.time;
                 if (carriesFirearm && equipped)
-                    firearm.Apply(State.Pitch,State.Swing/255f,own ? localAiming : State.FirearmAiming,travel,State.Crouch != 0);
+                    firearm.Apply(State.Pitch,State.Swing/255f,own ? localAiming : State.FirearmAiming,travel,State.Crouch != 0,stride);
                 else if (carriesBow && equipped)
-                    firearm.ApplyBow(State.Pitch,State.Draw/255f,State.Nocked != 0,travel);
+                    firearm.ApplyBow(State.Pitch,State.Draw/255f,State.Nocked != 0,travel,stride);
                 else if (carriesTool && equipped)
-                    firearm.ApplyTool(toolPhase,travel,State.Crouch != 0);
+                    firearm.ApplyTool(toolPhase,travel,State.Crouch != 0,stride);
+                else if (equipped) firearm.ApplyHandheld();
                 ShowGore(gathering,false);
             }
             bool lit = State.Equipped == Item.Torch;
@@ -286,6 +291,7 @@ public sealed class WoodlandView
     readonly WoodlandWorld world;
     readonly Survivor[] actors;
     readonly Survivor self;
+    readonly List<(ShotState Shot,float Received)> pendingShots = new();
     readonly Light sun;
     readonly Texture2D combat;
     public readonly OrbitDrag Drag = new();
@@ -434,9 +440,48 @@ public sealed class WoodlandView
         gathering?.Animate();
     }
 
+    public void QueueShot(ShotState shot)
+    {
+        if (shot.Kind is (byte)ShotFx.Throw or (byte)ShotFx.Blast) return;
+        if (pendingShots.Count>=64) pendingShots.RemoveAt(0);
+        pendingShots.Add((shot,Time.unscaledTime));
+    }
+
+    void FlushShots(WoodlandFauna fauna)
+    {
+        if (fauna==null) { pendingShots.Clear(); return; }
+        for (int i=pendingShots.Count-1;i>=0;i--)
+        {
+            var (shot,received)=pendingShots[i];
+            Transform muzzle=null;
+            int slot=shot.Shooter-1;
+            if (slot>=0 && slot<actors.Length) muzzle=actors[slot].MuzzleFor(shot.Kind);
+            else if (shot.Shooter==0)
+            {
+                // Older servers did not identify the shooter. Only use a
+                // nearby, visible actor carrying the matching firearm type.
+                float best=1.5f*1.5f;
+                foreach (var actor in actors)
+                {
+                    var candidate=actor.MuzzleFor(shot.Kind);
+                    if (!candidate) continue;
+                    var state=actor.State;
+                    float d=(WoodlandGun.Muzzle(state.Position,state.Aim,state.Pitch,state.Lean,state.Crouch!=0)-shot.From).sqrMagnitude;
+                    if (d>=best) continue;
+                    best=d; muzzle=candidate;
+                }
+            }
+            if (muzzle) fauna.Accept(shot,muzzle);
+            // Equipment and pose messages may arrive after the shot. Never
+            // substitute the server origin (which can lie inside the hands).
+            if (muzzle || Time.unscaledTime-received>.15f) pendingShots.RemoveAt(i);
+        }
+    }
+
     internal Intent Update(WoodlandBagUI bag, WoodlandGathering gathering, WoodlandFauna fauna, bool interactive)
     {
         AnimateActors(gathering,bag?.Build.Sites.Values);
+        FlushShots(fauna);
         fauna?.Animate();
         bag.Update(interactive,self.Figure.position,yaw);
         bag.Hud.SetAmmo(bag.State,self.State);
@@ -492,7 +537,7 @@ public sealed class WoodlandView
                     WoodlandAudio.Current?.Play(WoodlandArms.Held(held) < .5f ? "PistolReload" : "RifleReload");
                     bag.Request(BagAction.Reload);
                 }
-                input.Fire = (byte)(WoodlandArms.Automatic(held) && combatReady && WoodlandBinds.Held(WoodlandAction.Fire) &&
+                input.Fire = (byte)(combatReady && WoodlandArms.ContinuousFire(held,WoodlandBinds.Held(WoodlandAction.Fire)) &&
                     !bag.Overlay.BlocksPointer ? 1 : 0);
             }
             aim = WoodlandSight.Turn(aim,wantAim,Time.deltaTime);

@@ -18,6 +18,7 @@ public sealed class WoodlandServer
         public bool InfiniteStamina;
         public byte MoveMultiplier = 1;
         public WoodlandToolSwing ToolSwing;
+        public WoodlandLootCast LootCast;
         public double NockAt;
         public Vitals LastVitals;
         public double NextSpike, NextGore;
@@ -149,6 +150,7 @@ public sealed class WoodlandServer
         Listen<SiteRequest>(net, (from,msg) =>
         {
             if (!players.TryGetValue(from,out var player) || !player.Ready || !player.Life.Alive) return;
+            if (player.LootCast.Active) return;
             var result = Build(player,msg);
             if (result is SiteResult.Paid or SiteResult.Completed or SiteResult.ChestOpened or SiteResult.HearthOpened
                 or SiteResult.FurnaceOpened or SiteResult.BenchOpened or SiteResult.BedSet or SiteResult.Repaired
@@ -166,6 +168,7 @@ public sealed class WoodlandServer
                 return;
             }
             if (!player.Life.Alive) return;
+            if (player.LootCast.Active && msg.Action != BagAction.Close) return;
             if (msg.Action == BagAction.Cheat)
             {
                 if (!local) return;
@@ -295,6 +298,7 @@ public sealed class WoodlandServer
 
     static void CloseChest(Player player)
     {
+        player.LootCast.Cancel();
         player.Chest = 0;
         player.Bag.Edit(BagAction.Close);
     }
@@ -343,19 +347,27 @@ public sealed class WoodlandServer
         return site != null && site.Data.Workbench ? recipes.FindBench(output) : null;
     }
 
-    void Exchange(ulong from, Player player, BagRequest msg)
+    void Exchange(ulong from, Player player, BagRequest msg,uint? paidSlots = null)
     {
         var site = CurrentStation(player);
         BagResult result = BagResult.Gone;
         if (msg.Chest == player.Chest && site != null)
         {
+            if (msg.Action == BagAction.TakeAll && !paidSlots.HasValue && player.Bag[WoodlandInventory.Cursor].Count == 0 &&
+                player.LootCast.Begin(site.Data.Id,WoodlandLootCast.Occupied(site.Chest,site.Hearth,site.Furnace),
+                    sites.OwnClaim(player.Owner,player.Body.transform.position,site.Data.Point),Time.fixedTimeAsDouble))
+            {
+                SendBag(from,player,BagResult.Ok,default);
+                return;
+            }
             var poi = PoiForSite(site.Data.Id);
             var before = poi != null ? site.Chest?.Dump() : null;
             if (msg.Action == BagAction.TakeAll)
             {
-                if (site.Chest != null) result = player.Bag.TakeAll(site.Chest);
-                else if (site.Hearth != null) result = player.Bag.TakeAll(site.Hearth);
-                else if (site.Furnace != null) result = player.Bag.TakeAll(site.Furnace);
+                uint mask = paidSlots ?? uint.MaxValue;
+                if (site.Chest != null) result = player.Bag.TakeAll(site.Chest,mask);
+                else if (site.Hearth != null) result = player.Bag.TakeAll(site.Hearth,mask);
+                else if (site.Furnace != null) result = player.Bag.TakeAll(site.Furnace,mask);
             }
             // Loot sites never accept deposits; respawning cannot erase player storage.
             else if (poi != null && (msg.Action == BagAction.Transfer && msg.Index < WoodlandChest.Start ||
@@ -374,6 +386,22 @@ public sealed class WoodlandServer
         foreach (var (id,other) in players)
             if (id != from && other.Chest == msg.Chest)
                 SendBag(id,other,BagResult.Ok,default);
+    }
+
+    void TickLootCast(ulong id,Player player)
+    {
+        if (!player.LootCast.Active) return;
+        var site = CurrentStation(player);
+        if (site == null || site.Data.Id != player.LootCast.Container)
+        {
+            CloseChest(player);
+            SendBag(id,player,BagResult.TooFar,default);
+            return;
+        }
+        if (!player.LootCast.Ready(Time.fixedTimeAsDouble)) return;
+        uint mask = player.LootCast.Mask;
+        player.LootCast.Cancel();
+        Exchange(id,player,new BagRequest { Action = BagAction.TakeAll, Chest = site.Data.Id },mask);
     }
 
     SiteResult Build(Player player, SiteRequest request)
@@ -491,7 +519,8 @@ public sealed class WoodlandServer
         var furnace = site?.Furnace;
         var state = new BagState { Selected = player.Bag.Selected, Result = result, Received = received,
             Extra = extra, Chest = player.Chest, Bed = sites.ActiveBed(player.Owner),
-            Station = site != null ? site.Data.Kind : SiteKind.None };
+            Station = site != null ? site.Data.Kind : SiteKind.None,
+            LootCastDuration = player.LootCast.Duration, LootCastLeft = player.LootCast.Remaining(Time.fixedTimeAsDouble) };
         if (player.Craft.Current != null)
         {
             state.Crafting = player.Craft.Current.Output;
@@ -751,10 +780,10 @@ public sealed class WoodlandServer
             TickHazards();
         }
         int ready = 0;
-        foreach (var player in players.Values)
+        foreach (var (id,player) in players)
         {
             if (!player.Ready) continue;
-            if (player.Life.Alive) Step(player);
+            if (player.Life.Alive) Step(id,player);
         }
         GorePlayers();
         foreach (var (id,player) in players)
@@ -762,6 +791,7 @@ public sealed class WoodlandServer
             if (!player.Ready) continue;
             if (player.Life.Alive)
             {
+                TickLootCast(id,player);
                 ResolveToolSwing(id,player);
                 if (player.Craft.Complete(player.Bag,Time.fixedTimeAsDouble,out var result,out var made))
                     SendBag(id,player,result,made);
@@ -999,7 +1029,7 @@ public sealed class WoodlandServer
             spec.Fx is ShotFx.Bolt or ShotFx.Mg ? WoodlandRifle.BoarHear : WoodlandGun.BoarHear);
         var shot = new ShotState {
             Id = nextShot++, From = from, To = from+aim*(spec.Fx == ShotFx.Pistol ? 1.15f : 1.55f),
-            Hit = 0, Kind = (byte)spec.Fx, Mode = (byte)spec.Mode
+            Shooter = (byte)(player.Slot+1), Kind = (byte)spec.Fx, Mode = (byte)spec.Mode
         };
         foreach (var (id,other) in players)
             if (other.Ready) Send(net,id,shot);
@@ -1027,7 +1057,7 @@ public sealed class WoodlandServer
         volley.Launch(player.Slot,from,dir);
         if (WoodlandArms.Try(Item.Pistol,out var pistol)) Kick(player,pistol);
         Scare(from,WoodlandGun.ScareRange,WoodlandGun.BoarHear);
-        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*1.15f, Hit = 0, Kind = 0, Mode = (byte)FireMode.Semi };
+        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*1.15f, Shooter = (byte)(player.Slot+1), Kind = 0, Mode = (byte)FireMode.Semi };
         foreach (var (id,other) in players)
             if (other.Ready) Send(net,id,shot);
         return BagResult.Ok;
@@ -1048,7 +1078,7 @@ public sealed class WoodlandServer
         volley.Launch(player.Slot,from,dir,WoodlandRifle.Speed,WoodlandRifle.Damage,WoodlandRifle.Gravity,WoodlandRifle.Life,true);
         if (WoodlandArms.Try(Item.Rifle,out var rifle)) Kick(player,rifle);
         Scare(from,WoodlandRifle.ScareRange,WoodlandRifle.BoarHear);
-        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*1.6f, Hit = 0, Kind = 1, Mode = (byte)FireMode.Bolt };
+        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*1.6f, Shooter = (byte)(player.Slot+1), Kind = 1, Mode = (byte)FireMode.Bolt };
         foreach (var (id,other) in players)
             if (other.Ready) Send(net,id,shot);
         return BagResult.Ok;
@@ -1069,7 +1099,7 @@ public sealed class WoodlandServer
         volley.Launch(player.Slot,from,dir,spec.Speed,spec.Damage,spec.Gravity,spec.Life,
             WoodlandArms.Flight(spec),spec.Blast,charge,spec.Weapon == Item.SmokeGrenade,
             spec.Weapon == Item.StunGrenade,spec.Weapon == Item.Molotov);
-        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*.8f, Hit = 0, Kind = (byte)ShotFx.Throw, Mode = (byte)FireMode.Semi };
+        var shot = new ShotState { Id = nextShot++, From = from, To = from+dir*.8f, Shooter = (byte)(player.Slot+1), Kind = (byte)ShotFx.Throw, Mode = (byte)FireMode.Semi };
         foreach (var (id,other) in players)
             if (other.Ready) Send(net,id,shot);
         return BagResult.Ok;
@@ -1677,7 +1707,7 @@ public sealed class WoodlandServer
         }
     }
 
-    void Step(Player p)
+    void Step(ulong id, Player p)
     {
         float dt = Time.fixedDeltaTime;
         if (Time.realtimeSinceStartup - p.LastInput > .25f)
@@ -1703,8 +1733,13 @@ public sealed class WoodlandServer
             body.center = Vector3.up * (height*.5f);
         }
         bool drawing = p.Draw > .2f || WoodlandArms.Firearm(p.Bag.Equipped) && p.Input.Aiming != 0;
-        if (range && p.Input.Fire != 0 && WoodlandArms.Automatic(p.Bag.Equipped))
+        if (WoodlandArms.ContinuousFire(p.Bag.Equipped,p.Input.Fire != 0))
+        {
+            double reloadBefore = p.Rack.ReloadUntil;
             FireHeld(p);
+            // Automatic reload changes inventory ammunition or magazines.
+            if (p.Rack.ReloadUntil > reloadBefore) SendBag(id,p,BagResult.Ok,default);
+        }
         float speed = WoodlandSight.Pace(crouch,swinging,sprint,p.Lean,drawing);
         if (local) speed *= p.MoveMultiplier;
         var move = Vector2.ClampMagnitude(input.Move,1) * speed;
