@@ -20,6 +20,9 @@ public sealed class WoodlandCheck
     bool survival, finishing, ate, sprinted, respawning, requestedLoot, captured;
     float bothMoved, lootSeen, seenFar;
     int lootId;
+    float dropSeen;
+    bool gatherOk;
+    int siteShift;
     Intent walk;
     public bool NeedNightSkip;
 
@@ -100,7 +103,9 @@ public sealed class WoodlandCheck
             }
             if (dropped != 0)
             {
-                if (slot == 1 && field.Nodes.ContainsKey(dropped))
+                // Keep the berry visible long enough for the other client to record its id.
+                if (dropSeen == 0) dropSeen = Time.unscaledTime;
+                if (slot == 1 && field.Nodes.ContainsKey(dropped) && Time.unscaledTime-dropSeen > .5f)
                     bag.Request(BagAction.Take,dropped);
                 if (slot == 0 || !field.Nodes.ContainsKey(dropped)) phase++;
             }
@@ -257,13 +262,15 @@ public sealed class WoodlandCheck
         Application.Quit();
     }
 
-    ResourceNode Nearest(WoodlandGathering field, Item material, bool loose = false)
+    ResourceNode Nearest(WoodlandGathering field, Item material, bool loose = false,
+        System.Collections.Generic.HashSet<int> skip = null)
     {
         ResourceNode best = default;
         float distance = float.MaxValue;
         foreach (var node in field.Nodes.Values)
         {
             if (node.Yield.Kind != material) continue;
+            if (skip != null && skip.Contains(node.Id)) continue;
             if (!loose && material is Item.Wood or Item.Stone)
             {
                 if (node.Tool == Item.None) continue;
@@ -278,6 +285,9 @@ public sealed class WoodlandCheck
             {
                 if (obstacle.Tool == Item.None || obstacle.Id == node.Id ||
                     WoodlandRoots.IsRoot(obstacle.Id) || WoodlandSaplings.IsSapling(obstacle.Id)) continue;
+                // A rock beside the trunk steals the axe swing.
+                if (material == Item.Wood && obstacle.Tool == Item.Pick &&
+                    (obstacle.Position-node.Position).sqrMagnitude < 2.4f*2.4f) { blocked = true; break; }
                 var delta = obstacle.Position-position;
                 delta.y = 0;
                 float along = Vector3.Dot(delta,path.normalized);
@@ -371,13 +381,18 @@ public sealed class WoodlandCheck
             if (root.Id == 0) throw new System.InvalidOperationException("No reachable root");
             yield return Approach(root);
             int before = Count(bag.State,Item.Wood);
-            walk.Aim = Mathf.Atan2(root.Position.x-position.x,root.Position.z-position.z)*Mathf.Rad2Deg;
             walk.Sprint = 0;
-            bag.Request(BagAction.Swing);
-            float until = Time.unscaledTime+4;
+            float until = Time.unscaledTime+6;
+            float nextSwing = 0;
             while (Count(bag.State,Item.Wood) == before || field.Nodes.ContainsKey(root.Id))
             {
+                walk.Aim = Mathf.Atan2(root.Position.x-position.x,root.Position.z-position.z)*Mathf.Rad2Deg;
                 if (Time.unscaledTime > until) throw new System.InvalidOperationException("Root harvest failed");
+                if (Time.unscaledTime >= nextSwing)
+                {
+                    bag.Request(BagAction.Swing);
+                    nextSwing = Time.unscaledTime+WoodlandInventory.StrikeInterval+.05f;
+                }
                 yield return null;
             }
             if (Count(bag.State,Item.Wood) != before+1)
@@ -402,13 +417,18 @@ public sealed class WoodlandCheck
             int fibre = Count(bag.State,Item.Fibre), branch = Count(bag.State,Item.Branch);
             for (int i=1; i<=WoodlandSaplings.Hits; i++)
             {
-                walk.Aim = Mathf.Atan2(tree.Position.x-position.x,tree.Position.z-position.z)*Mathf.Rad2Deg;
                 walk.Sprint = 0;
-                bag.Request(BagAction.Swing);
-                float until = Time.unscaledTime+4;
+                float until = Time.unscaledTime+6;
+                float nextSwing = 0;
                 while (Count(bag.State,Item.Fibre) == fibre+i-1)
                 {
+                    walk.Aim = Mathf.Atan2(tree.Position.x-position.x,tree.Position.z-position.z)*Mathf.Rad2Deg;
                     if (Time.unscaledTime > until) throw new System.InvalidOperationException("Sapling harvest failed");
+                    if (Time.unscaledTime >= nextSwing)
+                    {
+                        bag.Request(BagAction.Swing);
+                        nextSwing = Time.unscaledTime+WoodlandInventory.StrikeInterval+.05f;
+                    }
                     yield return null;
                 }
                 if (Count(bag.State,Item.Fibre) != fibre+i || Count(bag.State,Item.Branch) != branch+i)
@@ -420,38 +440,59 @@ public sealed class WoodlandCheck
             Debug.Log($"SAPLING {tree.Id} fibre=2 branch=2");
         }
 
-        IEnumerator Gather(Item tool, Item material, int hits)
+        IEnumerator Gather(Item tool, Item material, int hits,
+            System.Collections.Generic.HashSet<int> skip = null)
         {
+            gatherOk = false;
             yield return Scan();
             int index = 0;
             while (bag.State.Slots[index].Kind != tool) index++;
             bag.Request(BagAction.Swap,index,3);
             bag.Request(BagAction.Select,0,3);
             while (bag.State.Slots[bag.State.Selected].Kind != tool) yield return null;
-            var node = Nearest(field,material);
+            var node = Nearest(field,material,false,skip);
             yield return Approach(node);
             for (int i=1; i<=hits; i++)
             {
                 int before = Count(bag.State,material);
-                walk.Aim = Mathf.Atan2(node.Position.x-position.x,node.Position.z-position.z)*Mathf.Rad2Deg;
-                walk.Sprint = 0;
-                float until = Time.unscaledTime+6;
-                float nextSwing = 0;
-                while (Count(bag.State,material) == before)
+                bool struck = false;
+                for (int attempt=0; attempt<3 && !struck; attempt++)
                 {
-                    if (Time.unscaledTime > until)
-                        throw new System.InvalidOperationException($"Harvest failed {material} {node.Id} at {position} looking {walk.Aim:F0}");
-                    if (Time.unscaledTime >= nextSwing)
+                    if (attempt > 0)
                     {
-                        bag.Request(BagAction.Swing);
-                        nextSwing = Time.unscaledTime+WoodlandInventory.StrikeInterval+.05f;
+                        Vector3 delta = node.Position-position;
+                        var side = new Vector2(-delta.z,delta.x).normalized*(attempt == 1 ? 1.2f : -1.2f);
+                        yield return WalkTo(new Vector2(position.x,position.z)+side);
+                        yield return Approach(node);
                     }
-                    yield return null;
+                    walk.Sprint = 0;
+                    float until = Time.unscaledTime+6;
+                    float nextSwing = 0;
+                    while (Count(bag.State,material) == before)
+                    {
+                        walk.Aim = Mathf.Atan2(node.Position.x-position.x,node.Position.z-position.z)*Mathf.Rad2Deg;
+                        if (Time.unscaledTime > until) break;
+                        if (Time.unscaledTime >= nextSwing)
+                        {
+                            bag.Request(BagAction.Swing);
+                            nextSwing = Time.unscaledTime+WoodlandInventory.StrikeInterval+.05f;
+                        }
+                        yield return null;
+                    }
+                    struck = Count(bag.State,material) != before;
+                }
+                if (!struck)
+                {
+                    if (skip == null)
+                        throw new System.InvalidOperationException($"Harvest failed {material} {node.Id} at {position} looking {walk.Aim:F0}");
+                    skip.Add(node.Id);
+                    yield break;
                 }
                 if (Count(bag.State,material) != before+1) throw new System.InvalidOperationException("Wrong yield");
                 yield return new WaitForSeconds(WoodlandInventory.StrikeInterval+.05f);
                 if (field.Nodes.ContainsKey(node.Id) != (i<hits)) throw new System.InvalidOperationException("Wrong depletion");
             }
+            gatherOk = true;
         }
 
         while (Count(bag.State,Item.Stone) < 4)
@@ -481,16 +522,24 @@ public sealed class WoodlandCheck
         Debug.Log("TOOLS moving=1 stone=1 wood=6 tools=3");
         // Return along the same clear paths after gathering the cabin timber.
         var route = new System.Collections.Generic.Stack<Vector3>();
-        for (int i=0; i<13; i++)
+        var skip = new System.Collections.Generic.HashSet<int>();
+        for (int trip=0; trip<2; trip++)
         {
-            route.Push(position);
-            yield return Gather(Item.Axe,Item.Wood,5);
+            int trees = trip == 0 ? 13 : 10;
+            for (int i=0; i<trees; i++)
+            {
+                route.Push(position);
+                yield return Gather(Item.Axe,Item.Wood,5,skip);
+                if (!gatherOk) i--;
+            }
+            while (route.Count > 0)
+            {
+                var waypoint = route.Pop();
+                yield return WalkTo(new Vector2(waypoint.x,waypoint.z));
+            }
         }
-        while (route.Count > 0)
-        {
-            var waypoint = route.Pop();
-            yield return WalkTo(new Vector2(waypoint.x,waypoint.z));
-        }
+        if (Count(bag.State,Item.Wood) < 121)
+            throw new System.InvalidOperationException("Not enough cabin timber");
         yield return Gather(Item.Pick,Item.Stone,4);
         yield return Camp(bag,field);
     }
@@ -542,33 +591,47 @@ public sealed class WoodlandCheck
         SiteRequest Pay(int id) => new() { Action = SiteAction.Pay, Id = id };
         SiteRequest Use(int id) => new() { Action = SiteAction.Use, Id = id };
         SiteRequest Edit(int id, SiteAction action) => new() { Action = action, Id = id };
-        SiteRequest door = new() { Action = SiteAction.Toggle, Id = 10 };
         const int first = WoodlandChest.Start;
+        // POI chests and wrecks occupy the first site ids, so player builds start after them.
+        float untilSites = Time.unscaledTime+5;
+        while (siteShift == 0 && Time.unscaledTime < untilSites)
+        {
+            foreach (var site in build.Sites.Values)
+                if (site.Data.Kind is SiteKind.Chest or SiteKind.RobotWreck)
+                    siteShift = Mathf.Max(siteShift, site.Data.Id);
+            if (siteShift > 0) break;
+            yield return null;
+        }
+        int flagId = 1+siteShift, rivalId = 2+siteShift, fireId = 3+siteShift;
+        int glassId = 13+siteShift, barsId = 14+siteShift, doorId = 15+siteShift;
+        int barrelId = 27+siteShift, stairId = 28+siteShift, upperId = 29+siteShift;
+        int bedId = 30+siteShift, porchId = 31+siteShift;
+        SiteRequest door = new() { Action = SiteAction.Toggle, Id = doorId };
 
         if (slot == 0)
         {
             yield return WalkTo(flag+Vector2.up*3.5f);
-            while (!build.Sites.ContainsKey(1) || build.Sites[1].Data.Complete) yield return null;
+            while (!build.Sites.ContainsKey(flagId) || build.Sites[flagId].Data.Complete) yield return null;
             yield return Capture(shot+".blueprint.png");
-            yield return Expect(Pay(1),SiteResult.NotOwner);
-            yield return Expect(new SiteRequest { Action = SiteAction.Cancel, Id = 1 },SiteResult.NotOwner);
+            yield return Expect(Pay(flagId),SiteResult.NotOwner);
+            yield return Expect(new SiteRequest { Action = SiteAction.Cancel, Id = flagId },SiteResult.NotOwner);
             yield return Expect(Place(SiteKind.Flag,rival),SiteResult.Planned);
-            while (!build.Sites[1].Data.Complete || build.Sites.ContainsKey(2)) yield return null;
-            if (build.Sites[1].Owner != 0 || build.Reply != SiteResult.Refunded)
+            while (!build.Sites[flagId].Data.Complete || build.Sites.ContainsKey(rivalId)) yield return null;
+            if (build.Sites[flagId].Owner != 0 || build.Reply != SiteResult.Refunded)
                 throw new System.InvalidOperationException("Wrong claim recipient");
             yield return Capture(shot+".flag.png");
             yield return Expect(Place(SiteKind.BonfireA,flag+Vector2.up*5),SiteResult.Outside);
             yield return Expect(Place(SiteKind.Flag,rival),SiteResult.Conflict);
-            while (!build.Sites.ContainsKey(3) || !build.Sites[3].Data.Complete) yield return null;
-            if (build.Sites[3].Owner != 0) throw new System.InvalidOperationException("Foreign fire ownership");
+            while (!build.Sites.ContainsKey(fireId) || !build.Sites[fireId].Data.Complete) yield return null;
+            if (build.Sites[fireId].Owner != 0) throw new System.InvalidOperationException("Foreign fire ownership");
             yield return WalkTo(flag+new Vector2(-1.3f,3.5f));
-            while (build.Sites[1].Data.Room == 0 || !build.Sites.ContainsKey(10) ||
-                build.Sites[10].Data.Wall != WallState.Door) yield return null;
-            if (build.Sites[8].Data.Wall != WallState.Glass || build.Sites[9].Data.Wall != WallState.Bars)
+            while (build.Sites[flagId].Data.Room == 0 || !build.Sites.ContainsKey(doorId) ||
+                build.Sites[doorId].Data.Wall != WallState.Door) yield return null;
+            if (build.Sites[glassId].Data.Wall != WallState.Glass || build.Sites[barsId].Data.Wall != WallState.Bars)
                 throw new System.InvalidOperationException("Missing window inserts on peer");
-            yield return Expect(Edit(10,SiteAction.RemoveInsert),SiteResult.NotOwner);
+            yield return Expect(Edit(doorId,SiteAction.RemoveInsert),SiteResult.NotOwner);
             Debug.Log("WALL guest=glass+bars remove=denied");
-            yield return Expect(new SiteRequest { Action = SiteAction.Toggle, Id = 10 },SiteResult.NotOwner);
+            yield return Expect(new SiteRequest { Action = SiteAction.Toggle, Id = doorId },SiteResult.NotOwner);
             yield return new WaitForSeconds(.35f);
             yield return Capture(shot+".camp.png");
             // Inspect corner joints from either side of a diagonal, at close zoom.
@@ -579,21 +642,23 @@ public sealed class WoodlandCheck
                 yield return Capture(shot+$".corner-{angle}.png");
             }
             Debug.Log("HOUSE slot=0 denied=door");
-            while (!build.Sites.ContainsKey(15) || !build.Sites[15].Data.Complete) yield return null;
+            while (!build.Sites.ContainsKey(barrelId) || !build.Sites[barrelId].Data.Complete) yield return null;
             yield return WalkTo(flag+Vector2.up*2.65f);
-            yield return Expect(Use(15),SiteResult.Obstructed);
+            yield return Expect(Use(barrelId),SiteResult.Obstructed);
             if (bag.State.Chest != 0 || bag.State.Slots.Length != first)
                 throw new System.InvalidOperationException("Private contents visible through door");
-            while (build.Sites[10].Data.Open == 0) yield return null;
+            while (build.Sites[doorId].Data.Open == 0) yield return null;
             // The west-tile chest sits off the doorway, so the guest walks the north corridor inside.
             yield return WalkTo(flag+Vector2.up*1.1f);
             yield return WalkTo(flag+new Vector2(0f,1.45f));
             yield return WalkTo(flag+new Vector2(-2.05f,1.45f));
-            yield return Expect(Use(15),SiteResult.ChestOpened);
-            if (bag.State.Chest != 15 || bag.State.Slots[first].Kind != Item.Stone)
+            yield return WalkTo(flag+new Vector2(-2.7f,.7f));
+            yield return Expect(Use(barrelId),SiteResult.ChestOpened);
+            if (bag.State.Chest != barrelId || bag.State.Slots[first].Kind != Item.Stone)
                 throw new System.InvalidOperationException("Missing public chest contents");
             bag.Request(BagAction.Transfer,first);
             while (Count(bag.State,Item.Stone) != 5) yield return null;
+            yield return WalkTo(flag+new Vector2(-2.05f,1.45f));
             yield return WalkTo(flag+new Vector2(0f,1.45f));
             yield return WalkTo(flag+Vector2.up*1.1f);
             yield return WalkTo(flag+Vector2.up*2.65f);
@@ -602,7 +667,7 @@ public sealed class WoodlandCheck
             // Look along the outside of the stairwell with a second wall above it.
             yield return WalkTo(flag+new Vector2(-3.4f,3.2f));
             view.SetOrbit(115,WoodlandSight.MinZoom);
-            while (!build.Sites.ContainsKey(17) || !build.Sites[17].Data.Complete) yield return null;
+            while (!build.Sites.ContainsKey(upperId) || !build.Sites[upperId].Data.Complete) yield return null;
             yield return Capture(shot+".stair-wall.png");
         }
         else
@@ -623,8 +688,8 @@ public sealed class WoodlandCheck
             walk.Move = Vector2.zero;
             if ((position-parked).sqrMagnitude < .04f)
                 throw new System.InvalidOperationException("Flag was not placed while moving");
-            while (!build.Sites.ContainsKey(1)) yield return null;
-            if (build.Sites[1].Data.Complete || Count(bag.State,Item.Wood) != 71)
+            while (!build.Sites.ContainsKey(flagId)) yield return null;
+            if (build.Sites[flagId].Data.Complete || Count(bag.State,Item.Wood) != 121)
                 throw new System.InvalidOperationException("Planning spent resources");
             if (!build.HoldsFlag || build.OfferCount != 10)
                 throw new System.InvalidOperationException("Flag stayed on the build menu");
@@ -638,7 +703,7 @@ public sealed class WoodlandCheck
                     throw new System.InvalidOperationException("Missing Rohbau after the flag");
             }
             build.SetOpen(true);
-            while (!build.Sites.ContainsKey(2)) yield return null;
+            while (!build.Sites.ContainsKey(rivalId)) yield return null;
             if (Count(bag.State,Item.Fibre) < 3)
             {
                 ResourceNode fibre = default;
@@ -662,22 +727,22 @@ public sealed class WoodlandCheck
             parked = position;
             walk.Move = Vector2.left;
             yield return new WaitForSeconds(.15f);
-            yield return Expect(Pay(1),SiteResult.Completed);
+            yield return Expect(Pay(flagId),SiteResult.Completed);
             walk.Move = Vector2.zero;
             if ((position-parked).sqrMagnitude < .01f)
                 throw new System.InvalidOperationException("Payment did not happen while moving");
-            while (!build.Sites[1].Data.Complete || build.Sites.ContainsKey(2)) yield return null;
+            while (!build.Sites[flagId].Data.Complete || build.Sites.ContainsKey(rivalId)) yield return null;
             yield return new WaitForSeconds(.4f);
             foreach (var node in field.Nodes.Values)
-                if (node.Tool == Item.None && node.Loot == 0 && build.Sites[1].Data.Covers(node.Position))
+                if (node.Tool == Item.None && node.Loot == 0 && build.Sites[flagId].Data.Covers(node.Position))
                     throw new System.InvalidOperationException("Find stayed under the finished foundation");
             Debug.Log("COVER flag=clear");
             yield return WalkTo(center+Vector2.right*2);
             yield return Expect(Place(SiteKind.BonfireA,fire),SiteResult.Planned);
-            while (!build.Sites.ContainsKey(3)) yield return null;
-            yield return Expect(Pay(3),SiteResult.Completed);
-            while (!build.Sites[3].Data.Complete) yield return null;
-            if (build.Sites[1].Owner != 1 || Count(bag.State,Item.Wood) != 61 || Count(bag.State,Item.Stone) != 5)
+            while (!build.Sites.ContainsKey(fireId)) yield return null;
+            yield return Expect(Pay(fireId),SiteResult.Completed);
+            while (!build.Sites[fireId].Data.Complete) yield return null;
+            if (build.Sites[flagId].Owner != 1 || Count(bag.State,Item.Wood) != 111 || Count(bag.State,Item.Stone) != 5)
                 throw new System.InvalidOperationException("Wrong camp material balance");
             IEnumerator CollectFibre(float x)
             {
@@ -699,7 +764,7 @@ public sealed class WoodlandCheck
                 yield return WalkTo(point);
                 yield return Expect(Place(SiteKind.Floor,point),SiteResult.Planned);
                 while (!build.Sites.ContainsKey(id)) yield return null;
-                if (build.Sites[1].Data.Room != 0) throw new System.InvalidOperationException("Premature roof");
+                if (build.Sites[flagId].Data.Room != 0) throw new System.InvalidOperationException("Premature roof");
                 yield return Expect(Pay(id),SiteResult.Completed);
                 while (!build.Sites[id].Data.Complete) yield return null;
             }
@@ -707,58 +772,62 @@ public sealed class WoodlandCheck
             {
                 yield return Expect(Place(kind,point),SiteResult.Planned);
                 while (!build.Sites.ContainsKey(id)) yield return null;
-                if (build.Sites[1].Data.Room != 0) throw new System.InvalidOperationException("Premature roof");
+                if (build.Sites[flagId].Data.Room != 0) throw new System.InvalidOperationException("Premature roof");
                 yield return Expect(Pay(id),SiteResult.Completed);
                 while (!build.Sites[id].Data.Complete) yield return null;
             }
-            yield return Floor(4,flag+Vector2.left*4);
-            yield return Floor(5,flag+Vector2.down*4);
-            yield return Floor(6,flag+new Vector2(-4f,-4f));
-            yield return WalkTo(center+Vector2.down*3.2f);
-            yield return Part(7,SiteKind.Wall,flag+Vector2.down*6);
-            yield return WalkTo(center+Vector2.left*7.2f);
-            yield return WalkTo(flag+Vector2.left*7.2f);
-            yield return Part(8,SiteKind.Wall,flag+Vector2.left*6);
-            yield return Expect(Edit(8,SiteAction.FitGlass),SiteResult.NeedWindow);
-            yield return Expect(Place(SiteKind.WallWindow,flag+Vector2.left*6),SiteResult.WallChanged);
-            while (build.Sites[8].Data.Wall != WallState.Window) yield return null;
-            yield return Expect(Edit(8,SiteAction.FitGlass),SiteResult.WallChanged);
-            yield return WalkTo(flag+Vector2.left*7.2f);
-            yield return WalkTo(center+Vector2.left*7.2f);
-            yield return WalkTo(center+new Vector2(2.85f,-3.4f));
-            yield return WalkTo(flag+new Vector2(2.85f,-4f));
-            yield return WalkTo(flag+Vector2.right*2.85f);
-            yield return Expect(Place(SiteKind.WallWindow,flag+Vector2.right*2),SiteResult.Planned);
-            while (!build.Sites.ContainsKey(9)) yield return null;
-            if (build.Sites[1].Data.Room != 0) throw new System.InvalidOperationException("Premature roof");
-            yield return Expect(Pay(9),SiteResult.Completed);
-            while (!build.Sites[9].Data.Complete) yield return null;
-            if (build.Sites[9].Data.Wall != WallState.Window)
+            float tile = WoodlandGrid.Size, outer = WoodlandGrid.LegacySize/2;
+            int next = 4+siteShift;
+            foreach (var cell in new[] {
+                new Vector2(tile,0), new Vector2(-tile,0), new Vector2(0,tile), new Vector2(0,-tile),
+                new Vector2(tile,tile), new Vector2(tile,-tile), new Vector2(-tile,tile), new Vector2(-tile,-tile),
+                new Vector2(-2*tile,0) })
+            {
+                yield return WalkTo(flag+cell);
+                yield return Floor(next++,flag+cell);
+            }
+            yield return WalkTo(flag+Vector2.left*(2*tile+1.1f));
+            yield return Part(next,SiteKind.Wall,flag+Vector2.left*(2*tile+WoodlandGrid.Half));
+            int glass = next++;
+            yield return Expect(Edit(glass,SiteAction.FitGlass),SiteResult.NeedWindow);
+            yield return Expect(Place(SiteKind.WallWindow,flag+Vector2.left*(2*tile+WoodlandGrid.Half)),SiteResult.WallChanged);
+            while (build.Sites[glass].Data.Wall != WallState.Window) yield return null;
+            yield return Expect(Edit(glass,SiteAction.FitGlass),SiteResult.WallChanged);
+            yield return WalkTo(flag+Vector2.right*(outer+.85f));
+            yield return Expect(Place(SiteKind.WallWindow,flag+Vector2.right*outer),SiteResult.Planned);
+            int bars = next++;
+            while (!build.Sites.ContainsKey(bars)) yield return null;
+            if (build.Sites[flagId].Data.Room != 0) throw new System.InvalidOperationException("Premature roof");
+            yield return Expect(Pay(bars),SiteResult.Completed);
+            while (!build.Sites[bars].Data.Complete) yield return null;
+            if (build.Sites[bars].Data.Wall != WallState.Window)
                 throw new System.InvalidOperationException("Window wall missing its opening");
-            yield return Expect(Edit(9,SiteAction.FitBars),SiteResult.WallChanged);
-            yield return WalkTo(flag+new Vector2(2.85f,3.5f));
-            yield return WalkTo(flag+new Vector2(1.1f,3.5f));
-            yield return Part(10,SiteKind.Wall,flag+Vector2.up*2);
-            yield return WalkTo(flag+new Vector2(-4f,3.4f));
-            yield return Part(11,SiteKind.Wall,flag+new Vector2(-4f,2f));
-            yield return WalkTo(flag+new Vector2(-7.2f,-4f));
-            yield return Part(12,SiteKind.Wall,flag+new Vector2(-6f,-4f));
-            yield return WalkTo(flag+new Vector2(-4f,-7.2f));
-            yield return Part(13,SiteKind.Wall,flag+new Vector2(-4f,-6f));
-            yield return WalkTo(flag+new Vector2(2.85f,-4f));
-            yield return Part(14,SiteKind.Wall,flag+new Vector2(2f,-4f));
-            while (build.Sites[1].Data.Room == 0) yield return null;
-            if (Count(bag.State,Item.Wood) != 22) throw new System.InvalidOperationException("Building spent wood");
-            yield return WalkTo(flag+new Vector2(1.1f,3.5f));
-            yield return Expect(Place(SiteKind.WallWindow,flag+Vector2.up*2),SiteResult.WallChanged);
-            while (build.Sites[10].Data.Wall != WallState.Window) yield return null;
-            yield return Expect(Edit(10,SiteAction.FitGlass),SiteResult.WallChanged);
-            yield return Expect(Edit(10,SiteAction.RemoveInsert),SiteResult.WallChanged);
-            yield return Expect(Place(SiteKind.Wall,flag+Vector2.up*2),SiteResult.WallChanged);
-            while (build.Sites[10].Data.Wall != WallState.Solid) yield return null;
-            if (Count(bag.State,Item.Wood) != 22) throw new System.InvalidOperationException("Repair spent wood");
-            yield return Expect(Place(SiteKind.WallDoor,flag+Vector2.up*2),SiteResult.WallChanged);
-            while (build.Sites[10].Data.Wall != WallState.Doorway) yield return null;
+            yield return Expect(Edit(bars,SiteAction.FitBars),SiteResult.WallChanged);
+            yield return WalkTo(flag+new Vector2(1.1f,outer+1.5f));
+            yield return Part(next,SiteKind.Wall,flag+Vector2.up*outer);
+            int entry = next++;
+            foreach (var wall in new[] {
+                flag+new Vector2(-tile,outer), flag+new Vector2(tile,outer),
+                flag+new Vector2(-tile,-outer), flag+new Vector2(0,-outer), flag+new Vector2(tile,-outer),
+                flag+new Vector2(outer,tile), flag+new Vector2(outer,-tile),
+                flag+new Vector2(-outer,tile), flag+new Vector2(-outer,-tile),
+                flag+new Vector2(-2*tile,WoodlandGrid.Half), flag+new Vector2(-2*tile,-WoodlandGrid.Half) })
+            {
+                yield return WalkTo(wall+(wall-flag).normalized*.9f);
+                yield return Part(next++,SiteKind.Wall,wall);
+            }
+            while (build.Sites[flagId].Data.Room == 0) yield return null;
+            if (Count(bag.State,Item.Wood) != 24) throw new System.InvalidOperationException("Building spent wood");
+            yield return WalkTo(flag+new Vector2(1.1f,outer+1.5f));
+            yield return Expect(Place(SiteKind.WallWindow,flag+Vector2.up*outer),SiteResult.WallChanged);
+            while (build.Sites[entry].Data.Wall != WallState.Window) yield return null;
+            yield return Expect(Edit(entry,SiteAction.FitGlass),SiteResult.WallChanged);
+            yield return Expect(Edit(entry,SiteAction.RemoveInsert),SiteResult.WallChanged);
+            yield return Expect(Place(SiteKind.Wall,flag+Vector2.up*outer),SiteResult.WallChanged);
+            while (build.Sites[entry].Data.Wall != WallState.Solid) yield return null;
+            if (Count(bag.State,Item.Wood) != 24) throw new System.InvalidOperationException("Repair spent wood");
+            yield return Expect(Place(SiteKind.WallDoor,flag+Vector2.up*outer),SiteResult.WallChanged);
+            while (build.Sites[entry].Data.Wall != WallState.Doorway) yield return null;
             view.SetOrbit(145,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.45f);
             yield return Capture(shot+".categories.png");
@@ -786,29 +855,29 @@ public sealed class WoodlandCheck
             build.Choose(0); // Tür einsetzen
             yield return null;
             yield return Capture(shot+".opening.png");
-            yield return Expect(Edit(10,SiteAction.FitDoor),SiteResult.WallChanged);
+            yield return Expect(Edit(doorId,SiteAction.FitDoor),SiteResult.WallChanged);
             Debug.Log("WALL place=1 replace=1 inserts=3");
             yield return new WaitForSeconds(1);
             yield return Capture(shot+".building.png");
             build.SetOpen(false);
-            yield return Expect(new SiteRequest { Action = SiteAction.Toggle, Id = 10 },SiteResult.Opened);
+            yield return Expect(new SiteRequest { Action = SiteAction.Toggle, Id = doorId },SiteResult.Opened);
             yield return WalkTo(flag+Vector2.up*3.4f);
             yield return WalkTo(flag+Vector2.up*1.1f);
-            yield return Expect(new SiteRequest { Action = SiteAction.Toggle, Id = 10 },SiteResult.Closed);
+            yield return Expect(new SiteRequest { Action = SiteAction.Toggle, Id = doorId },SiteResult.Closed);
             yield return new WaitForSeconds(.4f);
             yield return Capture(shot+".inside.png");
-            Debug.Log("HOUSE slot=1 wood=22 roof=free door=passed");
+            Debug.Log("HOUSE slot=1 wood=24 roof=free door=passed");
             // Keep the chest as an unpaid plan on the west tile so the stair field stays clear.
             yield return WalkTo(flag+Vector2.left*3.1f);
             yield return Expect(Place(SiteKind.WoodBarrel,flag+new Vector2(-2.9f,.7f)),SiteResult.Planned);
-            while (!build.Sites.ContainsKey(15)) yield return null;
+            while (!build.Sites.ContainsKey(barrelId)) yield return null;
             yield return WalkTo(flag+new Vector2(.85f,.15f));
             var stair = Place(SiteKind.TurnStair,flag);
             stair.Rotation = 6;
             yield return Expect(stair,SiteResult.Planned);
-            while (!build.Sites.ContainsKey(16)) yield return null;
-            yield return Expect(Pay(16),SiteResult.Completed);
-            float ground = build.Sites[1].Data.Point.y;
+            while (!build.Sites.ContainsKey(stairId)) yield return null;
+            yield return Expect(Pay(stairId),SiteResult.Completed);
+            float ground = build.Sites[flagId].Data.Point.y;
             view.SetOrbit(135,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.4f);
             yield return Capture(shot+".stairs.png");
@@ -826,16 +895,16 @@ public sealed class WoodlandCheck
             yield return WalkTo(flag+new Vector2(-.1f,1.48f));
             yield return WalkTo(flag+new Vector2(-.1f,.25f));
             yield return Expect(Place(SiteKind.Wall,flag+Vector2.left*2),SiteResult.Planned);
-            while (!build.Sites.ContainsKey(17)) yield return null;
-            yield return Expect(Pay(17),SiteResult.Completed);
-            if (build.Sites[17].Data.Level != 1) throw new System.InvalidOperationException("Wall on wrong floor");
+            while (!build.Sites.ContainsKey(upperId)) yield return null;
+            yield return Expect(Pay(upperId),SiteResult.Completed);
+            if (build.Sites[upperId].Data.Level != 1) throw new System.InvalidOperationException("Wall on wrong floor");
             var bed = flag+new Vector2(1.12f,.56f);
             yield return Expect(Place(SiteKind.Bed,bed),SiteResult.Planned);
-            while (!build.Sites.ContainsKey(18)) yield return null;
-            yield return Expect(Pay(18),SiteResult.Completed);
-            if (bag.State.Bed != 18 || Count(bag.State,Item.Wood) != 12)
+            while (!build.Sites.ContainsKey(bedId)) yield return null;
+            yield return Expect(Pay(bedId),SiteResult.Completed);
+            if (bag.State.Bed != bedId || Count(bag.State,Item.Wood) != 13)
                 throw new System.InvalidOperationException("Wrong furnishing balance or active bed");
-            var spawn = build.Sites[18].Data.Point;
+            var spawn = build.Sites[bedId].Data.Point;
             view.SetOrbit(15,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.4f);
             yield return Capture(shot+".upper.png");
@@ -849,11 +918,11 @@ public sealed class WoodlandCheck
             yield return WalkTo(flag+new Vector2(1.5f,1.45f));
             yield return WalkTo(flag+new Vector2(-2.4f,1.45f));
             yield return WalkTo(flag+new Vector2(-2.9f,.7f));
-            yield return Expect(Pay(15),SiteResult.Completed);
+            yield return Expect(Pay(barrelId),SiteResult.Completed);
             view.SetOrbit(0,WoodlandSight.MinZoom);
             yield return new WaitForSeconds(.5f);
             yield return Capture(shot+".furnished.png");
-            yield return Expect(Use(15),SiteResult.ChestOpened);
+            yield return Expect(Use(barrelId),SiteResult.ChestOpened);
             for (int i=0; i<WoodlandInventory.Size; i++)
                 if (bag.State.Slots[i].Kind == Item.Stone) bag.Request(BagAction.Transfer,i);
             while (bag.State.Slots[first].Kind != Item.Stone) yield return null;
@@ -944,9 +1013,9 @@ public sealed class WoodlandCheck
                 if (Time.unscaledTime > untilLoot) throw new System.InvalidOperationException("Death bag stayed after bed respawn");
                 yield return null;
             }
-            if (build.Sites[10].Data.Open == 0)
+            if (build.Sites[doorId].Data.Open == 0)
             {
-                var toward = build.Sites[10].Data.Point-position;
+                var toward = build.Sites[doorId].Data.Point-position;
                 walk.Aim = Mathf.Atan2(toward.x,toward.z)*Mathf.Rad2Deg;
                 yield return Expect(door,SiteResult.Opened);
             }
@@ -956,9 +1025,9 @@ public sealed class WoodlandCheck
             yield return WalkTo(flag+Vector2.up*1.1f);
             yield return WalkTo(flag+Vector2.up*3.4f);
             // The first entry was from bare ground. Now put a floor on both sides of the door.
-            yield return Expect(Place(SiteKind.Floor,flag+Vector2.up*4),SiteResult.Planned);
-            while (!build.Sites.ContainsKey(19)) yield return null;
-            yield return Expect(Pay(19),SiteResult.Completed);
+            yield return Expect(Place(SiteKind.Floor,flag+Vector2.up*(WoodlandGrid.LegacySize/2+WoodlandGrid.Size)),SiteResult.Planned);
+            while (!build.Sites.ContainsKey(porchId)) yield return null;
+            yield return Expect(Pay(porchId),SiteResult.Completed);
         }
         Debug.Log($"CAMP slot={slot} flag=1 fire=3");
         yield return Night(bag,field);
@@ -970,7 +1039,7 @@ public sealed class WoodlandCheck
         Vector2 flag = new Vector2(0,spawns[0].z)+Vector2.up*4;
         if (slot == 1)
         {
-            float ground = bag.Build.Sites[1].Data.Point.y;
+            float ground = bag.Build.Sites[1+siteShift].Data.Point.y;
             if (position.y > ground+1.5f)
             {
                 yield return WalkTo(flag+new Vector2(-.1f,.25f));
@@ -982,11 +1051,11 @@ public sealed class WoodlandCheck
                     throw new System.InvalidOperationException($"Still upstairs at {position}");
             }
             yield return WalkTo(flag+Vector2.up*1.1f);
-            if (bag.Build.Sites.TryGetValue(10,out var entry) && entry.Data.Open == 0)
+            if (bag.Build.Sites.TryGetValue(15+siteShift,out var entry) && entry.Data.Open == 0)
             {
-                bag.Build.Request(new SiteRequest { Action = SiteAction.Toggle, Id = 10 });
+                bag.Build.Request(new SiteRequest { Action = SiteAction.Toggle, Id = 15+siteShift });
                 float untilOpen = Time.unscaledTime+4;
-                while (bag.Build.Sites[10].Data.Open == 0)
+                while (bag.Build.Sites[15+siteShift].Data.Open == 0)
                 {
                     if (Time.unscaledTime > untilOpen) throw new System.InvalidOperationException("Door stayed closed");
                     yield return null;
@@ -1027,11 +1096,11 @@ public sealed class WoodlandCheck
             bag.Request(BagAction.Select,0,4);
             while (bag.State.Slots[bag.State.Selected].Kind != Item.Torch) yield return null;
             bag.SetOpen(false);
-            if (bag.Build.Sites.TryGetValue(10,out var exit) && exit.Data.Open == 0)
+            if (bag.Build.Sites.TryGetValue(15+siteShift,out var exit) && exit.Data.Open == 0)
             {
-                bag.Build.Request(new SiteRequest { Action = SiteAction.Toggle, Id = 10 });
+                bag.Build.Request(new SiteRequest { Action = SiteAction.Toggle, Id = 15+siteShift });
                 float untilExit = Time.unscaledTime+4;
-                while (bag.Build.Sites[10].Data.Open == 0)
+                while (bag.Build.Sites[15+siteShift].Data.Open == 0)
                 {
                     if (Time.unscaledTime > untilExit) throw new System.InvalidOperationException("Door stayed closed");
                     yield return null;
@@ -1040,11 +1109,11 @@ public sealed class WoodlandCheck
             yield return WalkTo(flag+Vector2.up*3.4f);
             yield return WalkTo(flag+new Vector2(5.6f,3.5f));
             yield return WalkTo(flag+new Vector2(5.6f,0));
-            var hearth = bag.Build.Sites[3].Data.Point;
+            var hearth = bag.Build.Sites[3+siteShift].Data.Point;
             yield return WalkTo(new Vector2(hearth.x,hearth.z)+Vector2.left*1.2f);
-            bag.Build.Request(new SiteRequest { Action = SiteAction.Use, Id = 3 });
+            bag.Build.Request(new SiteRequest { Action = SiteAction.Use, Id = 3+siteShift });
             float untilHearth = Time.unscaledTime+4;
-            while (bag.State.Chest != 3)
+            while (bag.State.Chest != 3+siteShift)
             {
                 if (Time.unscaledTime > untilHearth) throw new System.InvalidOperationException("Campfire stayed closed");
                 yield return null;
@@ -1061,9 +1130,9 @@ public sealed class WoodlandCheck
                 if (Time.unscaledTime > untilFuel) throw new System.InvalidOperationException("Campfire fuel stayed empty");
                 yield return null;
             }
-            bag.Build.Request(new SiteRequest { Action = SiteAction.Toggle, Id = 3 });
+            bag.Build.Request(new SiteRequest { Action = SiteAction.Toggle, Id = 3+siteShift });
             float untilLit = Time.unscaledTime+4;
-            while (bag.Build.Sites[3].Data.Open == 0)
+            while (bag.Build.Sites[3+siteShift].Data.Open == 0)
             {
                 if (Time.unscaledTime > untilLit) throw new System.InvalidOperationException("Campfire stayed cold");
                 yield return null;

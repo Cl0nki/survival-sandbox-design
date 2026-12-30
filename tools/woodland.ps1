@@ -57,7 +57,7 @@ if ((Test-Path "$base\active-client.txt") -and (Get-Content "$base\active-client
 $client = "$base\$clientFolder\Woodland.exe"
 
 function Assert-Run($process, $log) {
-    if (!$process.WaitForExit(320000)) { throw "Timeout: $log" }
+    if (!$process.WaitForExit(480000)) { throw "Timeout: $log" }
     if ($process.ExitCode -ne 0 -or (Select-String -Path $log -Pattern 'Exception:|Shader error|Failed to load|Unexpected private|probe count mismatch|Off test clearing|\[Netcode\] \[Error\]')) {
         throw "Runtime error: $log"
     }
@@ -116,7 +116,7 @@ function Start-Woodland([bool]$automated) {
             !($reports -match '^SAPLING -\d+ fibre=2 branch=2$')) {
             throw "Moving craft or harvest check failed: $run"
         }
-        if (!($reports -match '^HOUSE slot=0 denied=door$') -or !($reports -match '^HOUSE slot=1 wood=22 roof=free door=passed$')) {
+        if (!($reports -match '^HOUSE slot=0 denied=door$') -or !($reports -match '^HOUSE slot=1 wood=24 roof=free door=passed$')) {
             throw "Roof, door permissions or cabin entry check failed: $run"
         }
         if (!($reports -match '^WALL place=1 replace=1 inserts=3$') -or !($reports -match '^WALL guest=glass\+bars remove=denied$')) {

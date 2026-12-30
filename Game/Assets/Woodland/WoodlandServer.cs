@@ -99,7 +99,7 @@ public sealed class WoodlandServer
             return false;
         });
         resources.WatchClaims(sites.Claimed);
-        sites.DeckChanged += structures.Deck;
+        sites.DeckChanged += data => structures.Deck(data,sites.All);
         sites.Removed += id =>
         {
             structures.Remove(id);
@@ -1900,7 +1900,7 @@ public sealed class WoodlandServer
         foreach (var site in sites.All)
         {
             if (!site.Data.Complete) continue;
-            if (site.Data.Kind == SiteKind.Deck) structures.Deck(site.Data);
+            if (site.Data.Kind == SiteKind.Deck) structures.Deck(site.Data,sites.All);
             else structures.Build(site.Data);
             if (site.Data.Open != 0) structures.Toggle(site.Data);
         }

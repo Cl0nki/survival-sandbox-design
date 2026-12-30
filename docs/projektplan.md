@@ -152,11 +152,11 @@ Wölfe und Nexus fehlen noch. Spieler können sich mit Nahkampf, Bogen, Pistole 
 
 | Teil | Kosten | Hinweis |
 | --- | --- | --- |
-| Fahnenfundament | 7 Holz + 3 Fasern | 4 × 4 m, Baufläche 30 m Halbkante |
-| Fundament | 5 Holz | im Flaggenraster |
-| Holzwand, Türwand, Fensterwand | je 3 Holz | Öffnungswand direkt oder über fertige Holzwand |
+| Fahnenfundament | 7 Holz + 3 Fasern | 4/3 × 4/3 m, Baufläche 30 m Halbkante |
+| Fundament | 5 Holz | im Flaggenraster, ein Feld je Fundament |
+| Holzwand, Türwand, Fensterwand | je 3 Holz | eine Wand je Fundamentkante, Öffnungswand direkt oder über fertige Holzwand |
 | Tür, Glasscheibe, Fenstergitter | kostenlos | Einsätze, nur der Besitzer öffnet die Tür |
-| Ecktreppe, Treppe | je 5 Holz | vier Geschosse, Dach wird Boden der nächsten Etage. Dieselbe Treppe dient innen, außen und am Wehrgang |
+| Ecktreppe, Treppe | je 5 Holz | vier Geschosse, Dach wird Boden der nächsten Etage. Die Ecktreppe braucht 3 × 3 Felder, die gerade Treppe vier Felder plus Landung. Dieselbe Treppe dient innen, außen und am Wehrgang |
 | Schlafsack | 2 Holz + 6 Fasern | Startpunkt |
 | Einzelbett | 3 Holz | Startpunkt |
 | Werkbank | 3 Holz | Werkbankrezepte |

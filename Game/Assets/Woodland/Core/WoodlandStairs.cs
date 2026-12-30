@@ -32,26 +32,73 @@ public static class WoodlandStairs
         new(new(-1.3f,1.42f,1.3f),new(Width,.16f,Width)) :
         new(new(0,2.92f,1.81f),new(Width,.16f,.38f));
 
-    static readonly Rect[] solid = { new(-2,-2,4,4) };
+    static readonly Rect[] solid = { new(-WoodlandGrid.Half,-WoodlandGrid.Half,WoodlandGrid.Size,WoodlandGrid.Size) };
     // Keep the half-wall under the upper storey, even next to a stairwell.
     // The rim ends flush with the wall collider, outside the 1.1 m flights.
     const float Rim = .09f;
+    const float Reach = WoodlandGrid.LegacySize/2;
     static readonly Rect[] turnDeck = {
         new(-2,-2,4,1.25f), new(-.68f,-.75f,2.68f,1.43f), new(1,.68f,1,1.32f),
         new(-2,-.75f,Rim,2.75f-Rim), new(-2,2-Rim,3,Rim)
     };
-    public static Rect[] Panels(SiteKind opening, sbyte lane = 0)
+    public static Rect[] Panels(SiteKind opening, sbyte lane = 0) => TilePanels(opening,lane,0,0);
+
+    public static Rect[] TilePanels(SiteKind opening, sbyte lane, int dx, int dz)
+    {
+        var source = LegacyPanels(opening,lane);
+        float ox = dx*WoodlandGrid.Size, oz = dz*WoodlandGrid.Size;
+        var clipped = new List<Rect>();
+        foreach (var panel in source)
+        {
+            float x0 = Mathf.Max(panel.xMin,ox-WoodlandGrid.Half);
+            float x1 = Mathf.Min(panel.xMax,ox+WoodlandGrid.Half);
+            float z0 = Mathf.Max(panel.yMin,oz-WoodlandGrid.Half);
+            float z1 = Mathf.Min(panel.yMax,oz+WoodlandGrid.Half);
+            if (x1-x0 < .02f || z1-z0 < .02f) continue;
+            clipped.Add(new Rect(x0-ox,z0-oz,x1-x0,z1-z0));
+        }
+        return clipped.Count > 0 ? clipped.ToArray() : solid;
+    }
+
+    static Rect[] LegacyPanels(SiteKind opening, sbyte lane)
     {
         if (opening == SiteKind.TurnStair) return turnDeck;
-        if (!Straight(opening)) return solid;
-        float x = lane*WoodlandGrid.Step;
-        float x0 = Mathf.Max(-WoodlandGrid.Half+Rim,x-.64f);
-        float x1 = Mathf.Min(WoodlandGrid.Half-Rim,x+.64f);
+        if (!Straight(opening)) return new[] { new Rect(-Reach,-Reach,WoodlandGrid.LegacySize,WoodlandGrid.LegacySize) };
+        float x = 0;
+        float x0 = Mathf.Max(-Reach+Rim,x-.64f);
+        float x1 = Mathf.Min(Reach-Rim,x+.64f);
         return new[] {
             new Rect(-2,-2,4,1),
             new Rect(-2,-1,x0+2,3),
             new Rect(x1,-1,2-x1,3)
         };
+    }
+
+    public static bool Covers(SiteData stair, Vector3 point)
+    {
+        if (!stair.Stair || stair.WalkStair) return false;
+        var local = Quaternion.Inverse(stair.Basis)*(point-stair.Point);
+        int dx = Mathf.RoundToInt(local.x/WoodlandGrid.Size), dz = Mathf.RoundToInt(local.z/WoodlandGrid.Size);
+        if (stair.Kind == SiteKind.TurnStair) return Mathf.Abs(dx) <= 1 && Mathf.Abs(dz) <= 1;
+        return dx == 0 && dz >= -1 && dz <= 2;
+    }
+
+    public static Vector2Int DeckOffset(SiteData deck, SiteData stair)
+    {
+        var local = Quaternion.Inverse(stair.Basis)*(deck.Point-stair.Point);
+        return new Vector2Int(Mathf.RoundToInt(local.x/WoodlandGrid.Size),Mathf.RoundToInt(local.z/WoodlandGrid.Size));
+    }
+
+    public static SiteData FindStair(IEnumerable<Site> sites, SiteData deck)
+    {
+        foreach (var site in sites)
+        {
+            var stair = site.Data;
+            if (!stair.Complete || !stair.Stair || stair.WalkStair || stair.Grid != deck.Grid ||
+                stair.Level != deck.Level-1) continue;
+            if (Covers(stair,deck.Point)) return stair;
+        }
+        return default;
     }
 
     public static Vector3 Anchor(SiteData stair) =>
@@ -78,14 +125,12 @@ public static class WoodlandStairs
         plan.Rotation = (byte)((tile.Rotation+plan.Rotation)%8);
         plan.Room = tile.Room;
         plan.Lane = 0;
+        plan.Cell = tile.Cell;
+        plan.Point = tile.Point;
+        if (!HasPad(sites,plan)) return SiteResult.NeedFloor;
         if (plan.Kind == SiteKind.TurnStair)
             return tile.Room != 0 ? SiteResult.Planned : SiteResult.NeedRoom;
-        // The run fills the tile, so only the three 1 m lanes move.
-        var local = Quaternion.Inverse(plan.Basis)*(aim-tile.Point);
-        sbyte lane = (sbyte)Mathf.Clamp(Mathf.RoundToInt(local.x/WoodlandGrid.Step),-1,1);
-        plan.Lane = lane;
-        plan.Point = tile.Point+plan.Basis*Vector3.right*(lane*WoodlandGrid.Step);
-        var next = tile.Point+plan.Basis*Vector3.forward*WoodlandGrid.Size;
+        var next = tile.Point+plan.Basis*Vector3.forward*WoodlandGrid.LegacySize;
         foreach (var site in sites)
         {
             var target = site.Data;
@@ -93,6 +138,37 @@ public static class WoodlandStairs
                 (target.Point-next).sqrMagnitude < .001f) return SiteResult.Planned;
         }
         return SiteResult.NeedLanding;
+    }
+
+    public static bool HasPad(IEnumerable<Site> sites, SiteData stair)
+    {
+        foreach (var pad in Pads(stair))
+        {
+            bool found = false;
+            foreach (var site in sites)
+            {
+                var floor = site.Data;
+                if (!floor.Complete || !floor.Floor || floor.Grid != stair.Grid || floor.Level != stair.Level) continue;
+                if ((floor.Point-pad).sqrMagnitude > .001f) continue;
+                found = true;
+                break;
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    static IEnumerable<Vector3> Pads(SiteData stair)
+    {
+        if (stair.Kind == SiteKind.TurnStair)
+        {
+            for (int x=-1; x<=1; x++)
+            for (int z=-1; z<=1; z++)
+                yield return stair.Point+stair.Basis*new Vector3(x*WoodlandGrid.Size,0,z*WoodlandGrid.Size);
+            yield break;
+        }
+        for (int z=-1; z<=2; z++)
+            yield return stair.Point+stair.Basis*new Vector3(0,0,z*WoodlandGrid.Size);
     }
 
     public static bool Conflict(SiteData stair, SiteData other)
@@ -115,13 +191,21 @@ public static class WoodlandStairs
         }
         if (other.Edge)
         {
-            bool exit = Mathf.Abs(tile.x)<.01f && Mathf.Abs(tile.z-2)<.01f;
+            var mid = other.Point;
+            var side = other.Basis*Vector3.forward*WoodlandGrid.Half;
+            bool inner = Covers(stair,mid+side) && Covers(stair,mid-side);
+            if (inner) return true;
+            float outer = WoodlandGrid.LegacySize/2;
+            float exitZ = turnStair ? outer : 2*WoodlandGrid.Size+WoodlandGrid.Half;
+            bool exit = Mathf.Abs(tile.x)<.05f && Mathf.Abs(tile.z-exitZ)<.05f;
             if (!turnStair && exit)
                 return stair.Room != 0 || (upper ? other.Wall != WallState.Solid && !other.Doorway : other.Doorway);
             if (!other.Doorway) return false;
-            if (turnStair) return exit || Mathf.Abs(tile.x+2)<.01f && Mathf.Abs(tile.z)<.01f;
-            return stair.Lane < 0 && Mathf.Abs(tile.x+2)<.01f && Mathf.Abs(tile.z)<.01f ||
-                stair.Lane > 0 && Mathf.Abs(tile.x-2)<.01f && Mathf.Abs(tile.z)<.01f;
+            if (turnStair)
+                return exit || Mathf.Abs(tile.x+outer)<.05f && Mathf.Abs(tile.z)<.05f;
+            bool along = tile.z >= -WoodlandGrid.Size-WoodlandGrid.Half-.05f &&
+                tile.z <= exitZ+.05f;
+            return along && Mathf.Abs(Mathf.Abs(tile.x)-WoodlandGrid.Half)<.05f;
         }
         var size = WoodlandGrid.ProjectedSize(stair,other);
         var p = turnStair ? tile : local;
