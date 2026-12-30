@@ -80,10 +80,10 @@ public static class WoodlandBuildCatalog
     public static readonly BuildPiece[] Pieces =
     {
         new(SiteKind.Flag,"Fundament mit Flagge","Einmal die eigene Baufläche abstecken","SM_Floor_Lvl_1",new(WoodlandGrid.Half,WoodlandGrid.Half),3,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.Floor,"Fundament","Im Raster platzieren","SM_Floor_Lvl_1",new(WoodlandGrid.Half,WoodlandGrid.Half),3,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.Wall,"Wand","Kante oder fertige Öffnungswand anvisieren","SM_Wall_Lvl_1",new(WoodlandGrid.Half,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.WallDoor,"Wand mit Türaussparung","Kante oder fertige Wand anvisieren","",new(WoodlandGrid.Half,.28f),2.8f,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.WallWindow,"Wand mit Fensteraussparung","Kante oder fertige Wand anvisieren","",new(WoodlandGrid.Half,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Floor,"Fundament","Ziehen legt Reihe oder Fläche","SM_Floor_Lvl_1",new(WoodlandGrid.Half,WoodlandGrid.Half),3,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Wall,"Wand","Kante ziehen oder fertige Öffnungswand anvisieren","SM_Wall_Lvl_1",new(WoodlandGrid.Half,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.WallDoor,"Wand mit Türaussparung","Kante ziehen oder fertige Wand anvisieren","",new(WoodlandGrid.Half,.28f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.WallWindow,"Wand mit Fensteraussparung","Kante ziehen oder fertige Wand anvisieren","",new(WoodlandGrid.Half,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
 
         new(SiteKind.TurnStair,"Ecktreppe","3 × 3 Rasterfelder","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
         new(SiteKind.StraightStair,"Treppe","Hausraster oder Wehrgang","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
@@ -213,6 +213,10 @@ public static class WoodlandBuildCatalog
     public static bool FenceLine(SiteKind kind) =>
         TryGet(kind, out var piece) && piece.Tab == BuildTab.Fences && piece.Role == BuildRole.Defense;
     public static bool Walkway(SiteKind kind) => kind == SiteKind.Walkway;
+    public static bool FloorFill(SiteKind kind) => kind == SiteKind.Floor;
+    // Walls, floors, fences and walkways place on release after a held drag.
+    public static bool DragPlace(SiteKind kind) =>
+        FenceLine(kind) || Walkway(kind) || Wall(kind) || FloorFill(kind);
     public static bool Ladder(SiteKind kind) => kind == SiteKind.Ladder;
     public static bool Wall(SiteKind kind) => kind is SiteKind.Wall or SiteKind.WallDoor or SiteKind.WallWindow;
     public static WallState Frame(SiteKind kind) =>

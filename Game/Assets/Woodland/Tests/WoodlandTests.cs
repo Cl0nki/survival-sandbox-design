@@ -608,6 +608,31 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void TurnStairFlightTilesStayOpenWhileTheCentreRemainsDeck()
+    {
+        float Area(SiteKind kind, int dx, int dz)
+        {
+            float area = 0;
+            foreach (var panel in WoodlandStairs.TilePanels(kind,0,dx,dz))
+                area += panel.width*panel.height;
+            return area;
+        }
+        float tile = WoodlandGrid.Size*WoodlandGrid.Size;
+        Assert.Less(Area(SiteKind.TurnStair,-1,0),tile*.2f);
+        Assert.Less(Area(SiteKind.TurnStair,0,1),tile*.2f);
+        Assert.AreEqual(tile,Area(SiteKind.TurnStair,0,0),.001f);
+        Assert.Less(Area(SiteKind.StraightStair,0,0),tile*.2f);
+        Assert.Less(Area(SiteKind.StraightStair,0,1),tile*.2f);
+        var deck = new SiteData { Kind = SiteKind.Deck, Grid = 4, Level = 1, Point = new Vector3(-WoodlandGrid.Size,3,0) };
+        var stair = new WoodlandSites.Site { Data = new SiteData {
+            Id = 8, Kind = SiteKind.TurnStair, Grid = 4, Level = 0, Point = Vector3.zero, Wood = 5
+        }};
+        Assert.AreEqual(0,WoodlandStairs.FindStair(System.Array.Empty<WoodlandSites.Site>(),deck).Id);
+        Assert.AreEqual(8,WoodlandStairs.FindStair(new[] { stair },deck).Id);
+        Assert.AreEqual(new Vector2Int(-1,0),WoodlandStairs.DeckOffset(deck,stair.Data));
+    }
+
+    [Test]
     public void ExteriorStairDoesNotRevealTheHouseBeforeEntry()
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
@@ -753,6 +778,15 @@ public sealed class WoodlandTests
                 int id = Construct(sites,SiteKind.TurnStair,p);
                 Assert.AreEqual(5,sites.Get(id).Data.Wood);
                 Assert.AreEqual(SiteKind.TurnStair,roof.Data.Opening);
+                int covered = 0;
+                foreach (var site in sites.All)
+                {
+                    if (site.Data.Kind != SiteKind.Deck || site.Data.Level != i+1) continue;
+                    bool over = WoodlandStairs.Covers(sites.Get(id).Data,site.Data.Point);
+                    Assert.AreEqual(over ? SiteKind.TurnStair : SiteKind.None,site.Data.Opening);
+                    if (over) covered++;
+                }
+                Assert.AreEqual(9,covered);
                 Assert.AreEqual(SiteResult.Blocked,sites.Place(1,p,SiteKind.TurnStair,p,2));
             }
             p += Vector3.up*3;
@@ -823,6 +857,15 @@ public sealed class WoodlandTests
         Assert.AreNotEqual(0,sites.Get(plan.Id).Data.Room);
         Assert.AreEqual(SiteKind.StraightStair,sites.Get(-1).Data.Opening);
         Assert.AreEqual(0,sites.Get(-1).Data.Lane);
+        int covered = 0;
+        foreach (var site in sites.All)
+        {
+            if (site.Data.Kind != SiteKind.Deck || site.Data.Level != 1) continue;
+            bool over = WoodlandStairs.Covers(plan,site.Data.Point);
+            Assert.AreEqual(over ? SiteKind.StraightStair : SiteKind.None,site.Data.Opening);
+            if (over) covered++;
+        }
+        Assert.AreEqual(4,covered);
 
         var outside = Vector3.back*(WoodlandGrid.LegacySize+WoodlandGrid.Size);
         Pad(sites,Vector3.zero,0,0,-5,-2);
@@ -1046,6 +1089,125 @@ public sealed class WoodlandTests
         Assert.AreEqual(2,blocked.Count);
         Assert.AreEqual(SiteResult.Planned,blocked[0].Result);
         Assert.AreEqual(SiteResult.Blocked,blocked[1].Result);
+    }
+
+    static List<WoodlandSites.FenceMark> WallStroke(WoodlandSites sites, SiteKind kind, Vector3 from, Vector3 to,
+        Vector3? player = null)
+    {
+        var marks = new List<WoodlandSites.FenceMark>();
+        WoodlandSites.WallStroke(sites.All,1,kind,from,to,0,player ?? from,
+            new List<WoodlandSites.Site>(),marks);
+        return marks;
+    }
+
+    static List<WoodlandSites.FenceMark> FloorStroke(WoodlandSites sites, Vector3 from, Vector3 to,
+        Vector3? player = null)
+    {
+        var marks = new List<WoodlandSites.FenceMark>();
+        WoodlandSites.FloorStroke(sites.All,1,from,to,player ?? from,
+            new List<WoodlandSites.Site>(),marks);
+        return marks;
+    }
+
+    [Test]
+    public void DraggingWallsLaysAFlushRunOnFoundationEdges()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        float tile = WoodlandGrid.Size, half = WoodlandGrid.Half;
+        Construct(sites,SiteKind.Floor,new Vector3(tile,0,0));
+        Construct(sites,SiteKind.Floor,new Vector3(2*tile,0,0));
+        var wall = WallStroke(sites,SiteKind.Wall,new Vector3(0,0,-half),new Vector3(2*tile,0,-half));
+        Assert.AreEqual(3,wall.Count);
+        for (int i=0; i<wall.Count; i++)
+        {
+            Assert.AreEqual(SiteResult.Planned,wall[i].Result);
+            Assert.AreEqual(4,wall[i].Plan.Rotation);
+            Assert.AreEqual(i*tile,wall[i].Plan.Point.x,.001f);
+            Assert.AreEqual(-half,wall[i].Plan.Point.z,.001f);
+        }
+
+        var tap = WallStroke(sites,SiteKind.Wall,new Vector3(0,0,-half),new Vector3(.1f,0,-half-.1f));
+        Assert.AreEqual(1,tap.Count);
+        Assert.AreEqual(SiteResult.Planned,tap[0].Result);
+
+        var missing = WallStroke(sites,SiteKind.Wall,new Vector3(0,0,-half),new Vector3(6,0,-half));
+        Assert.GreaterOrEqual(missing.Count,4);
+        Assert.AreEqual(SiteResult.Planned,missing[0].Result);
+        Assert.AreEqual(SiteResult.Planned,missing[2].Result);
+        Assert.AreNotEqual(SiteResult.Planned,missing[missing.Count-1].Result);
+        Assert.IsTrue(missing[missing.Count-1].Result is SiteResult.NeedFloor or SiteResult.Blocked);
+
+        var reach = WallStroke(sites,SiteKind.Wall,new Vector3(0,0,-half),new Vector3(2*tile,0,-half),
+            player:new Vector3(0,0,-half));
+        Assert.AreEqual(SiteResult.Planned,reach[reach.Count-1].Result);
+        var far = WallStroke(sites,SiteKind.Wall,new Vector3(0,0,-half),new Vector3(40,0,-half),
+            player:new Vector3(0,0,-half));
+        Assert.AreEqual(SiteResult.NeedFloor,far[far.Count-1].Result);
+
+        Construct(sites,SiteKind.Wall,new Vector3(tile,0,-half));
+        var blocked = WallStroke(sites,SiteKind.Wall,new Vector3(0,0,-half),new Vector3(2*tile,0,-half));
+        Assert.AreEqual(2,blocked.Count);
+        Assert.AreEqual(SiteResult.Planned,blocked[0].Result);
+        Assert.AreEqual(SiteResult.Blocked,blocked[1].Result);
+
+        var doors = WallStroke(sites,SiteKind.WallDoor,new Vector3(tile,0,-half),new Vector3(2*tile,0,-half));
+        Assert.AreEqual(2,doors.Count);
+        Assert.AreEqual(SiteResult.Planned,doors[0].Result);
+        Assert.AreEqual(SiteResult.Planned,doors[1].Result);
+    }
+
+    [Test]
+    public void DraggingFoundationsLaysALineOrAFilledArea()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        float tile = WoodlandGrid.Size;
+        var line = FloorStroke(sites,new Vector3(tile,0,0),new Vector3(3*tile,0,0));
+        Assert.AreEqual(3,line.Count);
+        for (int i=0; i<line.Count; i++)
+        {
+            Assert.AreEqual(SiteResult.Planned,line[i].Result);
+            Assert.AreEqual((i+1)*tile,line[i].Plan.Point.x,.001f);
+            Assert.AreEqual(0,line[i].Plan.Point.z,.001f);
+        }
+
+        var tap = FloorStroke(sites,new Vector3(tile,0,0),new Vector3(tile+.1f,0,.1f));
+        Assert.AreEqual(1,tap.Count);
+        Assert.Less(Vector3.Distance(new Vector3(tile,0,0),tap[0].Plan.Point),.001f);
+
+        var area = FloorStroke(sites,new Vector3(tile,0,0),new Vector3(2*tile,0,tile));
+        Assert.AreEqual(4,area.Count);
+        foreach (var mark in area) Assert.AreEqual(SiteResult.Planned,mark.Result);
+        Assert.AreEqual(tile,area[0].Plan.Point.x,.001f);
+        Assert.AreEqual(0,area[0].Plan.Point.z,.001f);
+        Assert.AreEqual(2*tile,area[3].Plan.Point.x,.001f);
+        Assert.AreEqual(tile,area[3].Plan.Point.z,.001f);
+
+        var around = FloorStroke(sites,new Vector3(-tile,0,0),new Vector3(tile,0,0));
+        Assert.AreEqual(2,around.Count);
+        Assert.AreEqual(SiteResult.Planned,around[0].Result);
+        Assert.AreEqual(SiteResult.Planned,around[1].Result);
+        Assert.AreEqual(-tile,around[0].Plan.Point.x,.001f);
+        Assert.AreEqual(tile,around[1].Plan.Point.x,.001f);
+
+        var reach = FloorStroke(sites,new Vector3(tile,0,0),new Vector3(20*tile,0,0),
+            player:new Vector3(tile,0,0));
+        Assert.AreEqual(SiteResult.TooFar,reach[reach.Count-1].Result);
+        Assert.AreEqual(SiteResult.Planned,reach[0].Result);
+
+        Construct(sites,SiteKind.Floor,new Vector3(tile,0,0));
+        var skip = FloorStroke(sites,new Vector3(2*tile,0,0),new Vector3(tile,0,0));
+        Assert.AreEqual(1,skip.Count);
+        Assert.AreEqual(SiteResult.Planned,skip[0].Result);
+        Assert.AreEqual(2*tile,skip[0].Plan.Point.x,.001f);
+        var gap = FloorStroke(sites,new Vector3(tile,0,0),new Vector3(3*tile,0,0));
+        Assert.AreEqual(1,gap.Count);
+        Assert.AreEqual(SiteResult.Blocked,gap[0].Result);
+        Assert.IsTrue(WoodlandBuildCatalog.DragPlace(SiteKind.Floor));
+        Assert.IsTrue(WoodlandBuildCatalog.DragPlace(SiteKind.Wall));
+        Assert.IsTrue(WoodlandBuildCatalog.DragPlace(SiteKind.WallDoor));
+        Assert.IsFalse(WoodlandBuildCatalog.DragPlace(SiteKind.Flag));
     }
 
     [Test]

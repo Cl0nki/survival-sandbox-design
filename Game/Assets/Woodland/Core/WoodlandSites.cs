@@ -504,6 +504,136 @@ public sealed class WoodlandSites
         return (int)(sign*Math.Floor(Math.Abs(value)+.5f));
     }
 
+    static byte GridTurn(List<Site> nearby, SiteData plan)
+    {
+        foreach (var site in nearby)
+            if (site.Data.Id == plan.Grid && site.Data.Kind == SiteKind.Flag)
+                return site.Data.Rotation;
+        return (byte)(plan.Rotation-plan.Rotation%2);
+    }
+
+    static bool TakenFloor(List<Site> nearby, SiteData plan)
+    {
+        foreach (var site in nearby)
+        {
+            var tile = site.Data;
+            if (tile.Floor && tile.Grid == plan.Grid && tile.Level == plan.Level && tile.Cell == plan.Cell)
+                return true;
+        }
+        return false;
+    }
+
+    // Held pointer: walls follow one foundation edge. A drag across the other axis
+    // keeps the nearer matching edge of the first tile.
+    public static void WallStroke(IEnumerable<Site> nearby, int owner, SiteKind kind, Vector3 from, Vector3 to,
+        byte rotation, Vector3 player, List<Site> scratch, List<FenceMark> marks,
+        Func<float,float,float> ground = null)
+    {
+        scratch.Clear();
+        marks.Clear();
+        if (!WoodlandBuildCatalog.Wall(kind)) return;
+        float span = WoodlandGrid.Size;
+        foreach (var site in nearby) scratch.Add(site);
+
+        bool Accept(SiteData plan, SiteResult result)
+        {
+            if (result == SiteResult.Planned && !(plan.DistanceSquared(player) <= PlaceReach*PlaceReach))
+                result = SiteResult.TooFar;
+            marks.Add(new FenceMark { Plan = plan, Result = result, Turn = plan.Rotation });
+            if (result != SiteResult.Planned) return false;
+            plan.Id = -marks.Count;
+            scratch.Add(new Site { Owner = owner, Data = plan });
+            return true;
+        }
+
+        var probeResult = Layout(scratch,owner,kind,from,rotation,out var probe,ground);
+        var flat = to-from;
+        flat.y = 0;
+        bool line = flat.sqrMagnitude >= span*span*.25f;
+        var anchor = probe;
+        var anchorResult = probeResult;
+        var axis = probe.Basis*Vector3.right;
+        if (line && probeResult == SiteResult.Planned)
+        {
+            byte claim = GridTurn(scratch,probe);
+            var claimBasis = Quaternion.Euler(0,claim*45f,0);
+            var drag = Quaternion.Inverse(claimBasis)*flat;
+            bool alongX = Mathf.Abs(drag.x) >= Mathf.Abs(drag.z);
+            bool wallAlongX = probe.Rotation%4 == 0;
+            if (wallAlongX != alongX)
+            {
+                var floor = probe.Point-probe.Basis*Vector3.forward*WoodlandGrid.Half;
+                floor.y = probe.Point.y;
+                var across = alongX ? claimBasis*Vector3.forward : claimBasis*Vector3.right;
+                var a = floor+across*WoodlandGrid.Half;
+                var b = floor-across*WoodlandGrid.Half;
+                var pick = DistanceSquared(a,from) <= DistanceSquared(b,from) ? a : b;
+                pick.y = probe.Point.y;
+                anchorResult = Layout(scratch,owner,kind,pick,rotation,out anchor,ground);
+            }
+            axis = anchor.Basis*Vector3.right;
+        }
+        if (!Accept(anchor,anchorResult) || !line) return;
+        int steps = Mathf.Clamp(RoundAway(Vector3.Dot(to-anchor.Point,axis)/span),-16,16);
+        int dir = steps > 0 ? 1 : steps < 0 ? -1 : 0;
+        for (int i = dir; dir != 0 && i != steps+dir; i += dir)
+        {
+            var aim = anchor.Point+axis*(i*span);
+            var result = Layout(scratch,owner,kind,aim,anchor.Rotation,out var plan,ground);
+            if (!Accept(plan,result)) return;
+        }
+    }
+
+    // Held pointer: foundations fill the claim rectangle between the first and last tile.
+    // A one-tile-wide drag stays a straight run. Occupied tiles stay out of the preview.
+    public static void FloorStroke(IEnumerable<Site> nearby, int owner, Vector3 from, Vector3 to,
+        Vector3 player, List<Site> scratch, List<FenceMark> marks, Func<float,float,float> ground = null)
+    {
+        scratch.Clear();
+        marks.Clear();
+        float span = WoodlandGrid.Size;
+        foreach (var site in nearby) scratch.Add(site);
+
+        bool Accept(SiteData plan, SiteResult result)
+        {
+            if (result == SiteResult.Planned && !(plan.DistanceSquared(player) <= PlaceReach*PlaceReach))
+                result = SiteResult.TooFar;
+            marks.Add(new FenceMark { Plan = plan, Result = result, Turn = plan.Rotation });
+            if (result != SiteResult.Planned) return false;
+            plan.Id = -marks.Count;
+            scratch.Add(new Site { Owner = owner, Data = plan });
+            return true;
+        }
+
+        var startResult = Layout(scratch,owner,SiteKind.Floor,from,0,out var start,ground);
+        var flat = to-from;
+        flat.y = 0;
+        bool area = flat.sqrMagnitude >= span*span*.25f;
+        if (!Accept(start,startResult) || !area) return;
+
+        Layout(scratch,owner,SiteKind.Floor,to,0,out var end,ground);
+        if (end.Grid == 0) return;
+        int x0 = start.Cell.x, z0 = start.Cell.y;
+        int x1 = Mathf.Clamp(end.Cell.x,x0-32,x0+32);
+        int z1 = Mathf.Clamp(end.Cell.y,z0-32,z0+32);
+        int sx = x1 >= x0 ? 2 : -2, sz = z1 >= z0 ? 2 : -2;
+        for (int x = x0; ; x += sx)
+        {
+            for (int z = z0; ; z += sz)
+            {
+                if (x != x0 || z != z0)
+                {
+                    var aim = start.Point+start.Basis*new Vector3((x-x0)/2f*span,0,(z-z0)/2f*span);
+                    var result = Layout(scratch,owner,SiteKind.Floor,aim,start.Rotation,out var plan,ground);
+                    if (!(result == SiteResult.Blocked && TakenFloor(scratch,plan)))
+                        Accept(plan,result);
+                }
+                if (z == z1) break;
+            }
+            if (x == x1) break;
+        }
+    }
+
     static bool SameOpening(SiteData wall, SiteKind kind)
     {
         var frame = WoodlandBuildCatalog.Frame(kind);

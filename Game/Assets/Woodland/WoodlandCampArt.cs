@@ -20,6 +20,7 @@ sealed class WoodlandCampArt
         public Corner Left, Right;
         public SiteData Data;
         public SiteKind Cover;
+        public int CoverX, CoverZ;
         public LineRenderer Border;
         public Transform Flames;
         public Light Glow;
@@ -753,51 +754,7 @@ sealed class WoodlandCampArt
     void DressStoneDecks(YardGeometry g)
     {
         foreach (var pair in stoneDecks)
-        {
-            var host = pair.Value;
-            if (pair.Key.opening != SiteKind.None)
-            {
-                DressStoneOpening(g,host,pair.Key.opening,pair.Key.dx,pair.Key.dz);
-                continue;
-            }
-            var tiles = new List<GameObject>();
-            var part = g.ShowSurvival(host.transform,"Stone",WoodlandBuildCatalog.FloorUpgradeMesh);
-            if (part)
-            {
-                part.transform.localPosition = Vector3.zero;
-                part.transform.localRotation = Quaternion.identity;
-                part.transform.localScale = Vector3.one*(WoodlandGrid.Size/2f);
-                tiles.Add(part);
-            }
-            if (tiles.Count != 1)
-            {
-                foreach (var tile in tiles) Object.Destroy(tile);
-                continue;
-            }
-            PaintStoneFloor(host, g.StoneFloorPaint());
-            float top = float.NegativeInfinity;
-            foreach (var tile in tiles)
-                foreach (var filter in tile.GetComponentsInChildren<MeshFilter>(true))
-                {
-                    var mesh = filter.sharedMesh;
-                    if (!mesh) continue;
-                    var bounds = mesh.bounds;
-                    for (int i=0; i<8; i++)
-                    {
-                        var corner = bounds.center+Vector3.Scale(bounds.extents,new Vector3(
-                            (i&1)==0 ? -1 : 1,(i&2)==0 ? -1 : 1,(i&4)==0 ? -1 : 1));
-                        top = Mathf.Max(top,host.transform.InverseTransformPoint(
-                            filter.transform.TransformPoint(corner)).y);
-                    }
-                }
-            if (float.IsFinite(top))
-                foreach (var tile in tiles)
-                    tile.transform.localPosition += Vector3.down*top;
-            foreach (var renderer in host.GetComponentsInChildren<MeshRenderer>(true))
-                if (!tiles.Exists(tile => renderer.transform == tile.transform || renderer.transform.IsChildOf(tile.transform)))
-                    renderer.enabled = false;
-            host.SetActive(false);
-        }
+            DressStoneOpening(g,pair.Value,pair.Key.opening,pair.Key.dx,pair.Key.dz);
     }
 
     void DressStoneOpening(YardGeometry g, GameObject host, SiteKind opening, int dx, int dz)
@@ -1303,9 +1260,10 @@ sealed class WoodlandCampArt
         foreach (var model in models.Values)
         {
             var floor = model.Data;
-            if (floor.Kind is not (SiteKind.Flag or SiteKind.Floor)) continue;
-            if (floor.Grid == deck.Grid && floor.Cell == deck.Cell && floor.Level+1 == deck.Level)
-                return floor.Stone;
+            if (floor.Grid != deck.Grid || floor.Cell != deck.Cell || floor.Level+1 != deck.Level)
+                continue;
+            if (floor.Kind is SiteKind.Flag or SiteKind.Floor) return floor.Stone;
+            if (floor.Kind == SiteKind.Deck) return FloorBelowStone(floor);
         }
         return false;
     }
@@ -1322,7 +1280,7 @@ sealed class WoodlandCampArt
         foreach (var model in models.Values)
         {
             if (model.Data.Kind != SiteKind.Deck) continue;
-            if (model.Data.Grid != floor.Grid || model.Data.Cell != floor.Cell || model.Data.Level != floor.Level+1)
+            if (model.Data.Grid != floor.Grid || model.Data.Cell != floor.Cell || model.Data.Level <= floor.Level)
                 continue;
             var opening = model.Cover;
             model.Cover = (SiteKind)255;
@@ -1367,7 +1325,7 @@ sealed class WoodlandCampArt
         var go = Object.Instantiate(template,root);
         go.transform.SetPositionAndRotation(data.Point,upper ? Quaternion.Euler(0,data.OpeningRotation*45,0) : data.Basis);
         if (!upper) ShowRail(go,!data.WalkStair && data.Kind is SiteKind.StraightStair or SiteKind.OuterStair && data.Room == 0);
-        var model = new Model { Root = go, Data = data, Cover = data.Opening };
+        var model = new Model { Root = go, Data = data, Cover = data.Opening, CoverX = shape.dx, CoverZ = shape.dz };
         models.Add(data.Id,model);
         if (data.Complete && data.Planter && cropTemplates.TryGetValue(data.CropSeed,out var crop))
         {
@@ -1455,6 +1413,18 @@ sealed class WoodlandCampArt
                 renderer.enabled = false;
         go.SetActive(true);
         if (data.Stone && data.Kind is SiteKind.Flag or SiteKind.Floor) RefreshDeckAbove(data);
+        if (data.Complete && data.Stair && !data.WalkStair) RefreshStairwell(data);
+    }
+
+    void RefreshStairwell(SiteData stair)
+    {
+        foreach (var model in models.Values)
+        {
+            var deck = model.Data;
+            if (deck.Kind != SiteKind.Deck || deck.Grid != stair.Grid || deck.Level != stair.Level+1) continue;
+            model.Cover = (SiteKind)255;
+            CoverRoof(model,deck.Opening);
+        }
     }
 
     GameObject wallPreview;
@@ -1559,9 +1529,12 @@ sealed class WoodlandCampArt
 
     void CoverRoof(Model model, SiteKind opening)
     {
-        if (model.Cover == opening) return;
-        model.Cover = opening;
         var data = model.Data;
+        var cover = DeckShape(new SiteData { Opening = opening, Lane = data.Lane, Grid = data.Grid, Level = data.Level, Cell = data.Cell, Point = data.Point });
+        if (model.Cover == opening && model.CoverX == cover.dx && model.CoverZ == cover.dz) return;
+        model.Cover = opening;
+        model.CoverX = cover.dx;
+        model.CoverZ = cover.dz;
         var rotation = Quaternion.Euler(0,data.OpeningRotation*45,0);
         bool visible = model.Root.activeSelf;
         Object.Destroy(model.Root);
@@ -1571,8 +1544,8 @@ sealed class WoodlandCampArt
         model.Root.SetActive(visible);
         foreach (var renderer in model.Root.GetComponentsInChildren<MeshRenderer>(true))
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-        var cover = DeckShape(new SiteData { Opening = opening, Lane = data.Lane, Grid = data.Grid, Level = data.Level, Cell = data.Cell, Point = data.Point });
-        model.Shadow = Object.Instantiate(deckShadows[cover],data.Point,rotation,root);
+        if (!deckShadows.TryGetValue(cover,out var caster)) caster = deckShadows[(SiteKind.None,0,0)];
+        model.Shadow = Object.Instantiate(caster,data.Point,rotation,root);
         model.Shadow.SetActive(true);
     }
 }

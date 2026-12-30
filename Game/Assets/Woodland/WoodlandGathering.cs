@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using static WoodlandWire;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 sealed class WoodlandGathering
 {
@@ -9,9 +10,17 @@ sealed class WoodlandGathering
     readonly Dictionary<(Item,bool),GameObject> models = new();
     readonly Dictionary<int,GameObject> objects = new();
     readonly Dictionary<int,WoodlandFade> fades = new();
+    readonly Dictionary<int,(Item kind, bool wild)> looks = new();
+    readonly Dictionary<int,(GameObject model, WoodlandFade fade, Item kind, bool wild)> dormant = new();
+    readonly Dictionary<(Item,bool),Stack<(GameObject model, WoodlandFade fade)>> spare = new();
     readonly List<int> fading = new();
+    readonly List<int> pending = new();
+    readonly HashSet<int> queued = new();
     readonly Transform root = new GameObject("Collectibles").transform;
     public readonly Dictionary<int,ResourceNode> Nodes = new();
+    const float Keep = 160f;
+    const double FrameBudgetMs = 2;
+    const int SpareCap = 48;
     float nextStrike;
     Vector3 firearmDirection;
     bool harvesting;
@@ -23,6 +32,14 @@ sealed class WoodlandGathering
     {
         foreach (var pack in new[] { "Kit", "Tools", "Melee", "Food", "Medical", "Weapons" })
             art.LoadSurvivalPack(pack);
+        // First mesh copies hitch; keep the common finds ready before the world appears.
+        foreach (var kind in new[] { Item.Stone, Item.Branch, Item.Fibre, Item.Berries, Item.Mushrooms })
+        {
+            Model(kind,true);
+            Model(kind,false);
+        }
+        foreach (var kind in new[] { Item.None, Item.Wood, Item.CookedBerries, Item.CookedMushrooms, Item.Meat, Item.CookedMeat, Item.Torch, Item.Bandage })
+            Model(kind,false);
     }
 
     public void Hit(Item tool, Vector3 point, float distance) =>
@@ -439,7 +456,21 @@ sealed class WoodlandGathering
         Nodes[node.Id] = node;
         if (node.Tool != Item.None) return; // Already present in the shared tree/rock batches.
         if (objects.ContainsKey(node.Id)) return;
-        var model = Spawn(node.Yield.Kind,node.Dropped == 0 && node.Loot == 0,root);
+        // Returning finds keep their mesh. Fresh copies wait for the frame budget.
+        if (dormant.Remove(node.Id,out var kept))
+        {
+            Show(node,kept.model,kept.fade);
+            return;
+        }
+        if (queued.Add(node.Id)) pending.Add(node.Id);
+    }
+
+    static bool Wild(ResourceNode node) => node.Dropped == 0 && node.Loot == 0;
+
+    void Show(ResourceNode node, GameObject model, WoodlandFade fade)
+    {
+        model.transform.SetParent(root,false);
+        model.transform.localScale = Vector3.one;
         if (WoodlandRange.TryHang(node.Position,node.Yield.Kind,out bool vertical,out float hangYaw))
         {
             if (WoodlandArms.Grenade(node.Yield.Kind)) model.transform.localScale *= .5f;
@@ -450,8 +481,111 @@ sealed class WoodlandGathering
             float yaw = WoodlandArms.Known(node.Yield.Kind) ? 90f : node.Id*137.5f;
             model.transform.SetPositionAndRotation(node.Position,Quaternion.Euler(0,yaw,0));
         }
-        objects.Add(node.Id,model);
-        fades.Add(node.Id,new WoodlandFade(model));
+        model.SetActive(true);
+        fade.Set(0);
+        objects[node.Id] = model;
+        fades[node.Id] = fade;
+        looks[node.Id] = (node.Yield.Kind,Wild(node));
+    }
+
+    void SpawnFind(ResourceNode node)
+    {
+        bool wild = Wild(node);
+        GameObject model;
+        WoodlandFade fade;
+        if (spare.TryGetValue((node.Yield.Kind,wild),out var pool) && pool.Count > 0)
+        {
+            (model,fade) = pool.Pop();
+        }
+        else
+        {
+            model = Spawn(node.Yield.Kind,wild,root);
+            fade = new WoodlandFade(model);
+        }
+        Show(node,model,fade);
+    }
+
+    void Pump(Vector3 player)
+    {
+        if (pending.Count == 0) return;
+        pending.Sort((a,b) =>
+        {
+            float da = Nodes.TryGetValue(a,out var left) ? (left.Position-player).sqrMagnitude : float.MaxValue;
+            float db = Nodes.TryGetValue(b,out var right) ? (right.Position-player).sqrMagnitude : float.MaxValue;
+            return da.CompareTo(db);
+        });
+        var clock = Stopwatch.StartNew();
+        int spawned = 0;
+        for (int i=0; i<pending.Count;)
+        {
+            int id = pending[i];
+            if (!Nodes.TryGetValue(id,out var node) || node.Tool != Item.None || objects.ContainsKey(id))
+            {
+                queued.Remove(id);
+                pending.RemoveAt(i);
+                continue;
+            }
+            if (dormant.Remove(id,out var kept))
+            {
+                queued.Remove(id);
+                pending.RemoveAt(i);
+                Show(node,kept.model,kept.fade);
+                continue;
+            }
+            if (spawned > 0 && clock.Elapsed.TotalMilliseconds >= FrameBudgetMs) break;
+            queued.Remove(id);
+            pending.RemoveAt(i);
+            SpawnFind(node);
+            spawned++;
+        }
+    }
+
+    void Stash(int id)
+    {
+        var model = objects[id];
+        var fade = fades[id];
+        objects.Remove(id);
+        fades.Remove(id);
+        looks.TryGetValue(id,out var look);
+        looks.Remove(id);
+        if (!model) return;
+        model.SetActive(false);
+        dormant[id] = (model,fade,look.kind,look.wild);
+    }
+
+    void Evict(Vector3 player)
+    {
+        if (dormant.Count == 0) return;
+        fading.Clear();
+        float keepSq = Keep*Keep;
+        foreach (var pair in dormant)
+        {
+            var model = pair.Value.model;
+            if (!model || (model.transform.position-player).sqrMagnitude > keepSq)
+                fading.Add(pair.Key);
+        }
+        var clock = Stopwatch.StartNew();
+        int moved = 0;
+        foreach (int id in fading)
+        {
+            if (moved > 0 && clock.Elapsed.TotalMilliseconds >= FrameBudgetMs) break;
+            var kept = dormant[id];
+            dormant.Remove(id);
+            Recycle(kept.model,kept.fade,kept.kind,kept.wild);
+            moved++;
+        }
+    }
+
+    void Recycle(GameObject model, WoodlandFade fade, Item kind, bool wild)
+    {
+        if (!model) return;
+        model.SetActive(false);
+        model.transform.localScale = Vector3.one;
+        var key = (kind,wild);
+        if (!spare.TryGetValue(key,out var pool))
+            spare[key] = pool = new Stack<(GameObject,WoodlandFade)>();
+        if (pool.Count < SpareCap) pool.Push((model,fade));
+        else Object.Destroy(model);
     }
 
     static void Seat(GameObject gun, GameObject part)
@@ -551,8 +685,9 @@ sealed class WoodlandGathering
         return renderer ? renderer.bounds : new Bounds(body.transform.position,Vector3.zero);
     }
 
-    public void Animate()
+    public void Animate(Vector3 player)
     {
+        Pump(player);
         fading.Clear();
         foreach (var pair in objects) fading.Add(pair.Key);
         foreach (int id in fading)
@@ -561,16 +696,15 @@ sealed class WoodlandGathering
             if (!fades.TryGetValue(id, out var fade))
             {
                 if (visible) continue;
-                Object.Destroy(objects[id]);
+                if (objects.TryGetValue(id,out var orphan) && orphan) Object.Destroy(orphan);
                 objects.Remove(id);
                 continue;
             }
             fade.Set(WoodlandSight.Fade(fade.Alpha,visible,Time.deltaTime));
             if (visible || fade.Alpha > 0) continue;
-            Object.Destroy(objects[id]);
-            objects.Remove(id);
-            fades.Remove(id);
+            Stash(id);
         }
+        Evict(player);
     }
 
     public void Suspend(WoodlandBagUI ui, bool clearPrompt = true)

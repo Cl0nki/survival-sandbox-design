@@ -431,7 +431,7 @@ public sealed class WoodlandView
     internal void AnimateActors(WoodlandGathering gathering, IEnumerable<Site> sites = null)
     {
         foreach (var actor in actors) actor.Animate(gathering,self.Figure.position,actor == self,sites,aiming,world);
-        gathering?.Animate();
+        gathering?.Animate(self.Figure.position);
     }
 
     internal Intent Update(WoodlandBagUI bag, WoodlandGathering gathering, WoodlandFauna fauna, bool interactive)
