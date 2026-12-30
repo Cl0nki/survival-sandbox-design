@@ -302,7 +302,18 @@ sealed class WoodlandBuildUI
             solids.Build(msg.Data);
             solids.Toggle(msg.Data);
         }
+        if (msg.Data.Complete && msg.Data.Stair && !msg.Data.WalkStair) RefreshStairDecks(msg.Data);
         Physics.SyncTransforms();
+    }
+
+    void RefreshStairDecks(SiteData stair)
+    {
+        foreach (var site in Sites.Values)
+        {
+            var deck = site.Data;
+            if (deck.Kind != SiteKind.Deck || deck.Grid != stair.Grid || deck.Level != stair.Level+1) continue;
+            solids.Deck(deck,Sites.Values);
+        }
     }
 
     int Held(Item kind)
@@ -402,7 +413,9 @@ sealed class WoodlandBuildUI
     {
         bool fence = WoodlandBuildCatalog.FenceLine(selected);
         bool walkway = WoodlandBuildCatalog.Walkway(selected);
-        bool line = fence || walkway;
+        bool wall = WoodlandBuildCatalog.Wall(selected);
+        bool floor = WoodlandBuildCatalog.FloorFill(selected);
+        bool line = WoodlandBuildCatalog.DragPlace(selected);
         bool release = WoodlandBinds.Released(WoodlandAction.Fire);
         if (!line || !WoodlandBinds.Held(WoodlandAction.Fire) && !release) drawing = false;
         var ray = camera.ScreenPointToRay(mouse);
@@ -414,14 +427,14 @@ sealed class WoodlandBuildUI
             aim.y = world.Surface(aim.x,aim.z,player.y);
         }
         if (line && click) { drawing = true; drawFrom = aim; flip = 0; }
-        float span = line ? WoodlandBuildCatalog.Get(selected).Footprint.x*2f : 0;
+        float span = !line ? 0 : wall || floor ? WoodlandGrid.Size : WoodlandBuildCatalog.Get(selected).Footprint.x*2f;
         var drag = aim-drawFrom;
         drag.y = 0;
         bool stretch = drawing && drag.sqrMagnitude >= span*span*.25f;
         if (stretch && WoodlandBinds.Pressed(WoodlandAction.Reload))
         {
             if (walkway) rotation = (byte)((rotation+4)%8);
-            else flip = (byte)((flip+4)%8);
+            else if (fence) flip = (byte)((flip+4)%8);
         }
         else if (selected != SiteKind.Floor && !WoodlandBuildCatalog.Wall(selected) && WoodlandBinds.Pressed(WoodlandAction.Reload))
         {
@@ -441,29 +454,39 @@ sealed class WoodlandBuildUI
             var from = drawing ? drawFrom : aim;
             if (walkway)
                 WoodlandWalkway.Stroke(Sites.Values,1,from,aim,rotation,player,strokeSites,stroke,world.Ground);
+            else if (wall)
+                WoodlandSites.WallStroke(Sites.Values,1,selected,from,aim,rotation,player,strokeSites,stroke,world.Ground);
+            else if (floor)
+                WoodlandSites.FloorStroke(Sites.Values,1,from,aim,player,strokeSites,stroke,world.Ground);
             else
                 WoodlandSites.FenceStroke(Sites.Values,1,selected,from,aim,rotation,flip,player,strokeSites,stroke,world.Ground);
-            ClipStroke(player,gathering);
+            ClipStroke(player,gathering,!floor);
             art.PreviewLine(selected,stroke);
             int ready = 0;
             var fault = SiteResult.Planned;
             foreach (var mark in stroke)
             {
                 if (mark.Result == SiteResult.Planned) ready++;
-                else { fault = mark.Result; break; }
+                else if (fault == SiteResult.Planned) fault = mark.Result;
+                if (!floor && mark.Result != SiteResult.Planned) break;
             }
             var shown = stroke.Count > 0 ? stroke[stroke.Count-1].Plan.Point : aim;
+            string draw = floor ? "Reihe oder Fläche setzen" : "Reihe setzen";
             string text = ready == 0 ? $"<color=#FF9988>{Message(fault)}</color>" :
-                !drawing ? "<color=#9AE6B1>Ziehen</color>   Reihe setzen" :
+                !drawing ? $"<color=#9AE6B1>Ziehen</color>   {draw}" :
                 $"<color=#9AE6B1>Loslassen</color>   {(ready == 1 ? "Plan setzen" : $"{ready} Pläne setzen")}";
             ShowTarget(camera,shown+Vector3.up*.8f,text);
             if (release && drawing)
             {
-                if (stretch && stroke.Count > 0) rotation = walkway ? rotation : stroke[0].Turn;
+                if (stretch && stroke.Count > 0) rotation = walkway || wall || floor ? rotation : stroke[0].Turn;
                 drawing = false;
                 foreach (var mark in stroke)
                 {
-                    if (mark.Result != SiteResult.Planned) break;
+                    if (mark.Result != SiteResult.Planned)
+                    {
+                        if (floor) continue;
+                        break;
+                    }
                     var place = walkway ? mark.Aim : mark.Plan.Point;
                     Request(new SiteRequest {
                         Action = SiteAction.Place, Kind = selected,
@@ -512,13 +535,14 @@ sealed class WoodlandBuildUI
             Request(new SiteRequest { Action = SiteAction.Place, Kind = selected, Point = xz, Rotation = rotation });
     }
 
-    void ClipStroke(Vector3 player, WoodlandGathering gathering)
+    void ClipStroke(Vector3 player, WoodlandGathering gathering, bool stop = true)
     {
         for (int i=0; i<stroke.Count; i++)
         {
             var mark = stroke[i];
             if (mark.Result != SiteResult.Planned)
             {
+                if (!stop) continue;
                 if (i+1 < stroke.Count) stroke.RemoveRange(i+1,stroke.Count-(i+1));
                 return;
             }
@@ -535,6 +559,7 @@ sealed class WoodlandBuildUI
             if (!blocked) continue;
             mark.Result = SiteResult.Blocked;
             stroke[i] = mark;
+            if (!stop) continue;
             if (i+1 < stroke.Count) stroke.RemoveRange(i+1,stroke.Count-(i+1));
             return;
         }

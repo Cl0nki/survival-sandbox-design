@@ -33,6 +33,7 @@ public static class WoodlandStairs
         new(new(0,2.92f,1.81f),new(Width,.16f,.38f));
 
     static readonly Rect[] solid = { new(-WoodlandGrid.Half,-WoodlandGrid.Half,WoodlandGrid.Size,WoodlandGrid.Size) };
+    static readonly Rect[] open = System.Array.Empty<Rect>();
     // Keep the half-wall under the upper storey, even next to a stairwell.
     // The rim ends flush with the wall collider, outside the 1.1 m flights.
     const float Rim = .09f;
@@ -57,7 +58,10 @@ public static class WoodlandStairs
             if (x1-x0 < .02f || z1-z0 < .02f) continue;
             clipped.Add(new Rect(x0-ox,z0-oz,x1-x0,z1-z0));
         }
-        return clipped.Count > 0 ? clipped.ToArray() : solid;
+        if (clipped.Count > 0) return clipped.ToArray();
+        // A tile that sits entirely in the stairwell stays open. Falling back to
+        // a solid slab would close the flight even after the deck opening is set.
+        return opening == SiteKind.None ? solid : open;
     }
 
     static Rect[] LegacyPanels(SiteKind opening, sbyte lane)
