@@ -7,6 +7,7 @@ using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using static WoodlandWire;
 
@@ -31,6 +32,7 @@ public sealed class WoodlandSession : MonoBehaviour
     string hostedToken;
     Process hosted;
     BuildCharge pendingCharge;
+    WoodlandStartUI.Choice lastChoice;
 
     string Option(string name, string fallback = null)
     {
@@ -128,8 +130,9 @@ public sealed class WoodlandSession : MonoBehaviour
         lobby = !smoke && !Has("-woodlandPort") && !Has("-woodlandJoin");
         if (!smoke)
         {
-            menu = new WoodlandMenuUI(clientDoc,Application.Quit);
-            start = new WoodlandStartUI(clientDoc,() => menu.OpenSettings(),Application.Quit,lobby,choice => StartCoroutine(HostAndJoin(choice)));
+            menu = new WoodlandMenuUI(clientDoc,Application.Quit,() => StartCoroutine(ResetSurvival()));
+            start = new WoodlandStartUI(clientDoc,() => menu.OpenSettings(),Application.Quit,lobby,
+                choice => StartCoroutine(HostAndJoin(choice)),ResetSurvivalSave);
             status.style.display = DisplayStyle.None;
         }
         if (!lobby) Connect(ushort.Parse(Option("-woodlandPort","7777")));
@@ -192,6 +195,7 @@ public sealed class WoodlandSession : MonoBehaviour
                 start.BringToFront();
                 menu?.BringToFront();
                 start.SetWorld(world.Range ? "Schießstand" : world.Meadow ? "Grasland" : world.Plains ? "Ebene" : world.Survival ? "Survival" : "Waldwelt");
+                menu?.SetSurvivalReset(lobby && world.Survival);
                 start.SetReady(true);
                 bag.Cover(start.Open);
             }
@@ -325,8 +329,52 @@ public sealed class WoodlandSession : MonoBehaviour
         });
     }
 
+    void ResetSurvivalSave(WoodlandStartUI.Choice choice)
+    {
+        if (choice == null || choice.Map != "survival") return;
+        if (!WoodlandHost.ResetSurvivalSave(choice.Seed,choice.Size,out var error))
+        {
+            start.Fail(error);
+            return;
+        }
+        start.SetNotice("Survival-Karte zurückgesetzt");
+    }
+
+    IEnumerator ResetSurvival()
+    {
+        if (!lobby || lastChoice == null || lastChoice.Map != "survival") yield break;
+        menu?.SetOpen(false);
+        start.SetBusy("Setze die Survival-Karte zurück…");
+        DropClient();
+        var process = hosted;
+        DropHost();
+        float limit = Time.realtimeSinceStartup + 8f;
+        while (process != null && !process.HasExited && Time.realtimeSinceStartup < limit)
+            yield return null;
+        view = null;
+        clientWorld = null;
+        bag = null;
+        gathering = null;
+        fauna = null;
+        check = null;
+        disconnected = false;
+        joinFailed = false;
+        if (!WoodlandHost.PortFree(WoodlandHost.Port("survival")))
+        {
+            start.Fail("Survival läuft noch. Zuerst die Sitzung beenden.");
+            yield break;
+        }
+        if (!WoodlandHost.ResetSurvivalSave(lastChoice.Seed,lastChoice.Size,out var error))
+        {
+            start.Fail(error);
+            yield break;
+        }
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
     IEnumerator HostAndJoin(WoodlandStartUI.Choice choice)
     {
+        lastChoice = choice;
         start.SetBusy("Starte die lokale Sitzung…");
         int port = WoodlandHost.Port(choice.Map);
         hostedToken = WoodlandHost.TokenPrefix(choice.Map) + "-0";

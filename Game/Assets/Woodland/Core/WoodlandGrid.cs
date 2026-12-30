@@ -262,6 +262,7 @@ public static class WoodlandGrid
         if (a.Walkway || b.Walkway)
             return a.Walkway && WoodlandWalkway.Conflict(a,b) || b.Walkway && WoodlandWalkway.Conflict(b,a);
         if (a.Level != b.Level) return false;
+        if (a.WallTorch || b.WallTorch) return WallTorchConflict(a,b);
         if (a.Furniture) return FurnitureConflict(a,b);
         if (b.Furniture) return FurnitureConflict(b,a);
         if (a.Grid != 0 && a.Grid == b.Grid) return a.Cell == b.Cell;
@@ -325,5 +326,79 @@ public static class WoodlandGrid
                 tile.Revision++;
             }
         }
+    }
+
+    // The torch sits on the nearer face of the closest finished solid wall.
+    public static SiteResult SeatWallTorch(IEnumerable<Site> nearby, int owner, Vector3 aim, ref SiteData plan)
+    {
+        SiteData wall = default;
+        float nearest = 1.35f*1.35f;
+        foreach (var site in nearby)
+        {
+            var edge = site.Data;
+            if (site.Owner != owner || !edge.Complete || !edge.Edge) continue;
+            if (Mathf.Abs(edge.Point.y-aim.y) > 1.25f) continue;
+            float distance = edge.DistanceSquared(aim,true);
+            if (distance >= nearest) continue;
+            nearest = distance;
+            wall = edge;
+        }
+        if (wall.Id == 0) return SiteResult.NeedWall;
+        if (wall.Wall != WallState.Solid) return SiteResult.NeedSolid;
+        var local = Quaternion.Inverse(wall.Basis)*(aim-wall.Point);
+        float along = Mathf.Clamp(local.x,-Half+.16f,Half-.16f);
+        float face = local.z >= 0 ? 1f : -1f;
+        plan.Grid = wall.Grid;
+        plan.Level = wall.Level;
+        plan.Cell = wall.Cell;
+        plan.Rotation = face > 0 ? wall.Rotation : (byte)((wall.Rotation+4)%8);
+        plan.Point = wall.Point+wall.Basis*new Vector3(along,0,face*(.09f+WoodlandSight.WallTorchOut));
+        plan.Point.y = wall.Point.y;
+        return SiteResult.Planned;
+    }
+
+    public static bool HostWall(IEnumerable<Site> nearby, SiteData torch, out SiteData wall, bool anyFace = false, int owner = 0)
+    {
+        wall = default;
+        if (!torch.WallTorch) return false;
+        float best = .42f*.42f;
+        foreach (var site in nearby)
+        {
+            var edge = site.Data;
+            if (!edge.Complete || !edge.Edge || edge.Wall != WallState.Solid) continue;
+            if (owner != 0 && site.Owner != owner) continue;
+            if (torch.Grid != 0 && (edge.Grid != torch.Grid || edge.Level != torch.Level)) continue;
+            if (Mathf.Abs(edge.Point.y-torch.Point.y) > 1.25f) continue;
+            var local = Quaternion.Inverse(edge.Basis)*(torch.Point-edge.Point);
+            if (Mathf.Abs(local.x) > Half-.08f || Mathf.Abs(local.z) > .42f) continue;
+            if (!anyFace)
+            {
+                float face = Vector3.Dot(torch.Basis*Vector3.forward,edge.Basis*Vector3.forward) >= 0 ? 1f : -1f;
+                if (local.z*face < .04f) continue;
+            }
+            float distance = local.x*local.x+local.z*local.z;
+            if (distance >= best) continue;
+            best = distance;
+            wall = edge;
+        }
+        return wall.Id != 0;
+    }
+
+    static bool WallTorchConflict(SiteData a, SiteData b)
+    {
+        var torch = a.WallTorch ? a : b;
+        var other = a.WallTorch ? b : a;
+        if (other.Floor) return false;
+        if (other.Edge)
+        {
+            if (HostWall(new[] { new Site { Data = other } },torch,out _)) return false;
+            if (other.Grid == torch.Grid && other.Level == torch.Level && other.Cell == torch.Cell)
+                return false;
+            return other.DistanceSquared(torch.Point,true) < .22f*.22f;
+        }
+        if (other.WallTorch)
+            return WoodlandSites.DistanceSquared(torch.Point,other.Point) < .34f*.34f;
+        if (!other.Furniture && !other.Stair) return false;
+        return FurnitureConflict(torch,other);
     }
 }

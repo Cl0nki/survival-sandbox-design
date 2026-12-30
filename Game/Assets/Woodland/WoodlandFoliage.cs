@@ -40,18 +40,32 @@ sealed class WoodlandFoliage
     }
 
     const int Radius = 3;
+    const int CacheLimit = 64;
+    const double FrameBudgetMs = 4;
     readonly int grassRadius;
+    readonly int stages;
     readonly Dictionary<Vector2Int,Cell> cells = new();
+    readonly Dictionary<Vector2Int,Cell> cache = new();
+    readonly Queue<Vector2Int> cached = new();
     readonly Queue<Vector2Int> pending = new();
-    readonly Stack<Vector2Int> outgoing = new();
+    readonly List<Vector2Int> outgoing = new();
     readonly System.Action<Vector2Int> populate;
+    readonly System.Func<Vector2Int,int,double,bool> populateStage;
+    readonly System.Action cancelBuild;
     Vector2Int? center;
+    Vector2Int? buildingKey;
+    int buildingStage;
     Cell building;
 
-    public WoodlandFoliage(System.Action<Vector2Int> populate, int grassRadius = 2)
+    public WoodlandFoliage(System.Action<Vector2Int> populate, int grassRadius = 2,
+        int stages = 1, System.Func<Vector2Int,int,double,bool> populateStage = null,
+        System.Action cancelBuild = null)
     {
         this.populate = populate;
         this.grassRadius = grassRadius;
+        this.stages = Mathf.Max(1,stages);
+        this.populateStage = populateStage;
+        this.cancelBuild = cancelBuild;
     }
 
     // Alpha-cut ferns, bushes and ground plants shimmer in the shadow map.
@@ -72,7 +86,9 @@ sealed class WoodlandFoliage
 
     public void Rebuild(Vector2Int key)
     {
-        if (!cells.TryGetValue(key,out building)) return;
+        if (buildingKey == key) DropBuild();
+        if (!cells.TryGetValue(key,out var cell) && !cache.TryGetValue(key,out cell)) return;
+        building = cell;
         building.Clear();
         populate(key);
         building = null;
@@ -86,14 +102,29 @@ sealed class WoodlandFoliage
         outgoing.Clear();
         foreach (var key in cells.Keys)
             if (Mathf.Abs(key.x-next.x)>Radius || Mathf.Abs(key.y-next.y)>Radius)
-                outgoing.Push(key);
+                outgoing.Add(key);
+        foreach (var key in outgoing)
+        {
+            cache[key] = cells[key];
+            cached.Enqueue(key);
+            cells.Remove(key);
+        }
+        while (cache.Count > CacheLimit && cached.Count > 0)
+        {
+            var old = cached.Dequeue();
+            if (!cache.Remove(old,out var stale)) continue;
+            stale.Clear();
+        }
+        if (buildingKey != null &&
+            (Mathf.Abs(buildingKey.Value.x-next.x)>Radius || Mathf.Abs(buildingKey.Value.y-next.y)>Radius))
+            DropBuild();
         for (int ring=0; ring<=Radius; ring++)
         for (int z=-ring; z<=ring; z++)
         for (int x=-ring; x<=ring; x++)
         {
             if (Mathf.Max(Mathf.Abs(x),Mathf.Abs(z)) != ring) continue;
             var key = next + new Vector2Int(x,z);
-            if (!cells.ContainsKey(key)) pending.Enqueue(key);
+            if (!cells.ContainsKey(key) && buildingKey != key) pending.Enqueue(key);
         }
     }
 
@@ -101,25 +132,65 @@ sealed class WoodlandFoliage
     {
         bool initial = !center.HasValue;
         if (center != next) Plan(next);
-        // Build the initial view before revealing it. While moving, the incoming strip
-        // starts 96 m away; recycle just one distant cell each frame, even at corners.
-        int budget = initial ? pending.Count : 1;
-        while (budget-- > 0 && pending.Count != 0)
+        long mark = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        // Build the initial view before revealing it. While moving, keep each
+        // frame under a few milliseconds and reuse cells the player just left.
+        double budget = initial ? double.PositiveInfinity : FrameBudgetMs;
+        bool progressed = false;
+        while (buildingKey != null || pending.Count != 0)
         {
-            if (outgoing.Count != 0)
+            double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp()-mark)*ms;
+            if (progressed && elapsed >= budget) break;
+            if (buildingKey == null)
             {
-                var old = outgoing.Pop();
-                building = cells[old];
-                cells.Remove(old);
-                building.Clear();
+                if (Begin(pending.Dequeue()))
+                {
+                    progressed = true;
+                    continue;
+                }
             }
-            else building = new Cell();
-            var key = pending.Dequeue();
-            populate(key);
-            cells.Add(key,building);
-            building = null;
+            Step(budget-elapsed);
+            progressed = true;
+            if (buildingStage >= stages)
+            {
+                cells[buildingKey.Value] = building;
+                buildingKey = null;
+                building = null;
+                buildingStage = 0;
+            }
         }
         foreach (var (key,cell) in cells)
             cell.Draw(Mathf.Abs(key.x-next.x)<=grassRadius && Mathf.Abs(key.y-next.y)<=grassRadius);
+    }
+
+    bool Begin(Vector2Int key)
+    {
+        if (cells.ContainsKey(key)) return true;
+        if (cache.Remove(key,out var kept))
+        {
+            cells[key] = kept;
+            return true;
+        }
+        buildingKey = key;
+        buildingStage = 0;
+        building = new Cell();
+        return false;
+    }
+
+    void Step(double remainMs)
+    {
+        bool done = populateStage == null || stages <= 1 || populateStage(buildingKey.Value,buildingStage,remainMs);
+        if (populateStage == null || stages <= 1) populate(buildingKey.Value);
+        if (done) buildingStage += populateStage != null && stages > 1 ? 1 : stages;
+    }
+
+    void DropBuild()
+    {
+        building?.Clear();
+        buildingKey = null;
+        building = null;
+        buildingStage = 0;
+        cancelBuild?.Invoke();
     }
 }

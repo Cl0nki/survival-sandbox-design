@@ -12,12 +12,14 @@ public sealed class WoodlandCutaway
     readonly HashSet<Vector2Int> footprint = new();
     readonly HashSet<(byte level, Vector2Int cell)> enclosed = new();
     readonly Dictionary<Vector2Int,int> rooms = new();
+    readonly Dictionary<Vector2Int,SiteData> tiles = new();
     readonly Dictionary<Vector2Int,SiteData> walls = new();
     readonly HashSet<int> seenRooms = new();
+    readonly HashSet<int> blocking = new();
     readonly HashSet<Vector2Int> seenCells = new();
     readonly Queue<Vector2Int> pending = new();
     SiteData floor;
-    bool sealedView;
+    bool sealedView, aimed;
 
     public void Begin(SiteData support)
     {
@@ -25,10 +27,12 @@ public sealed class WoodlandCutaway
         footprint.Clear();
         enclosed.Clear();
         rooms.Clear();
+        tiles.Clear();
         walls.Clear();
         seenRooms.Clear();
+        blocking.Clear();
         seenCells.Clear();
-        sealedView = false;
+        sealedView = aimed = false;
     }
 
     public void Include(SiteData tile)
@@ -40,6 +44,7 @@ public sealed class WoodlandCutaway
         enclosed.Add((tile.Level,tile.Cell));
         if (tile.Level != floor.Level) return;
         rooms[tile.Cell] = tile.Room;
+        tiles[tile.Cell] = tile;
         if (tile.Room == floor.Room) footprint.Add(tile.Cell);
     }
 
@@ -122,9 +127,65 @@ public sealed class WoodlandCutaway
         floor.Room != 0 && deck.Kind == SiteKind.Deck && deck.Grid == floor.Grid &&
         deck.Level == floor.Level+1 && UnseenRoom(deck);
 
+    public void Aim(Vector3 player, Vector3 camera)
+    {
+        aimed = true;
+        blocking.Clear();
+        if (floor.Room == 0) return;
+        foreach (var tile in tiles.Values)
+        {
+            if (tile.Room == floor.Room || blocking.Contains(tile.Room)) continue;
+            if (Crosses(tile,camera,player)) blocking.Add(tile.Room);
+        }
+    }
+
+    bool RoomBlocked(Vector2Int cell) =>
+        rooms.TryGetValue(cell,out int room) && blocking.Contains(room);
+
+    bool BlockingEdge(SiteData wall)
+    {
+        var axis = (wall.Cell.x & 1) != 0 ? Vector2Int.right : Vector2Int.up;
+        return RoomBlocked(wall.Cell-axis) || RoomBlocked(wall.Cell+axis);
+    }
+
+    // A closed room between camera and figure keeps its foundations and wall
+    // stubs. Roof, furniture and stairs stay hidden so the interior stays closed.
+    public bool Occluded(SiteData part)
+    {
+        if (!aimed || floor.Room == 0 || part.Grid != floor.Grid || blocking.Count == 0) return false;
+        if (part.Edge || part.Kind is SiteKind.Flag or SiteKind.Floor) return false;
+        return RoomBlocked(CellOf(part));
+    }
+
+    static bool Crosses(SiteData tile, Vector3 from, Vector3 to)
+    {
+        var inverse = Quaternion.Inverse(tile.Basis);
+        var a = inverse*(from-tile.Point);
+        var b = inverse*(to-tile.Point);
+        float dx = b.x-a.x, dz = b.z-a.z, t0 = 0, t1 = 1, h = WoodlandGrid.Half;
+        bool Clip(float p, float q)
+        {
+            if (Mathf.Abs(p) < 1e-8f) return q >= 0;
+            float r = q/p;
+            if (p < 0)
+            {
+                if (r > t1) return false;
+                if (r > t0) t0 = r;
+            }
+            else
+            {
+                if (r < t0) return false;
+                if (r < t1) t1 = r;
+            }
+            return true;
+        }
+        return Clip(-dx,a.x+h) && Clip(dx,h-a.x) && Clip(-dz,a.z+h) && Clip(dz,h-a.z) && t0 < t1;
+    }
+
     public bool LowerWall(SiteData wall, Vector3 player, Vector3 camera)
     {
-        if (floor.Room == 0 || wall.Grid != floor.Grid || wall.Level != floor.Level || !LocalEdge(wall)) return false;
+        if (floor.Room == 0 || wall.Grid != floor.Grid || wall.Level != floor.Level) return false;
+        if (!LocalEdge(wall) && !(aimed && BlockingEdge(wall))) return false;
         var normal = wall.Basis*Vector3.forward;
         return Vector3.Dot(player-wall.Point,normal)*Vector3.Dot(camera-wall.Point,normal) < 0;
     }

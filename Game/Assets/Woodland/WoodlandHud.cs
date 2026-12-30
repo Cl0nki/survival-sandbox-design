@@ -34,10 +34,13 @@ sealed class WoodlandHud
     }
 
     readonly Meter health, food, stamina;
-    readonly VisualElement meters, death, marker, pointer;
-    readonly Label distance, respawn, phase, ammo;
+    readonly VisualElement meters, death, marker, pointer, buildInfo;
+    readonly Label distance, respawn, phase, ammo, stamp, fps;
     string lastAmmo;
     string lastPhase;
+    string lastFps;
+    float fpsTime;
+    int fpsFrames;
     readonly Dictionary<int,Vector3> markers = new();
     public bool Dead { get; private set; }
     public int MarkerCount => markers.Count;
@@ -52,7 +55,11 @@ sealed class WoodlandHud
         food = new Meter(meters,"Sättigung","food");
         stamina = new Meter(meters,"Ausdauer","stamina");
         ammo = Add<Label>(meters,"ammo");
-        Add<Label>(layer,"build-stamp").text = BuildStamp();
+        buildInfo = Add<VisualElement>(layer,"build-info");
+        stamp = Add<Label>(buildInfo,"build-stamp");
+        stamp.text = BuildStamp();
+        fps = Add<Label>(buildInfo,"build-fps");
+        Show(buildInfo,false);
         marker = Add<VisualElement>(layer,"loot-marker");
         pointer = Add<VisualElement>(marker,"bearing");
         Add<VisualElement>(pointer,"arrow");
@@ -131,8 +138,11 @@ sealed class WoodlandHud
         lastPhase = text;
     }
 
+    public void SetDebug(bool open) => Show(buildInfo,open);
+
     public void Update(Vector3 position, float yaw, bool open, float width, bool building)
     {
+        TickFps();
         meters.EnableInClassList("compact",width < (building ? 1240 : 1100));
         Show(meters,State.Health > 0 && !open);
         Show(marker,!open && !Dead && markers.Count > 0);
@@ -155,6 +165,19 @@ sealed class WoodlandHud
         }
         float bearing = Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg-yaw;
         pointer.style.rotate = new Rotate(Angle.Degrees(bearing));
+    }
+
+    void TickFps()
+    {
+        fpsTime += Time.unscaledDeltaTime;
+        fpsFrames++;
+        if (fpsTime < .25f) return;
+        string next = Mathf.RoundToInt(fpsFrames/fpsTime)+" FPS";
+        fpsTime = 0;
+        fpsFrames = 0;
+        if (next == lastFps) return;
+        lastFps = next;
+        fps.text = next;
     }
 
     static string BuildStamp()

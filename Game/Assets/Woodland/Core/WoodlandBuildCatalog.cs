@@ -101,6 +101,7 @@ public static class WoodlandBuildCatalog
         new(SiteKind.Brazier,"Grill","Brennstoff und Kochen","SM_Brazier",new(.54f,.27f),1.07f,BuildTab.Lighting,BuildRole.Light,10,new(2,1)),
         new(SiteKind.Furnace,"Hochofen","Holz zu Kohle, nur draußen","SM_Furnace",new(1.15f,1.15f),2.73f,BuildTab.Lighting,BuildRole.Furniture,WoodlandSight.FireLight,new(3,3)),
         new(SiteKind.LampA,"Baustrahler","Frei platzieren und ausrichten","SM_Lamp_01",new(.16f,.13f),.46f,BuildTab.Lighting,BuildRole.Light,WoodlandSight.LampLight),
+        new(SiteKind.WallTorch,"Wandfackel","Unter Tab herstellen und an eine fertige Wand setzen","",new(.12f,.10f),1.95f,BuildTab.Lighting,BuildRole.Light,WoodlandSight.TorchLight),
 
         new(SiteKind.WoodFenceA,"Zaun","Stacheldraht","SM_Wooden_Fence_01",new(1.5f,.18f),2.43f,BuildTab.Fences,BuildRole.Defense,cells:new(4,1)),
         new(SiteKind.Walkway,"Wehrgang","Hinter den Zaun, 2 m hoch","",new(2,.75f),2f,BuildTab.Fences,BuildRole.Structure),
@@ -204,6 +205,7 @@ public static class WoodlandBuildCatalog
     public static bool Bed(SiteKind kind) => TryGet(kind, out var piece) && piece.Role == BuildRole.Bed;
     public static bool Light(SiteKind kind) => TryGet(kind, out var piece) && (piece.Role == BuildRole.Light || Furnace(kind));
     public static bool Lamp(SiteKind kind) => kind is SiteKind.LampA or SiteKind.LampB or SiteKind.LampC or SiteKind.LampD;
+    public static bool WallTorch(SiteKind kind) => kind == SiteKind.WallTorch;
     public static bool Hearth(SiteKind kind) => kind is SiteKind.BonfireA or SiteKind.BonfireC or SiteKind.Brazier or SiteKind.Fire;
     public static bool Furnace(SiteKind kind) => kind == SiteKind.Furnace;
     public static bool Workbench(SiteKind kind) => kind is SiteKind.WorkbenchA or SiteKind.WorkbenchB;

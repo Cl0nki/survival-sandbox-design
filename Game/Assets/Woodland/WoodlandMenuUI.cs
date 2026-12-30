@@ -48,7 +48,10 @@ sealed class WoodlandMenuUI
     readonly List<Choice> choices = new();
     readonly List<BindRow> binds = new();
     readonly System.Action quit;
+    readonly System.Action resetSurvival;
+    readonly Label resetMap;
     WoodlandBagUI bag;
+    bool survivalReset, confirmReset;
     Page page;
     Tab tab;
     float scroll;
@@ -56,9 +59,10 @@ sealed class WoodlandMenuUI
     bool held, fromTitle, ignoreListen;
     public bool Open { get; private set; }
 
-    public WoodlandMenuUI(UIDocument doc, System.Action quit)
+    public WoodlandMenuUI(UIDocument doc, System.Action quit, System.Action resetSurvival = null)
     {
         this.quit = quit;
+        this.resetSurvival = resetSurvival;
         overlay = Add<VisualElement>(doc.rootVisualElement,"menu-layer");
         overlay.style.unityFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         overlay.styleSheets.Add(Resources.Load<StyleSheet>("WoodlandBag"));
@@ -70,6 +74,8 @@ sealed class WoodlandMenuUI
         Item(pause,Page.Root,"Weiterspielen",() => SetOpen(false),false);
         Item(pause,Page.Root,"Einstellungen",() => ShowSettings(Tab.Audio),false);
         Item(pause,Page.Root,"Tastenbelegung",() => ShowSettings(Tab.Keys),false);
+        resetMap = Item(pause,Page.Root,"Survival zurücksetzen",ResetSurvival,true);
+        Show(resetMap,false);
         Item(pause,Page.Root,"Spiel beenden",quit,true);
         hint = Add<Label>(pause,"menu-hint");
 
@@ -157,6 +163,14 @@ sealed class WoodlandMenuUI
     }
 
     public void Attach(WoodlandBagUI bag) => this.bag = bag;
+
+    public void SetSurvivalReset(bool available)
+    {
+        survivalReset = available && resetSurvival != null;
+        confirmReset = false;
+        resetMap.text = "Survival zurücksetzen";
+        Show(resetMap,survivalReset);
+    }
 
     public void BringToFront() => overlay.BringToFront();
 
@@ -302,6 +316,8 @@ sealed class WoodlandMenuUI
             PaintHover(hover,false);
             hover = -1;
             fromTitle = false;
+            confirmReset = false;
+            resetMap.text = "Survival zurücksetzen";
             WoodlandAudio.Current?.Play("UiClose");
         }
     }
@@ -341,12 +357,27 @@ sealed class WoodlandMenuUI
         RefreshScroll();
     }
 
-    void Item(VisualElement parent, Page owner, string text, System.Action click, bool danger)
+    Label Item(VisualElement parent, Page owner, string text, System.Action click, bool danger)
     {
         var item = Add<Label>(parent,"menu-item");
         item.text = text;
         if (danger) item.AddToClassList("danger");
         hits.Add((item,click,owner));
+        return item;
+    }
+
+    void ResetSurvival()
+    {
+        if (!survivalReset) return;
+        if (!confirmReset)
+        {
+            confirmReset = true;
+            resetMap.text = "Wirklich zurücksetzen";
+            return;
+        }
+        confirmReset = false;
+        resetMap.text = "Survival zurücksetzen";
+        resetSurvival();
     }
 
     void TabButton(VisualElement parent, Tab owner, string text)
@@ -578,6 +609,7 @@ sealed class WoodlandMenuUI
     bool Visible((VisualElement Item, System.Action Click, Page Page) hit)
     {
         if (hit.Page != page) return false;
+        if (hit.Item.resolvedStyle.display == DisplayStyle.None) return false;
         if (page != Page.Settings) return true;
         if (hit.Item.ClassListContains("menu-tab") || hit.Item.ClassListContains("menu-close") || hit.Item.ClassListContains("menu-reset"))
             return true;

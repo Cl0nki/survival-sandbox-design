@@ -15,6 +15,7 @@ sealed class WoodlandStartUI
     enum Page { Title, Maps }
 
     readonly VisualElement overlay, titlePage, mapsPage, startItem, mapStartItem, backItem, seedRow, sizeRow, oneWindow, twoWindows;
+    readonly Label resetItem;
     readonly Label status, hint, mapStatus, mapHint, mapName, seedValue, sizeValue;
     readonly VisualElement[] cards = new VisualElement[5];
     readonly string[] maps = { "survival", "range", "meadow", "wood", "plains" };
@@ -29,20 +30,22 @@ sealed class WoodlandStartUI
     };
     readonly System.Action settings, quit;
     readonly System.Action<Choice> play;
+    readonly System.Action<Choice> reset;
     readonly System.Collections.Generic.List<(VisualElement Item, System.Action Click, Page Page)> hits = new();
     readonly bool lobby;
     Page page;
     int hover = -1, selected, clients = 1;
-    string seedText = "2031", sizeText = "2000", field, error, busy;
-    bool held, ready, lost;
+    string seedText = "2031", sizeText = "2000", field, error, busy, notice;
+    bool held, ready, lost, confirmReset;
     public bool Open { get; private set; } = true;
 
-    public WoodlandStartUI(UIDocument doc, System.Action settings, System.Action quit, bool lobby, System.Action<Choice> play)
+    public WoodlandStartUI(UIDocument doc, System.Action settings, System.Action quit, bool lobby, System.Action<Choice> play, System.Action<Choice> reset = null)
     {
         this.settings = settings;
         this.quit = quit;
         this.lobby = lobby;
         this.play = play;
+        this.reset = reset;
         overlay = Add<VisualElement>(doc.rootVisualElement,"start-layer");
         overlay.style.unityFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         overlay.styleSheets.Add(Resources.Load<StyleSheet>("WoodlandBag"));
@@ -94,6 +97,7 @@ sealed class WoodlandStartUI
         mapHint = Add<Label>(mapsSide,"start-hint");
         var mapsFoot = Add<VisualElement>(mapsPage,"start-maps-foot");
         backItem = Action(mapsFoot,"Zurück",OpenTitle);
+        resetItem = Action(mapsFoot,"Karte zurücksetzen",ResetMap);
         mapStartItem = Action(mapsFoot,"Starten",Begin);
 
         Show(mapsPage,false);
@@ -120,6 +124,8 @@ sealed class WoodlandStartUI
     {
         busy = text;
         error = null;
+        notice = null;
+        confirmReset = false;
         field = null;
         page = Page.Maps;
         Paint();
@@ -129,6 +135,8 @@ sealed class WoodlandStartUI
     {
         busy = null;
         error = text;
+        notice = null;
+        confirmReset = false;
         ready = false;
         lost = false;
         Open = true;
@@ -207,6 +215,8 @@ sealed class WoodlandStartUI
         page = Page.Maps;
         field = null;
         error = null;
+        notice = null;
+        confirmReset = false;
         Paint();
     }
 
@@ -216,6 +226,8 @@ sealed class WoodlandStartUI
         page = Page.Title;
         field = null;
         error = null;
+        notice = null;
+        confirmReset = false;
         Paint();
     }
 
@@ -229,7 +241,46 @@ sealed class WoodlandStartUI
             return;
         }
         error = null;
+        notice = null;
+        confirmReset = false;
         play?.Invoke(choice);
+    }
+
+    void ResetMap()
+    {
+        if (!lobby || busy != null || lost || maps[selected] != "survival") return;
+        if (!TryChoice(out var choice,out var problem))
+        {
+            error = problem;
+            notice = null;
+            confirmReset = false;
+            Paint();
+            return;
+        }
+        if (!confirmReset)
+        {
+            confirmReset = true;
+            error = null;
+            notice = "Nochmal klicken löscht den Survival-Speicher.";
+            Paint();
+            return;
+        }
+        confirmReset = false;
+        reset?.Invoke(choice);
+    }
+
+    public void SetNotice(string text)
+    {
+        busy = null;
+        error = null;
+        notice = text;
+        confirmReset = false;
+        ready = false;
+        lost = false;
+        Open = true;
+        page = lobby ? Page.Maps : Page.Title;
+        Show(overlay,true);
+        Paint();
     }
 
     bool TryChoice(out Choice choice, out string problem)
@@ -263,6 +314,8 @@ sealed class WoodlandStartUI
         selected = index;
         field = null;
         error = null;
+        notice = null;
+        confirmReset = false;
         Paint();
     }
 
@@ -327,7 +380,7 @@ sealed class WoodlandStartUI
         return chip;
     }
 
-    VisualElement Action(VisualElement parent, string text, System.Action click)
+    Label Action(VisualElement parent, string text, System.Action click)
     {
         var item = Add<Label>(parent,"start-action");
         item.text = text;
@@ -338,10 +391,11 @@ sealed class WoodlandStartUI
     bool Enabled(int index)
     {
         var item = hits[index].Item;
-        if (busy != null) return item != mapStartItem && item != backItem && item != seedRow && item != sizeRow
+        if (busy != null) return item != mapStartItem && item != backItem && item != resetItem && item != seedRow && item != sizeRow
             && item != oneWindow && item != twoWindows && System.Array.IndexOf(cards,item) < 0;
         if (item == startItem) return lobby || ready && !lost;
         if (item == mapStartItem) return busy == null;
+        if (item == resetItem) return lobby && maps[selected] == "survival" && busy == null;
         return true;
     }
 
@@ -357,6 +411,8 @@ sealed class WoodlandStartUI
             bool seeded = map == "wood" || map == "survival" || map == "meadow" || map == "plains";
             Show(seedRow,seeded);
             Show(sizeRow,map == "wood" || map == "survival");
+            Show(resetItem,map == "survival");
+            resetItem.text = confirmReset ? "Wirklich zurücksetzen" : "Karte zurücksetzen";
             seedValue.text = seedText;
             sizeValue.text = sizeText + " m";
             seedRow.EnableInClassList("focused",field == "seed");
@@ -376,6 +432,11 @@ sealed class WoodlandStartUI
         {
             line = error;
             note = "Karte prüfen und erneut starten";
+        }
+        else if (notice != null)
+        {
+            line = notice;
+            note = confirmReset ? "Andere Karte oder Zurück bricht ab" : "Starten öffnet die frische Survival-Karte";
         }
         else if (busy != null)
         {
@@ -402,7 +463,7 @@ sealed class WoodlandStartUI
         mapStatus.text = line;
         mapHint.text = note;
         Show(mapStatus,!string.IsNullOrEmpty(line));
-        Show(mapHint,!string.IsNullOrEmpty(note) && (error != null || busy != null || field != null));
+        Show(mapHint,!string.IsNullOrEmpty(note) && (error != null || notice != null || busy != null || field != null));
     }
 
     void PaintHover(int index, bool on)

@@ -77,6 +77,7 @@ sealed class WoodlandBagUI
         Item.Planter => "Beet", Item.BerrySeed => "Beerensamen",
         Item.Fertilizer => "Dünger", Item.Corn => "Mais", Item.CornSeed => "Maissamen",
         Item.CoffeeBean => "Kaffeebohnen", Item.CoffeeSeed => "Kaffeesamen",
+        Item.WallTorch => "Wandfackel",
         _ => WoodlandArms.Title(item) ?? ""
     };
 
@@ -444,6 +445,7 @@ sealed class WoodlandBagUI
             Mathf.Min(Screen.width/760f,Screen.height/500f);
         float scale = Mathf.Min(Mathf.Clamp(Screen.height/900f,1,2),fit);
         if (panel.scale != scale) panel.scale = scale;
+        Hud.SetDebug(Overlay.Open);
         Hud.Update(position,yaw,Open,Screen.width/scale,Build.Open);
         layer.EnableInClassList("dead",Hud.Dead);
         craft.UpdateProgress();

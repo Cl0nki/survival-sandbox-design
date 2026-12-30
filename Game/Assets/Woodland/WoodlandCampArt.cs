@@ -326,6 +326,7 @@ sealed class WoodlandCampArt
         templates.Add(SiteKind.Bed,g.Flush(root,"Schlafsack").gameObject);
         templates.Add(SiteKind.Walkway,MakeWalkway(g,timber));
         templates.Add(SiteKind.Ladder,MakeLadder(g,timber));
+        templates.Add(SiteKind.WallTorch,MakeWallTorch(g));
         walkStair = MakeWalkStair(g,timber,false,false);
         walkStairRev = MakeWalkStair(g,timber,false,true);
         stoneWalkStair = MakeWalkStair(g,timber,true,false);
@@ -465,6 +466,31 @@ sealed class WoodlandCampArt
         return stair;
     }
 
+    GameObject MakeWallTorch(YardGeometry g)
+    {
+        g.LoadSurvivalPack("Melee");
+        float mount = WoodlandSight.WallTorchMount, outward = WoodlandSight.WallTorchOut;
+        g.Box(0,mount,0,.16f,.22f,.05f,0x5a3a22);
+        g.Box(0,mount-.08f,outward*.35f,.07f,.07f,outward*.7f,0x6b4328);
+        g.Box(0,mount+.02f,outward*.72f,.11f,.08f,.11f,0x3d2a1c);
+        var host = g.Flush(root,"Wandfackel").gameObject;
+        var torch = g.ShowSurvival(host.transform,"Melee","SM_Torch");
+        if (torch)
+        {
+            WoodlandGathering.FitLength(torch,.62f);
+            torch.transform.localRotation = Quaternion.Euler(18,0,0);
+            var renderer = torch.GetComponentInChildren<MeshRenderer>();
+            if (renderer)
+                torch.transform.position += host.transform.position+new Vector3(0,mount-.08f,outward*.55f)-renderer.bounds.center;
+        }
+        else
+        {
+            g.Box(0,mount+.12f,outward*.7f,.07f,.42f,.07f,0x6b4328);
+            g.Flush(host.transform,"Fackel");
+        }
+        return host;
+    }
+
     GameObject MakeStair(YardGeometry g, SiteKind kind, int[] timber, bool stone)
     {
         int[] treads = stone ? new[] { 0x6a7178,0x737a81,0x61686f,0x7a8188,0x656c73 } : timber;
@@ -524,6 +550,7 @@ sealed class WoodlandCampArt
     {
         g.LoadSurvivalPack("Construction");
         g.LoadSurvivalPack("Kit");
+        g.LoadSurvivalPack("Melee");
         g.LoadSurvivalPack("Stone");
         g.LoadSurvivalPack("WoodBarrel");
         g.LoadSurvivalPack("WoodCrate");
@@ -624,6 +651,12 @@ sealed class WoodlandCampArt
         float boardH = wood ? .208f : .224f;
         float hole = entry ? WoodlandGrid.Door : WoodlandGrid.Window;
         jambWidth = (span-hole)/2;
+        // Keep boards, seats and fillers inside the frame. Flush inner faces
+        // at ±hole/2 otherwise share a plane with the jamb posts and flicker.
+        const float frameInset = .02f;
+        float boardJamb = jambWidth-frameInset;
+        float boardX = hole/2+frameInset+boardJamb/2;
+        float fill = hole-frameInset*2;
         if (wood)
         {
             // Dark boards behind the plank gaps. Door and window holes stay open
@@ -633,11 +666,11 @@ sealed class WoodlandCampArt
             if (!entry && !window) g.Box(0,backY,0,backW,backH,backZ,0x3a271c);
             else
             {
-                float jamb = (backW-hole)/2, jambX = (hole+jamb)/2;
+                float jamb = (backW-hole)/2-frameInset, jambX = hole/2+frameInset+jamb/2;
                 g.Box(-jambX,backY,0,jamb,backH,backZ,0x3a271c);
                 g.Box(jambX,backY,0,jamb,backH,backZ,0x3a271c);
-                g.Box(0,(2.2f+2.74f)/2,0,hole,2.74f-2.2f,backZ,0x3a271c);
-                if (window) g.Box(0,(0.02f+1.04f)/2,0,hole,1.04f-.02f,backZ,0x3a271c);
+                g.Box(0,(2.2f+2.74f)/2,0,fill,2.74f-2.2f,backZ,0x3a271c);
+                if (window) g.Box(0,(0.02f+1.04f)/2,0,fill,1.04f-.02f,backZ,0x3a271c);
             }
         }
         for (int i=0; i<12; i++)
@@ -646,9 +679,8 @@ sealed class WoodlandCampArt
             int board = boards[(i*3)%boards.Length];
             if ((entry || window && i>=4) && i<10)
             {
-                float offset = hole/2+jambWidth/2;
-                g.Box(-offset,y,0,jambWidth,boardH,.14f,board);
-                g.Box(offset,y,0,jambWidth,boardH,.14f,board);
+                g.Box(-boardX,y,0,boardJamb,boardH,.14f,board);
+                g.Box(boardX,y,0,boardJamb,boardH,.14f,board);
             }
             else g.Box(0,y,0,span,boardH,.14f,board);
         }
@@ -660,7 +692,7 @@ sealed class WoodlandCampArt
         }
         if (entry)
             foreach (int sign in new[] { -1,1 })
-                g.Box(sign*(hole/2+jambWidth/2),.045f,0,jambWidth,.13f,.2f,seat);
+                g.Box(sign*boardX,.045f,0,boardJamb,.13f,.2f,seat);
         else g.Box(0,.045f,0,span,.13f,.2f,seat);
         g.Box(0,2.715f,0,span,.19f,.26f,seat);
         if (entry || window) g.Box(0,2.29f,0,hole+.28f,.16f,.28f,lintel);
@@ -669,13 +701,13 @@ sealed class WoodlandCampArt
         {
             for (int i=-1; i<=1; i++) g.Box(i*.18f,1.62f,0,.048f,1.18f,.055f,0x34383b);
             foreach (int sign in new[] { -1,1 })
-                g.Box(0,1.62f+sign*.34f,0,hole,.06f,.068f,0x484c4d);
+                g.Box(0,1.62f+sign*.34f,0,fill,.06f,.068f,0x484c4d);
         }
         var wall = g.Flush(root,name).gameObject;
         if (state == WallState.Glass)
         {
             var glass = new Material(shader) { color = new Color(.43f,.8f,.96f,.35f) };
-            g.Place(g.Cube,new(0,1.62f,0),new(hole,1.17f,.026f),glass,Quaternion.identity);
+            g.Place(g.Cube,new(0,1.62f,0),new(fill,1.17f,.026f),glass,Quaternion.identity);
             foreach (int side in new[] { -1,1 })
             {
                 g.Place(g.Cube,new(-.33f,1.69f,.016f*side),new(.032f,.71f,.004f),
@@ -747,7 +779,7 @@ sealed class WoodlandCampArt
         var g = new YardGeometry(natureOnly:true);
             for (int i=-1; i<=1; i++) g.Box(i*.18f,1.62f,0,.048f,1.18f,.055f,0x34383b);
             foreach (int sign in new[] { -1,1 })
-                g.Box(0,1.62f+sign*.34f,0,WoodlandGrid.Window,.06f,.068f,0x484c4d);
+                g.Box(0,1.62f+sign*.34f,0,WoodlandGrid.Window-.04f,.06f,.068f,0x484c4d);
         g.Flush(bars.transform,"Steingitter");
     }
 
@@ -1375,14 +1407,17 @@ sealed class WoodlandCampArt
             model.Flames.SetParent(go.transform,false);
             model.Flames.localPosition = lamp
                 ? new Vector3(0,WoodlandSight.LampHead*piece.Scale.y,.08f*piece.Scale.z)
+                : data.WallTorch
+                ? new Vector3(0,WoodlandSight.WallTorchMount+.36f,WoodlandSight.WallTorchOut*.72f)
                 : Vector3.up*(data.Kind == SiteKind.Fire ? .23f : .4f*piece.Scale.y);
             if (lamp) model.Flames.localRotation = Quaternion.Euler(WoodlandSight.LampPitch,0,0);
-            if (data.Kind == SiteKind.Fire)
-                for (int i=0; i<9; i++)
+            if (data.Kind == SiteKind.Fire || data.WallTorch)
+                for (int i=0; i<(data.WallTorch ? 4 : 9); i++)
                 {
                     var tongue = Display(model.Flames,"Flamme",flame,i%2==0 ? orange : gold);
                     tongue.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                    tongue.transform.localPosition = new Vector3(.23f*Mathf.Cos(i*2.4f),0,.19f*Mathf.Sin(i*2.4f));
+                    float spread = data.WallTorch ? .05f : .23f;
+                    tongue.transform.localPosition = new Vector3(spread*Mathf.Cos(i*2.4f),0,spread*.8f*Mathf.Sin(i*2.4f));
                 }
             model.Glow = model.Flames.gameObject.AddComponent<Light>();
             model.Glow.range = Mathf.Max(1,piece.Light);
@@ -1487,14 +1522,18 @@ sealed class WoodlandCampArt
         Story = inside.Id == 0 ? 0 : inside.Level+1;
         cutaway.Begin(inside);
         if (inside.Room != 0)
+        {
             foreach (var model in models.Values) cutaway.Include(model.Data);
+            cutaway.Aim(player,camera);
+        }
         foreach (var corner in corners) corner.Visible = corner.FullHeight = false;
         foreach (var model in models.Values)
         {
             var part = model.Data;
-            if (part.Kind == SiteKind.Deck)
+            bool hidden = cutaway.Hidden(part) || !editingWalls && cutaway.Occluded(part);
+            if (!hidden && part.WallTorch) hidden = WallTorchCut(part,player,camera,editingWalls);
+            if (!hidden && part.Kind == SiteKind.Deck)
                 CoverRoof(model,cutaway.SolidRoof(part) ? SiteKind.None : part.Opening);
-            bool hidden = cutaway.Hidden(part);
             if (model.Root.activeSelf == hidden) model.Root.SetActive(!hidden);
             if (hidden) continue;
             if (part.Edge && part.Complete)
@@ -1513,10 +1552,11 @@ sealed class WoodlandCampArt
             }
             float time = Time.time*10;
             model.Glow.intensity = 4+.65f*Mathf.Sin(time);
+            float flameScale = part.WallTorch ? .45f : 1f;
             for (int i=0; i<model.Flames.childCount; i++)
             {
                 var tongue = model.Flames.GetChild(i);
-                tongue.localScale = new(.16f,.56f+.21f*Mathf.Sin(time+i*2.3f),.16f);
+                tongue.localScale = new Vector3(.16f,.56f+.21f*Mathf.Sin(time+i*2.3f),.16f)*flameScale;
                 tongue.localRotation = Quaternion.Euler(0,i*54,12*Mathf.Sin(time*.7f+i));
             }
         }
@@ -1525,6 +1565,15 @@ sealed class WoodlandCampArt
             if (corner.Post.gameObject.activeSelf != corner.Visible) corner.Post.gameObject.SetActive(corner.Visible);
             corner.Post.localScale = corner.FullHeight ? Vector3.one : new Vector3(1,.1f,1);
         }
+    }
+
+    bool WallTorchCut(SiteData torch, Vector3 player, Vector3 camera, bool editingWalls)
+    {
+        var sites = new List<WoodlandSites.Site>();
+        foreach (var model in models.Values) sites.Add(new WoodlandSites.Site { Data = model.Data });
+        if (!WoodlandGrid.HostWall(sites,torch,out var wall)) return false;
+        if (cutaway.Hidden(wall) || !editingWalls && cutaway.Occluded(wall)) return true;
+        return !editingWalls && cutaway.LowerWall(wall,player,camera);
     }
 
     void CoverRoof(Model model, SiteKind opening)

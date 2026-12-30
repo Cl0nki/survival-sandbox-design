@@ -361,7 +361,7 @@ sealed class WoodlandCraftUI
         element.resolvedStyle.display != DisplayStyle.None && element.worldBound.Contains(pointer);
 
     static Tab Group(Item item) => item switch {
-        Item.Handle => Tab.Parts, Item.Torch => Tab.Light, Item.Bandage => Tab.Care,
+        Item.Handle => Tab.Parts, Item.Torch or Item.WallTorch => Tab.Light, Item.Bandage => Tab.Care,
         Item.Bow or Item.Spear or Item.Arrow or Item.Pistol or Item.Bullet or Item.Rifle or Item.RifleRound or Item.MagPistol or Item.MagRifle => Tab.Weapons, _ => Tab.Tools
     };
 
@@ -380,6 +380,7 @@ sealed class WoodlandCraftUI
         Item.Pick => "Steinkopf am Stiel. Bricht Stein.",
         Item.Axe => "Steinklinge am Stiel. Fällt Holz.",
         Item.Torch => "Gebundener Ast. Leuchtet, solange er in der Hand ist.",
+        Item.WallTorch => "Fackel mit Holzhalter. Im Baumenü unter Feuer & Licht an eine fertige Wand setzen.",
         Item.Bandage => "Aus Pflanzenfasern. Heilt im Stillstand und wird dabei verbraucht.",
         Item.Bow => "Aus Holz und Pflanzenfasern. Länger zielen schießt weiter.",
         Item.Spear => "Steinwerkzeug auf einem Stiel. Beide Teile werden verbraucht.",

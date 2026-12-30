@@ -343,15 +343,21 @@ public static class WoodlandMeadow
             PlantLone(layout,20002,Ahead(76f,-38f),true,cellX,cellZ,cell,plant);
             PlantLone(layout,20003,Ahead(94f,16f),true,cellX,cellZ,cell,plant);
         }
-        EachLoneSite(layout,(point,key,oak,site) =>
+        int reach = Mathf.CeilToInt(layout.TerrainSize*.5f/LoneSpacing)+1;
+        for (int j=-reach; j<=reach; j++)
+        for (int i=-reach; i<=reach; i++)
         {
-            float x = point.x, z = point.y;
-            if (x < cell*cellX || x >= cell*(cellX+1) || z < cell*cellZ || z >= cell*(cellZ+1)) return;
+            uint site = Hash(layout,i+41,j-23);
+            if ((site & 255) > 78) continue;
+            float x = (i + .24f + ((site >> 8) & 255)*(.52f/255))*LoneSpacing;
+            float z = (j + .24f + ((site >> 16) & 255)*(.52f/255))*LoneSpacing;
+            if (x < cell*cellX || x >= cell*(cellX+1) || z < cell*cellZ || z >= cell*(cellZ+1)) continue;
+            if (!LonePoint(layout,i,j,out var point,out int key,out bool oak,out site)) continue;
             float yaw = ((site >> 4) & 255)*(360f/255);
             float scale = .82f + ((site >> 12) & 255)*(.34f/255);
             int form = (int)((site >> 20) % 5);
-            plant(-500000-key,x,z,yaw,scale,form,oak);
-        });
+            plant(-500000-key,point.x,point.y,yaw,scale,form,oak);
+        }
     }
 
     static void PlantLone(WoodlandLayout layout, int key, Vector2 point, bool oak,
@@ -365,15 +371,6 @@ public static class WoodlandMeadow
         float scale = .92f + ((n >> 12) & 255)*(.22f/255);
         int form = (int)((n >> 20) % 5);
         plant(-500000-key,x,z,yaw,scale,form,true);
-    }
-
-    static void EachLoneSite(WoodlandLayout layout, Action<Vector2,int,bool,uint> visit)
-    {
-        int reach = Mathf.CeilToInt(layout.TerrainSize*.5f/LoneSpacing)+1;
-        for (int j=-reach; j<=reach; j++)
-        for (int i=-reach; i<=reach; i++)
-            if (LonePoint(layout,i,j,out var point,out int key,out bool oak,out uint site))
-                visit(point,key,oak,site);
     }
 
     static bool LonePoint(WoodlandLayout layout, int i, int j, out Vector2 point, out int key, out bool oak, out uint site)

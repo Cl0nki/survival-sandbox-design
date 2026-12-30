@@ -34,7 +34,7 @@
     {
       "id": "Floor",
       "title": "Fundament",
-      "hint": "Im Raster platzieren",
+      "hint": "Ziehen legt Reihe oder Fläche",
       "mesh": "SM_Floor_Lvl_1",
       "width": 1.3333333333333333,
       "depth": 1.3333333333333333,
@@ -52,7 +52,7 @@
     {
       "id": "Wall",
       "title": "Wand",
-      "hint": "Kante oder fertige Öffnungswand anvisieren",
+      "hint": "Kante ziehen oder fertige Öffnungswand anvisieren",
       "mesh": "SM_Wall_Lvl_1",
       "width": 1.3333333333333333,
       "depth": 0.28,
@@ -70,7 +70,7 @@
     {
       "id": "WallDoor",
       "title": "Wand mit Türaussparung",
-      "hint": "Kante oder fertige Wand anvisieren",
+      "hint": "Kante ziehen oder fertige Wand anvisieren",
       "mesh": "",
       "width": 1.3333333333333333,
       "depth": 0.56,
@@ -88,7 +88,7 @@
     {
       "id": "WallWindow",
       "title": "Wand mit Fensteraussparung",
-      "hint": "Kante oder fertige Wand anvisieren",
+      "hint": "Kante ziehen oder fertige Wand anvisieren",
       "mesh": "",
       "width": 1.3333333333333333,
       "depth": 0.28,
@@ -334,6 +334,24 @@
         "wood": 3,
         "other": 0,
         "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "WallTorch",
+      "title": "Wandfackel",
+      "hint": "Unter Tab herstellen und an eine fertige Wand setzen",
+      "mesh": "",
+      "width": 0.24,
+      "depth": 0.2,
+      "height": 1.95,
+      "tab": "Lighting",
+      "role": "Light",
+      "light": 8.0,
+      "cost": {
+        "wood": 0,
+        "other": 1,
+        "material": "WallTorch"
       },
       "source": "catalog"
     },

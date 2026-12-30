@@ -16,6 +16,11 @@ sealed class WoodlandHabitat
     readonly System.Func<float,float,float> ground;
     readonly Mesh grass;
     readonly Material shadeGrass, sunGrass;
+    Vector2Int sliceKey;
+    System.Random sliceRng;
+    System.Func<int,bool> sliceGone;
+    int sliceDecor, sliceJ, sliceI;
+    bool sliceReady;
 
     public WoodlandHabitat(WoodlandLayout layout, TerrainData terrain, YardGeometry art, WoodlandFoliage foliage,
         System.Func<float,float,float> ground)
@@ -254,6 +259,120 @@ sealed class WoodlandHabitat
             foliage.AddGrass(grass, moss > .51f || verge < 1.9f ? sunGrass : shadeGrass,
                 Matrix4x4.TRS(new(x,ground(x,z)-.045f,z),rotation,new(width,height,width)));
         }
+    }
+
+    public void CancelSlice() => sliceReady = false;
+
+    public void BeginSlice(Vector2Int key, System.Func<int,bool> gone = null)
+    {
+        sliceKey = key;
+        sliceRng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x327af42d);
+        sliceGone = gone;
+        sliceDecor = sliceJ = sliceI = 0;
+        sliceReady = true;
+    }
+
+    public bool Slice(int cell, System.Collections.Generic.Dictionary<int,SiteData>.ValueCollection floors, double budgetMs)
+    {
+        if (!sliceReady) BeginSlice(sliceKey,sliceGone);
+        bool Covered(float x, float z) => WoodlandPoi.Reserved(layout,x,z) || WoodlandRoots.Hidden(layout,x,z,floors)
+            || (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.Forest(layout,x,z));
+        float Next() => (float)sliceRng.NextDouble();
+        const float rock = WoodlandWorld.RockScale;
+        long mark = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        bool Over() => (System.Diagnostics.Stopwatch.GetTimestamp()-mark)*ms >= budgetMs;
+
+        while (sliceDecor < 200)
+        {
+            int i = sliceDecor;
+            float x = cell*(sliceKey.x+Next()), z = cell*(sliceKey.y+Next());
+            float verge = Trail(x,z), grove = Cover(x,z);
+            float pick = Next(), scale = Next(), yaw = Next()*360;
+            sliceDecor++;
+            if (Covered(x,z)) { if (Over()) return false; continue; }
+            if (verge < .3f)
+            {
+                if (pick < .035f) art.Nature("RockSmallB",x,ground(x,z)-.02f*rock,z,yaw,(.48f+scale*.25f)*rock);
+                if (Over()) return false;
+                continue;
+            }
+            if (grove < .39f && verge > 2.4f && pick > .21f) { if (Over()) return false; continue; }
+            if (WoodlandSurvivalMap.On && WoodlandSurvivalMap.ForestCanopy(layout,x,z) < .28f && pick > .21f)
+            {
+                if (Over()) return false;
+                continue;
+            }
+
+            float surface = ground(x,z);
+            float y = surface-.04f;
+            if (pick < .014f && verge > 2.3f)
+            {
+                if (sliceGone == null || !sliceGone(WoodlandRoots.Id(sliceKey.x,sliceKey.y,i)))
+                {
+                    // Bury a tenth of the placed stump so the spreading roots sit in the soil.
+                    float stump = .50f+scale*.45f;
+                    art.Nature("Stump",x,surface-art.NatureHeight("Stump",stump)*.10f,z,yaw,stump);
+                }
+            }
+            else if (pick < .031f && verge > 3.1f)
+                art.Nature("Windfall",x,y-.09f,z,yaw,.47f+scale*.26f);
+            else if (pick < .12f && verge > 2.25f)
+                Thicket(sliceKey,i,x,z,yaw,1.55f+scale*1.68f,sliceGone);
+            else if (pick < .16f && verge > 1.2f)
+            {
+                if (Over()) return false;
+                continue; // Leave former shrub sites open instead of adding more branches.
+            }
+            else if (pick < .21f)
+                art.Nature("Branch",x,y,z,yaw,.36f+scale*.42f);
+            else if (pick < .39f)
+                FernPatch(x,z,yaw,scale);
+            else if (pick < .53f)
+                FernGroup("Fern",x,y,z,yaw,.47f+scale*.64f);
+            else if (pick < .60f)
+            {
+                if (Over()) return false;
+                continue; // Collectible mushroom patches are planted by the server.
+            }
+            else if (pick < .64f && verge > 1.1f)
+            {
+                if (Over()) return false;
+                continue; // Collectible medium rocks are planted by the server.
+            }
+            else if (pick < .74f)
+                art.Nature("RockSmallA",x,surface-.04f*rock,z,yaw,(.50f+scale*.50f)*rock);
+            else
+                art.Nature(pick < .85f ? "GrassB" : "GrassShort",x,y+.02f,z,yaw,.90f+scale*.70f);
+            if (Over()) return false;
+        }
+
+        while (sliceJ < GrassGrid)
+        {
+            float x = cell*(sliceKey.x+(sliceI+Next())/GrassGrid), z = cell*(sliceKey.y+(sliceJ+Next())/GrassGrid);
+            float verge = Trail(x,z), moss = Moss(x,z), gap = Next();
+            if (!(verge < .63f || (gap > Lerp(.64f,1,moss) && verge > 2.4f)))
+            {
+                float width = .95f+Next()*.38f, height = .58f+Next()*.49f;
+                var rotation = Quaternion.Euler(0,Next()*360,0);
+                bool plant = !(WoodlandPoi.Reserved(layout,x,z) || WoodlandRoots.Hidden(layout,x,z,floors));
+                if (plant && WoodlandSurvivalMap.On)
+                {
+                    WoodlandSurvivalMap.Weights(layout,x,z,out float forestWeight,out _,out _);
+                    if (!WoodlandSurvivalMap.GrassFits(forestWeight,x,z)) plant = false;
+                    else height *= Mathf.Lerp(.72f,1f,forestWeight);
+                }
+                else if (plant && Covered(x,z)) plant = false;
+                if (plant)
+                    foliage.AddGrass(grass, moss > .51f || verge < 1.9f ? sunGrass : shadeGrass,
+                        Matrix4x4.TRS(new(x,ground(x,z)-.045f,z),rotation,new(width,height,width)));
+            }
+            if (++sliceI >= GrassGrid) { sliceI = 0; sliceJ++; }
+            if (Over()) return false;
+        }
+
+        sliceReady = false;
+        return true;
     }
 
     static Mesh GrassPatch()

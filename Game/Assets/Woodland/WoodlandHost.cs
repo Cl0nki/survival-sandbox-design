@@ -17,18 +17,9 @@ static class WoodlandHost
     {
         try
         {
-            using var udp = new UdpClient(port);
-            udp.Close();
-        }
-        catch (SocketException)
-        {
-            return false;
-        }
-        try
-        {
-            var listener = new TcpListener(IPAddress.Loopback,port);
-            listener.Start();
-            listener.Stop();
+            using var udp = new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp);
+            udp.ExclusiveAddressUse = true;
+            udp.Bind(new IPEndPoint(IPAddress.Loopback,port));
             return true;
         }
         catch (SocketException)
@@ -70,6 +61,37 @@ static class WoodlandHost
                 ? Path.Combine(builds,"Worlds",(map == "survival" ? "survival-" : "")+seed+"-"+size)
                 : Path.Combine(builds,"Worlds",map+"-"+seed);
         return map == "wood" ? Path.Combine(root,"World") : map == "survival" ? Path.Combine(root,"Worlds","survival-"+seed+"-"+size) : Path.Combine(root,"Worlds",map+"-"+seed);
+    }
+
+    public static bool ResetSurvivalSave(int seed, int size, out string error)
+    {
+        error = null;
+        if (!FindServer(out _,out var root,out var builds))
+        {
+            error = "Serverbau fehlt. Zuerst Client und Server bauen.";
+            return false;
+        }
+        if (!PortFree(Port("survival")))
+        {
+            error = "Survival läuft noch. Zuerst die Sitzung beenden.";
+            return false;
+        }
+        string folder = SaveFolder(root,builds,"survival",seed,size);
+        try
+        {
+            if (!Directory.Exists(folder)) return true;
+            foreach (string name in new[] { "layout.json", "world.json", "world.json.bak", "world.json.tmp" })
+            {
+                string path = Path.Combine(folder,name);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = "Survival-Karte konnte nicht zurückgesetzt werden: " + ex.Message;
+            return false;
+        }
     }
 
     public static string RunLog(string root, string builds, string map)

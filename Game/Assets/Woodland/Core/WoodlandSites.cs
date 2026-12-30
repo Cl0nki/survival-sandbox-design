@@ -16,7 +16,7 @@ public enum SiteKind : byte
     BoxA, BoxB, BoxC, BoxD, BoxE, BoxF, BoxG, BarrelA, BarrelB,
     Cabinet, Cupboard, DresserA, DresserB, FloorCabinetA, FloorCabinetB,
     FoodShelfA, FoodShelfB, Bookshelf, ToolCabinetA, ToolCabinetB,
-    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace, Walkway, Ladder, RobotWreck, Planter
+    Deck, WallDoor, WallWindow, WoodBarrel, WoodCrate, Furnace, Walkway, Ladder, RobotWreck, Planter, WallTorch
 }
 public enum WallState : byte { Solid, Doorway, Door, Window, Glass, Bars }
 public enum SiteAction : byte
@@ -112,6 +112,7 @@ public struct SiteData
     public bool Hearth => WoodlandBuildCatalog.Hearth(Kind);
     public bool Furnace => WoodlandBuildCatalog.Furnace(Kind);
     public bool Planter => Kind == SiteKind.Planter;
+    public bool WallTorch => Kind == SiteKind.WallTorch;
     public bool Workbench => WoodlandBuildCatalog.Workbench(Kind);
     public bool Gate => WoodlandBuildCatalog.Gate(Kind);
     public bool Walkway => Kind == SiteKind.Walkway;
@@ -143,20 +144,20 @@ public struct SiteData
     public int ListedWood => Kind == SiteKind.Deck ? 0 : Kind switch {
         SiteKind.TurnStair or SiteKind.StraightStair or SiteKind.OuterStair or SiteKind.Walkway => 5,
         SiteKind.Flag => 7, SiteKind.Floor or SiteKind.Chest => 5, SiteKind.Bed => 2,
-        SiteKind.Furnace or SiteKind.Planter => 0, _ => 3
+        SiteKind.Furnace or SiteKind.Planter or SiteKind.WallTorch => 0, _ => 3
     };
     public int ListedOther => Kind switch {
-        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, SiteKind.Furnace => 8, SiteKind.Planter => 1, _ => 0
+        SiteKind.Flag => 3, SiteKind.Fire => 4, SiteKind.Bed => 6, SiteKind.Furnace => 8, SiteKind.Planter or SiteKind.WallTorch => 1, _ => 0
     };
     public int WoodCost => Kind == SiteKind.Deck ? 0 : ListedWood;
     public int OtherCost => ListedOther;
     public int SalvageWood => Planter ? 4 : ListedWood/2+(WoodlandBuildCatalog.Palisade(this) && WoodlandBuildCatalog.Fence(Kind)
         ? WoodlandBuildCatalog.FenceUpgradeWood/2 : 0);
-    public int SalvageOther => ListedOther/2;
+    public int SalvageOther => WallTorch ? 1 : ListedOther/2;
     public int SalvageStone => Planter ? 1 : Stone ? WoodlandBuildCatalog.UpgradeStone(this)/2 : 0;
     public bool Stone => Grade != 0 && (Edge || Stair || Kind is SiteKind.Flag or SiteKind.Floor);
     public bool Palisade => WoodlandBuildCatalog.Palisade(this);
-    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire or SiteKind.Furnace => Item.Stone, SiteKind.Planter => Item.Planter, _ => Item.None };
+    public Item Material => Kind switch { SiteKind.Flag or SiteKind.Bed => Item.Fibre, SiteKind.Fire or SiteKind.Furnace => Item.Stone, SiteKind.Planter => Item.Planter, SiteKind.WallTorch => Item.WallTorch, _ => Item.None };
     public bool Complete => Kind == SiteKind.Deck || Kind != SiteKind.None &&
         Wood == WoodCost && Other == OtherCost;
     // Ceilings appear with a closed room. Every other finished piece on the claim can be marked.
@@ -390,7 +391,12 @@ public sealed class WoodlandSites
             var snap = WoodlandGrid.Snap(nearby,owner,ref plan);
             if (snap != SiteResult.Planned) return snap;
         }
-        if (plan.Furniture)
+        if (plan.WallTorch)
+        {
+            var snap = WoodlandGrid.SeatWallTorch(nearby,owner,plan.Point,ref plan);
+            if (snap != SiteResult.Planned) return snap;
+        }
+        else if (plan.Furniture)
         {
             var snap = WoodlandGrid.SnapFurniture(nearby,owner,ref plan,ground);
             if (snap != SiteResult.Planned) return snap;
@@ -664,6 +670,8 @@ public sealed class WoodlandSites
             return SiteResult.NeedFence;
         if (plan.Ladder && !WoodlandWalkway.LadderHosted(nearby,plan))
             return SiteResult.NeedWalkway;
+        if (plan.WallTorch && !WoodlandGrid.HostWall(nearby,plan,out _))
+            return SiteResult.NeedWall;
         if (plan.WalkStair && !WoodlandWalkway.StairHosted(nearby,plan))
             return SiteResult.NeedWalkway;
         bool claimed = false;
@@ -678,7 +686,9 @@ public sealed class WoodlandSites
                 return SiteResult.Blocked;
             }
             if (data.Kind != SiteKind.Flag || !data.Complete) continue;
-            if (owner == site.Owner && (plan.Grid == 0 || plan.Grid == data.Id) && InClaim(data,plan.Point)) claimed = true;
+            if (owner == site.Owner && (plan.Grid == 0 || plan.Grid == data.Id) &&
+                InClaim(data,plan.WallTorch && WoodlandGrid.HostWall(nearby,plan,out var host) ? host.Point : plan.Point))
+                claimed = true;
             if (plan.Kind == SiteKind.Flag && ClaimsOverlap(plan,data))
                 return SiteResult.Conflict;
         }
@@ -709,6 +719,7 @@ public sealed class WoodlandSites
                 site.Data = Replaced(site.Data,kind);
                 site.Revision++;
                 LastPlaced = site.Data.Id;
+                if (site.Data.Grid != 0) Settle(site.Data.Grid);
                 return SiteResult.WallChanged;
             }
         }
@@ -813,6 +824,7 @@ public sealed class WoodlandSites
         if (data.Walkway) return WoodlandWalkway.Hosted(All,data);
         if (data.Ladder) return WoodlandWalkway.LadderHosted(All,data);
         if (data.WalkStair) return WoodlandWalkway.StairHosted(All,data);
+        if (data.WallTorch) return WoodlandGrid.HostWall(All,data,out _);
         if (data.Furniture)
         {
             bool onFloor = false;
@@ -1093,6 +1105,7 @@ public sealed class WoodlandSites
                 return SiteResult.Missing;
             site.Data = next;
             site.Revision++;
+            if (site.Data.Grid != 0) Settle(site.Data.Grid);
             return result;
         }
         if (plan.Complete) return SiteResult.Gone;

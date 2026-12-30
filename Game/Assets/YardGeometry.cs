@@ -353,6 +353,10 @@ public sealed class YardGeometry
     }
 
     public bool HasNatureMesh(string name) => nature.ContainsKey(name);
+    public void WarmNature(params string[] names)
+    {
+        foreach (var name in names) NaturePart(name, out _);
+    }
     public bool HasProp(string name) => props.ContainsKey(name);
     public bool HasSurvival(string pack, string name) => survival.ContainsKey(pack + "/" + name);
 

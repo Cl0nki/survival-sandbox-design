@@ -72,7 +72,7 @@ Auf der Lichtung und im Wald liegen Stein und Äste. Wacholder liefert Fasern, H
 
 - Aufheben bis 2,5 m mit freier Sichtlinie. Wände, geschlossene Türen, Bäume, Felsen und Böden anderer Geschosse sperren.
 - 30 Rucksackplätze und 10 Hotbarplätze, ohne Gewichtslimit.
-- Stapel: 20 Nahrung oder Pfeile, 60 Kugeln, 50 Rohstoffe, 5 Fackeln oder Verbände, 1 Werkzeug oder Waffe.
+- Stapel: 20 Nahrung oder Pfeile, 60 Kugeln, 50 Rohstoffe, 5 Fackeln, Wandfackeln oder Verbände, 1 Werkzeug oder Waffe.
 - Der Server schickt jedem Spieler nur das eigene Inventar.
 - Bei vollem Inventar bleibt ein Fund liegen.
 
@@ -90,7 +90,7 @@ Startkette:
 4. 1 Stiel, 3 Stein und 1 Faser ergeben eine Axt.
 5. 1 Steinwerkzeug und 1 Stiel ergeben einen Speer.
 
-Weitere Handrezepte: Fackel aus 1 Ast und 1 Faser.
+Weitere Handrezepte: Fackel aus 1 Ast und 1 Faser. Wandfackel aus 1 Fackel und 2 Holz.
 
 Abbau: Linksklick halten, Treffer durch Kollision in Blickrichtung. Ein Fels liefert 4 Stein, ein Baum 5 Holz, eine Holzwurzel 1 Holz. Ein kleiner Baum liefert zweimal je 1 Faser und 1 Ast. Der Restvorrat gilt für alle, bis die Stelle nachwächst.
 
@@ -104,7 +104,7 @@ Lagerfeuer, großes Lagerfeuer und Grill brauchen Holz und Anzünden. Ein Holz b
 - Laufen kamera-relativ, Blick unabhängig zur Maus. Die Figur bleibt aufrecht.
 - Gehen 3,7 m/s, Sprint 6,4 m/s, Ducken und Schlag 1,7 m/s, Lehnen 1,25 m/s, Bogenzug 1,85 m/s.
 - Die Blickrichtung blendet keine Figuren und kein loses Loot aus. Nur Gebäude verdecken sie. Bäume, Felsen und Gelände tun das nicht. Gelände und Gebäude bleiben sichtbar.
-- Figuren und loses Loot bleiben 45 m sichtbar, nachts die Hälfte. Licht am Ziel stellt die Tagessicht wieder her: Feuer 12 m, Fackel 8 m, Baustrahler 14 m im Kegel.
+- Figuren und loses Loot bleiben 45 m sichtbar, nachts die Hälfte. Licht am Ziel stellt die Tagessicht wieder her: Feuer 12 m, Fackel und Wandfackel 8 m, Baustrahler 14 m im Kegel.
 - Figuren und loses Loot blenden in 0,34 s ein und aus. Die Blickdrehung ist auf 210°/s begrenzt.
 - Der Server filtert vor der Übertragung.
 
@@ -164,6 +164,7 @@ Wölfe und Nexus fehlen noch. Spieler können sich mit Nahkampf, Bogen, Pistole 
 | Kleines Lagerfeuer, großes Lagerfeuer, Grill | je 3 Holz | Brennstoff und Kochen |
 | Hochofen | 8 Stein | nur draußen, Holz zu Kohle |
 | Baustrahler | 3 Holz | gerichtetes Licht |
+| Wandfackel | 1 Wandfackel | an eine fertige Wand ohne Öffnung; Licht 8 m |
 | Zaun | 3 Holz | 4 m, Aufrüstung zur Palisade für 3 Holz |
 | Wehrgang | 5 Holz | an Zaun oder Palisade, Treppe an der freien Seite |
 | Kleine Spießsperre, Kreuzsperre | je 3 Holz | Spieße verletzen bei Kontakt |

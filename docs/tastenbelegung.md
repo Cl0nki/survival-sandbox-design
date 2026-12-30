@@ -36,7 +36,7 @@ Die Tabelle zeigt die Standardbelegung. Im Menü unter **Tastenbelegung** oder *
 
 | Taste | Aktion |
 | --- | --- |
-| **Tab** | Inventar mit Handrezepten darüber öffnen / schließen, einschließlich Fackel. WASD bleibt aktiv. Über einem Gegenstand steht sein Name |
+| **Tab** | Inventar mit Handrezepten darüber öffnen / schließen, einschließlich Fackel und Wandfackel. WASD bleibt aktiv. Über einem Gegenstand steht sein Name |
 | **Linksklick auf Rezept** | Ein Stück herstellen. Der Auftrag läuft beim Gehen und Schließen weiter |
 | **Esc** | Inventar oder Kiste schließen. Danach öffnet Esc das Menü |
 | **G** | Ein Item droppen |
@@ -71,12 +71,13 @@ Im Waldtest ist kein Bauwerkzeug nötig. Platzieren, Einzahlen und Umbauen gehen
 | **Esc** | Pausenmenü öffnen. Nochmal Esc schließt es oder geht eine Seite zurück |
 | **Einstellungen** | Audio mit Gesamtlautstärke, Umgebung, Effekten, Oberfläche und Stumm im Hintergrund. Grafik mit Anzeigemodus, Auflösung, VSync, Bildratenlimit, Qualitätsstufe, Schatten, Kantenglättung, Render-Skalierung und Schattenweite. Spiel mit Kameradrehung und Umkehren |
 | **Tastenbelegung** | Aktionen neu belegen, Primär- und Sekundärtaste |
+| **Survival zurücksetzen** | Nur in einer Survival-Sitzung. Der zweite Klick löscht den Weltspeicher und öffnet die Kartenwahl neu |
 | **Spiel beenden** | Client schließen. Der lokale Server speichert die Welt |
 
 ## Anzeige
 
 | Taste | Aktion |
 | --- | --- |
-| **F1** | Debug-Anzeige mit Weltkarte unten rechts. In einer lokalen Sitzung zusätzlich Tageszeit, Ressourcen, Bewegungsgeschwindigkeit und Spawn Item |
+| **F1** | Debug-Anzeige mit Weltkarte unten rechts. Oben rechts Build-Zeit und darunter die FPS. In einer lokalen Sitzung zusätzlich Tageszeit, Ressourcen, Bewegungsgeschwindigkeit und Spawn Item |
 | **F2** | In einer lokalen Sitzung Axt, Steinwerkzeug, Speer, Bogen, 20 Pfeile, Jagdpistole, zwei volle Pistolenmagazine, 60 Patronen, Jagdgewehr, zwei volle Gewehrmagazine und 60 Gewehrpatronen nachlegen, soweit sie fehlen |
 | **F11** | Fenster und Vollbild wechseln |

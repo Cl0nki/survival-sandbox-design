@@ -384,10 +384,11 @@ sealed class WoodlandAudio
                 source = Loop("Fire "+site.Data.Id,18);
                 fires[site.Data.Id] = source;
             }
-            source.transform.position = site.Data.Point+Vector3.up*.4f;
+            bool wallTorch = site.Data.WallTorch;
+            source.transform.position = site.Data.Point+Vector3.up*(wallTorch ? WoodlandSight.WallTorchMount+.38f : .4f);
             float distance = Vector3.Distance(view.Position,site.Data.Point);
-            var cue = Cue("FireLoop");
-            SetLoop(source,"FireLoop",cue.volume*Mathf.Clamp01(1-distance/Mathf.Max(8,cue.range)));
+            var cue = Cue(wallTorch ? "TorchLoop" : "FireLoop");
+            SetLoop(source,wallTorch ? "TorchLoop" : "FireLoop",cue.volume*Mathf.Clamp01(1-distance/Mathf.Max(8,cue.range)));
             source.spatialBlend = 1;
         }
         var gone = new List<int>();

@@ -377,7 +377,7 @@ sealed class WoodlandBuildUI
         SiteResult.Demolished => "Abgerissen · halbe Ressourcen im Inventar",
         SiteResult.NeedMark => "Zuerst mit "+WoodlandBinds.Short(WoodlandAction.Fire)+" markieren",
         SiteResult.Upgraded => "Aufgerüstet",
-        SiteResult.NeedWall => "Fertige Holzwand anvisieren",
+        SiteResult.NeedWall => "Fertige Wand anvisieren",
         SiteResult.AlreadyUpgraded => "Bereits aufgerüstet",
         SiteResult.NeedUpgrade => "Fertige Holzwand, Fundament, Holztreppe oder Zaun anvisieren",
         _ => "Bauplan nicht mehr verfügbar"
@@ -890,7 +890,7 @@ sealed class WoodlandBuildUI
         if (WoodlandBuildCatalog.ChargeMaterials && plan.OtherCost > 0)
         {
             if (costs.Length > 0) costs += "  ·  ";
-            costs += $"{plan.Other}/{plan.OtherCost} " + (plan.Material == Item.Fibre ? "Fasern" : plan.Material == Item.Planter ? "Beet" : "Stein");
+            costs += $"{plan.Other}/{plan.OtherCost} " + (plan.Material == Item.Fibre ? "Fasern" : plan.Material == Item.Planter ? "Beet" : plan.Material == Item.WallTorch ? "Wandfackel" : "Stein");
         }
         string action = best.Owner == 1 ? $"<color=#FFC443>{WoodlandBinds.Short(WoodlandAction.Interact)}</color>   Fertigstellen    ·    <color=#FFC443>{WoodlandBinds.Short(WoodlandAction.CancelPlan)}</color>   Abbrechen" : "Fremder Bauplan";
         ShowTarget(camera,plan.Point+Vector3.up*.9f,$"{name}  ·  {costs}\n{action}");

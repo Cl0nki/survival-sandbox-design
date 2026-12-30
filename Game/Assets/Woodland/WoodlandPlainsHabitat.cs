@@ -15,6 +15,10 @@ sealed class WoodlandPlainsHabitat
     readonly Mesh grass;
     readonly Material shadeGrass, sunGrass;
     readonly List<GameObject> water = new();
+    Vector2Int sliceKey;
+    System.Random sliceRng;
+    int sliceDecor, sliceJ, sliceI;
+    bool sliceReady, sliceLakes;
 
     public WoodlandPlainsHabitat(WoodlandLayout layout, TerrainData terrain, YardGeometry art, WoodlandFoliage foliage,
         System.Func<float,float,float> ground)
@@ -135,17 +139,20 @@ sealed class WoodlandPlainsHabitat
         return art.Nature(mesh,x,y-.06f,z,yaw,size*scale);
     }
 
-    public void Populate(Vector2Int key, int cell, Dictionary<int,SiteData>.ValueCollection floors)
+    public void Populate(Vector2Int key, int cell, Dictionary<int,SiteData>.ValueCollection floors,
+        int band = 0, int bands = 1)
     {
         bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z)
             || (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.Plains(layout,x,z));
         var rng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x51c0aa11);
         float Next() => (float)rng.NextDouble();
         const float rock = WoodlandWorld.RockScale;
+        int j0 = GrassGrid*band/bands, j1 = GrassGrid*(band+1)/bands;
         for (int i=0; i<90; i++)
         {
             float x = cell*(key.x+Next()), z = cell*(key.y+Next());
             float pick = Next(), scale = Next(), yaw = Next()*360;
+            if (band != 0) continue;
             if (Covered(x,z) || WoodlandPlains.LakeAt(layout,x,z) > .12f) continue;
             if (WoodlandPlains.NearRock(layout,x,z,.4f)) continue;
             float grove = WoodlandPlains.CanopyAt(layout,x,z);
@@ -184,10 +191,122 @@ sealed class WoodlandPlainsHabitat
             float width = 1.12f+Next()*.46f, height = (.74f+Next()*.42f)*Mathf.Lerp(.76f,1f,plainsWeight);
             var rotation = Quaternion.Euler(0,Next()*360,0);
             var paint = grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
+            if (j < j0 || j >= j1) continue;
             foliage.AddGrass(grass, paint,
                 Matrix4x4.TRS(new(x,ground(x,z)-.04f,z),rotation,new(width,height,width)));
         }
 
+        if (band != 0) return;
+        WoodlandPlains.EachLake(layout,(cx,cz,radius,depth) =>
+        {
+            if (cx+radius < cell*key.x || cx-radius >= cell*(key.x+1)) return;
+            if (cz+radius < cell*key.y || cz-radius >= cell*(key.y+1)) return;
+            float waterY = WaterSurface(cx,cz,radius,depth);
+            var lakeRng = new System.Random(layout.CellSeed(Mathf.RoundToInt(cx),Mathf.RoundToInt(cz)) ^ 0x51ee77);
+            float LakeNext() => (float)lakeRng.NextDouble();
+            int pads = 14 + (int)(radius*.45f);
+            for (int i=0; i<pads; i++)
+            {
+                float angle = LakeNext()*2*PI;
+                float dist = radius*LakeNext()*.70f;
+                float x = cx+Sin(angle)*dist, z = cz+Cos(angle)*dist*(.92f);
+                if (x < cell*key.x || x >= cell*(key.x+1) || z < cell*key.y || z >= cell*(key.y+1)) continue;
+                string mesh = LakeNext() < .28f && art.HasNatureMesh("WaterLilyBloom") ? "WaterLilyBloom"
+                    : LakeNext() < .45f && art.HasNatureMesh("WaterLeaf") ? "WaterLeaf"
+                    : LakeNext() < .6f && art.HasNatureMesh("WaterLeafB") ? "WaterLeafB"
+                    : art.HasNatureMesh("WaterLilyPad") ? "WaterLilyPad" : null;
+                if (mesh == null) continue;
+                art.Nature(mesh,x,waterY+.01f,z,LakeNext()*360,.92f+LakeNext()*.58f);
+            }
+        });
+    }
+
+    public void CancelSlice() => sliceReady = false;
+
+    public void BeginSlice(Vector2Int key)
+    {
+        sliceKey = key;
+        sliceRng = new System.Random(layout.CellSeed(key.x,key.y) ^ 0x51c0aa11);
+        sliceDecor = sliceJ = sliceI = 0;
+        sliceLakes = false;
+        sliceReady = true;
+    }
+
+    public bool Slice(int cell, Dictionary<int,SiteData>.ValueCollection floors, double budgetMs)
+    {
+        if (!sliceReady) BeginSlice(sliceKey);
+        bool Covered(float x, float z) => WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z)
+            || (WoodlandSurvivalMap.On && !WoodlandSurvivalMap.Plains(layout,x,z));
+        float Next() => (float)sliceRng.NextDouble();
+        const float rock = WoodlandWorld.RockScale;
+        long mark = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        bool Over() => (System.Diagnostics.Stopwatch.GetTimestamp()-mark)*ms >= budgetMs;
+
+        while (sliceDecor < 90)
+        {
+            float x = cell*(sliceKey.x+Next()), z = cell*(sliceKey.y+Next());
+            float pick = Next(), scale = Next(), yaw = Next()*360;
+            sliceDecor++;
+            if (Covered(x,z) || WoodlandPlains.LakeAt(layout,x,z) > .12f) continue;
+            if (WoodlandPlains.NearRock(layout,x,z,.4f)) continue;
+            float grove = WoodlandPlains.CanopyAt(layout,x,z);
+            float surface = ground(x,z);
+            if (pick < .05f && grove < .2f)
+                art.Nature("RockSmallA",x,surface-.04f*rock,z,yaw,(.42f+scale*.38f)*rock);
+            else if (pick < .12f && grove > .28f)
+                art.Nature(art.HasNatureMesh("Bush") ? "Bush" : "Juniper",x,surface-.03f,z,yaw,.55f+scale*.35f);
+            else if (pick < .32f)
+            {
+                string flower = pick < .12f && art.HasNatureMesh("WildflowerPink") ? "WildflowerPink"
+                    : pick < .22f && art.HasNatureMesh("Wildflower") ? "Wildflower"
+                    : art.HasNatureMesh("GrassFlowers") ? "GrassFlowers"
+                    : art.HasNatureMesh("GrassShort") ? "GrassShort" : "GrassB";
+                art.Nature(flower,x,surface-.01f,z,yaw,.82f+scale*.46f);
+            }
+            else if (pick < .46f)
+                art.Nature(art.HasNatureMesh("GrassShort") ? "GrassShort" : "GrassB",x,surface-.01f,z,yaw,.92f+scale*.48f);
+            if (Over()) return false;
+        }
+
+        while (sliceJ < GrassGrid)
+        {
+            float x = cell*(sliceKey.x+(sliceI+Next())/GrassGrid), z = cell*(sliceKey.y+(sliceJ+Next())/GrassGrid);
+            float grove = WoodlandPlains.CanopyAt(layout,x,z);
+            bool plant = !(WoodlandRoots.Hidden(layout,x,z,floors) || WoodlandPoi.Reserved(layout,x,z));
+            float plainsWeight = 1f;
+            if (plant && WoodlandSurvivalMap.On)
+            {
+                WoodlandSurvivalMap.Weights(layout,x,z,out _,out _,out plainsWeight);
+                if (!WoodlandSurvivalMap.GrassFits(plainsWeight,x,z)) plant = false;
+            }
+            else if (plant && Covered(x,z)) plant = false;
+            if (plant && (WoodlandPlains.LakeAt(layout,x,z) > .18f || WoodlandPlains.NearRock(layout,x,z,.05f)))
+                plant = false;
+            if (plant)
+            {
+                float width = 1.12f+Next()*.46f, height = (.74f+Next()*.42f)*Mathf.Lerp(.76f,1f,plainsWeight);
+                var rotation = Quaternion.Euler(0,Next()*360,0);
+                var paint = grove > .4f || Next() > .55f ? shadeGrass : sunGrass;
+                foliage.AddGrass(grass, paint,
+                    Matrix4x4.TRS(new(x,ground(x,z)-.04f,z),rotation,new(width,height,width)));
+            }
+            if (++sliceI >= GrassGrid) { sliceI = 0; sliceJ++; }
+            if (Over()) return false;
+        }
+
+        if (!sliceLakes)
+        {
+            sliceLakes = true;
+            if (Over()) return false;
+        }
+        PopulateLakes(sliceKey,cell);
+        sliceReady = false;
+        return true;
+    }
+
+    void PopulateLakes(Vector2Int key, int cell)
+    {
         WoodlandPlains.EachLake(layout,(cx,cz,radius,depth) =>
         {
             if (cx+radius < cell*key.x || cx-radius >= cell*(key.x+1)) return;

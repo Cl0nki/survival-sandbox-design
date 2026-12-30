@@ -751,6 +751,65 @@ public sealed class WoodlandTests
     }
 
     [Test]
+    public void FrontRoomLeavesTheCameraWithoutOpeningItsInterior()
+    {
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        int flag = Construct(sites,SiteKind.Flag,Vector3.zero);
+        EncloseTurn(sites,Vector3.zero);
+        EncloseTurn(sites,Tile(0,-3));
+        EncloseTurn(sites,Tile(3,0));
+        int front = 0, crate = Construct(sites,SiteKind.WoodCrate,Tile(0,-3));
+        foreach (var site in sites.All)
+            if (site.Data.Floor && (site.Data.Point-Tile(0,-3)).sqrMagnitude < .001f) front = site.Data.Id;
+        SiteData WallAt(Vector2Int cell)
+        {
+            foreach (var site in sites.All)
+                if (site.Data.Edge && site.Data.Level == 0 && site.Data.Cell == cell) return site.Data;
+            Assert.Fail();
+            return default;
+        }
+        SiteData DeckAt(Vector2Int cell)
+        {
+            foreach (var site in sites.All)
+                if (site.Data.Kind == SiteKind.Deck && site.Data.Level == 1 && site.Data.Cell == cell)
+                    return site.Data;
+            Assert.Fail();
+            return default;
+        }
+        var cut = new WoodlandCutaway();
+        cut.Begin(sites.Get(flag).Data);
+        foreach (var site in sites.All) cut.Include(site.Data);
+        var partition = WallAt(new Vector2Int(0,-3));
+        var outer = WallAt(new Vector2Int(0,-9));
+        var roof = DeckAt(sites.Get(front).Data.Cell);
+        int wing = 0;
+        foreach (var site in sites.All)
+            if (site.Data.Floor && (site.Data.Point-Tile(3,0)).sqrMagnitude < .001f) wing = site.Data.Id;
+        var sideRoof = DeckAt(sites.Get(wing).Data.Cell);
+        cut.Aim(Vector3.zero,Vector3.back*8);
+        Assert.IsFalse(cut.Occluded(sites.Get(front).Data));
+        Assert.IsFalse(cut.Occluded(outer));
+        Assert.IsTrue(cut.LowerWall(outer,Vector3.zero,Vector3.back*8));
+        Assert.IsTrue(cut.Occluded(roof));
+        Assert.IsTrue(cut.Occluded(sites.Get(crate).Data));
+        Assert.IsTrue(cut.Hidden(sites.Get(crate).Data));
+        Assert.IsFalse(cut.Occluded(partition));
+        Assert.IsTrue(cut.LowerWall(partition,Vector3.zero,Vector3.back*8));
+        Assert.IsFalse(cut.Occluded(sites.Get(flag).Data));
+        Assert.IsFalse(cut.Occluded(sites.Get(wing).Data));
+        Assert.IsFalse(cut.Occluded(sideRoof));
+        Assert.IsFalse(cut.Hidden(roof));
+        Assert.IsTrue(cut.SolidRoof(roof));
+        cut.Aim(Vector3.zero,Vector3.right*8);
+        Assert.IsFalse(cut.Occluded(sites.Get(front).Data));
+        Assert.IsFalse(cut.Occluded(outer));
+        Assert.IsFalse(cut.Occluded(roof));
+        Assert.IsFalse(cut.LowerWall(partition,Vector3.zero,Vector3.right*8));
+        Assert.IsFalse(cut.Occluded(sites.Get(wing).Data));
+        Assert.IsTrue(cut.Occluded(sideRoof));
+    }
+
+    [Test]
     public void FourIndependentStoriesUseFreeCeilingsAndSharedStairOpenings()
     {
         var sites = new WoodlandSites((_,_) => Assert.Fail());
@@ -2519,6 +2578,53 @@ public sealed class WoodlandTests
         Assert.AreEqual(BagResult.Ok,result);
         Assert.AreEqual(Item.Torch,made.Kind);
         Assert.AreEqual(5,ItemStack.Limit(Item.Torch));
+    }
+
+    [Test]
+    public void WallTorchRecipePlacesOnAFinishedWallAndLights()
+    {
+        var recipes = WoodlandRecipes.Load();
+        var recipe = recipes.Find((int)Item.WallTorch);
+        Assert.IsNotNull(recipe);
+        Assert.AreEqual(2,recipe.Seconds);
+        Assert.AreEqual(Item.Torch,recipe.Costs[0].Kind);
+        Assert.AreEqual(1,recipe.Costs[0].Amount);
+        Assert.AreEqual(Item.Wood,recipe.Costs[1].Kind);
+        Assert.AreEqual(2,recipe.Costs[1].Amount);
+        Assert.AreEqual(5,ItemStack.Limit(Item.WallTorch));
+        Assert.AreEqual("Wandfackel",WoodlandBuildCatalog.Get(SiteKind.WallTorch).Title);
+        Assert.IsTrue(WoodlandBuildCatalog.Light(SiteKind.WallTorch));
+        Assert.AreEqual(WoodlandSight.TorchLight,WoodlandBuildCatalog.Get(SiteKind.WallTorch).Light);
+
+        var bag = new WoodlandInventory();
+        var craft = new WoodlandCraft();
+        bag.Receive(new ItemStack(Item.Torch,1));
+        bag.Receive(new ItemStack(Item.Wood,2));
+        Assert.AreEqual(BagResult.Ok,craft.Start(bag,recipe,0));
+        Assert.IsTrue(craft.Complete(bag,3,out var result,out var made));
+        Assert.AreEqual(BagResult.Ok,result);
+        Assert.AreEqual(Item.WallTorch,made.Kind);
+
+        var sites = new WoodlandSites((_,_) => Assert.Fail());
+        Construct(sites,SiteKind.Flag,Vector3.zero);
+        var wallAt = new Vector3(0,0,WoodlandGrid.Half);
+        Construct(sites,SiteKind.Wall,wallAt);
+        Assert.AreEqual(SiteResult.NeedWall,WoodlandSites.Layout(sites.All,1,SiteKind.WallTorch,Vector3.right*4,0,out _));
+        var aim = wallAt+Vector3.forward*.2f;
+        Assert.AreEqual(SiteResult.Planned,WoodlandSites.Layout(sites.All,1,SiteKind.WallTorch,aim,0,out var preview));
+        Assert.AreEqual(1,preview.OtherCost);
+        Assert.AreEqual(Item.WallTorch,preview.Material);
+        Assert.Less(Mathf.Abs(preview.Point.z-wallAt.z),.4f);
+        int id = 0;
+        Assert.AreEqual(SiteResult.Planned,sites.Place(1,aim,SiteKind.WallTorch,aim,0));
+        foreach (var site in sites.All) id = Mathf.Max(id,site.Data.Id);
+        var pay = new WoodlandInventory();
+        Assert.AreEqual(SiteResult.Missing,sites.Interact(1,aim,id,SiteAction.Pay,pay));
+        pay.Receive(new ItemStack(Item.WallTorch,1));
+        Assert.AreEqual(SiteResult.Completed,sites.Interact(1,aim,id,SiteAction.Pay,pay));
+        Assert.AreEqual(0,pay.Count(Item.WallTorch));
+        Assert.IsTrue(WoodlandBuildCatalog.Lit(sites.Get(id).Data));
+        Assert.IsTrue(WoodlandGrid.HostWall(sites.All,sites.Get(id).Data,out _));
     }
 
     [Test]

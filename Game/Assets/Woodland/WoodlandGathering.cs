@@ -206,6 +206,7 @@ sealed class WoodlandGathering
                 Shape(art.Stone,new(.12f,.1f,.04f),new(.16f,.1f,.14f),kind==Item.Meat ? 0xb84840 : 0x8a4a28);
                 break;
             case Item.Torch:
+            case Item.WallTorch:
                 art.Box(0,.28f,0,.08f,.56f,.08f,0x6b4328);
                 art.Box(0,.58f,0,.12f,.16f,.12f,0x3d2a1c);
                 Shape(art.Crown,new(0,.68f,0),new(.11f,.22f,.11f),0xff9a3a);
@@ -317,7 +318,7 @@ sealed class WoodlandGathering
             Item.Axe => Show("Tools","SM_Axe") ?? Show("Melee","SM_Axe") ?? Show("Kit","Axe"),
             Item.Pick => Show("Melee","SM_Stone_Pickaxe"),
             Item.StoneTool => Show("Melee","SM_Stone_Hammer_01") ?? Show("Kit","Claw_Hammer"),
-            Item.Torch => Show("Melee","SM_Torch"),
+            Item.Torch or Item.WallTorch => Show("Melee","SM_Torch"),
             Item.Bow => Show("Kit","Bow"),
             Item.Spear => Show("Kit","SM_Primitive_Spear") ?? Show("Kit","SM_Spear"),
             Item.Arrow => Show("Kit","Arrow"),
@@ -335,7 +336,7 @@ sealed class WoodlandGathering
         {
             Item.Spear => 1.55f,
             Item.Bow => .95f,
-            Item.Axe or Item.Pick or Item.StoneTool or Item.Torch => .82f,
+            Item.Axe or Item.Pick or Item.StoneTool or Item.Torch or Item.WallTorch => .82f,
             Item.Arrow => .78f,
             Item.Pistol => WoodlandArms.Held(Item.Pistol),
             Item.Rifle => WoodlandArms.Held(Item.Rifle),
@@ -426,7 +427,7 @@ sealed class WoodlandGathering
             return bow;
         }
         var go = Spawn(kind,false,hand);
-        float length = kind is Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.Spear ? .72f
+        float length = kind is Item.Branch or Item.Handle or Item.StoneTool or Item.Torch or Item.WallTorch or Item.Spear ? .72f
             : WoodlandArms.Known(kind) || WoodlandArms.MagItem(kind) ? WoodlandArms.Held(kind) : .32f;
         var held = go.transform.childCount > 0 ? go.transform.GetChild(0).gameObject : go;
         Fit(held,length);
@@ -440,7 +441,7 @@ sealed class WoodlandGathering
     {
         Item.Spear => Quaternion.Euler(8,0,82),
         _ when WoodlandArms.Melee(kind) || WoodlandArms.Thrown(kind) => Quaternion.Euler(0,0,70),
-        Item.Torch => Quaternion.Euler(0,0,70),
+        Item.Torch or Item.WallTorch => Quaternion.Euler(0,0,70),
         _ => Quaternion.Euler(0,0,65)
     };
 

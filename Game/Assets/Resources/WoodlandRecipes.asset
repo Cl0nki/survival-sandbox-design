@@ -61,6 +61,14 @@ MonoBehaviour:
       Amount: 1
     - Kind: 10
       Amount: 1
+  - Output: 109
+    RequiredTool: 0
+    Seconds: 2
+    Costs:
+    - Kind: 11
+      Amount: 1
+    - Kind: 5
+      Amount: 2
   Bench:
   - Output: 13
     RequiredTool: 0

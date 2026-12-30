@@ -282,10 +282,13 @@
     border-radius: 10px;
 }
 .meters { left: 22px; bottom: 22px; width: 208px; padding: 4px 13px 13px 13px; }
-.build-stamp {
+.build-info {
     position: absolute;
     top: 16px;
     right: 22px;
+    align-items: flex-end;
+}
+.build-stamp, .build-fps {
     color: rgba(232, 228, 214, 0.78);
     font-size: 13px;
     -unity-text-align: middle-right;

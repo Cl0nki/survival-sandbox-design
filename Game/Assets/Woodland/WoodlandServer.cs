@@ -625,6 +625,8 @@ public sealed class WoodlandServer
             var piece = WoodlandBuildCatalog.Get(site.Data.Kind);
             if (WoodlandBuildCatalog.Lamp(site.Data.Kind))
                 lights.Add((WoodlandSight.LampOrigin(site.Data), piece.Light, WoodlandSight.LampBeam(site.Data), WoodlandSight.LampCone));
+            else if (site.Data.WallTorch)
+                lights.Add((site.Data.Point+Vector3.up*(WoodlandSight.WallTorchMount+.38f), piece.Light, Vector3.zero, 360));
             else
                 lights.Add((site.Data.Point, piece.Light, Vector3.zero, 360));
         }

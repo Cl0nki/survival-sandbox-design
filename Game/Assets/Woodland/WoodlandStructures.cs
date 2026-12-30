@@ -314,6 +314,11 @@ sealed class WoodlandStructures
                 data.Footprint.x*2, WoodlandBuildCatalog.Get(data.Kind).Height, Mathf.Max(.18f, data.Footprint.y*2)));
             Toggle(data);
         }
+        else if (data.WallTorch)
+        {
+            // High on the wall so the figure can walk past the holder.
+            Box(0,WoodlandSight.WallTorchMount,.22f,.62f,.20f);
+        }
         else if (data.Furniture || data.Kind == SiteKind.Fire)
         {
             float height = Mathf.Max(.08f, WoodlandBuildCatalog.Height(data));
