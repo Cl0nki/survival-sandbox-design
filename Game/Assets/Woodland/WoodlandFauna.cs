@@ -251,7 +251,7 @@ sealed class WoodlandFauna
         flight.Hidden = false;
     }
 
-    public void Accept(ShotState shot) => shots.Flash(shot);
+    public void Accept(ShotState shot,Transform muzzle) => shots.Flash(shot,muzzle);
     public void Accept(BlastState blast) => shots.Blast(blast);
 
     readonly Dictionary<int,Transform> hazards = new();

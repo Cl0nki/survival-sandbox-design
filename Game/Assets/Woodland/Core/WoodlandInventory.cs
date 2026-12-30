@@ -5,6 +5,42 @@ public enum Item : byte { None, Pebble, Branch, Fibre, Berries, Wood, Stone, Axe
 public enum BagAction : byte { Take, Harvest, Select, Click, Split, Gather, Transfer, Swap, Close, Drop, DropStack, Respawn, Craft, Strike, Butcher, Shoot, Swing, Cheat, Reload, Accessory, Salvage, TakeAll, FarmCheat, Spawn }
 public enum BagResult : byte { Ok, Full, Gone, TooFar, NeedAxe, NeedPick, PutAway, Ate, Sated, Looted, Partial, Missing, Busy, ChestFull, Healed, NeedStill, Healthy, Obstructed, InvalidAccessory, AccessoryOccupied }
 
+// Only the slots paid for at cast start can be collected at completion.
+public struct WoodlandLootCast
+{
+    public const float SecondsPerSlot = 1f;
+    public int Container { get; private set; }
+    public uint Mask { get; private set; }
+    public float Duration { get; private set; }
+    public double Finish { get; private set; }
+    public bool Active => Container != 0;
+    public float Remaining(double now) => Active ? (float)Math.Max(0,Finish-now) : 0;
+    public bool Ready(double now) => Active && now >= Finish;
+
+    public static uint Occupied(WoodlandChest chest, WoodlandHearth hearth, WoodlandFurnace furnace)
+    {
+        var source = chest?.Slots ?? hearth?.Slots ?? furnace?.Slots;
+        uint mask = 0;
+        if (source != null)
+            for (int i=0; i<source.Length; i++) if (source[i].Count != 0) mask |= 1u << i;
+        return mask;
+    }
+
+    public bool Begin(int container,uint mask,bool ownTerritory,double now)
+    {
+        if (Active || ownTerritory || container == 0 || mask == 0) return false;
+        int count = 0;
+        for (uint bits=mask; bits!=0; bits &= bits-1) count++;
+        Container = container;
+        Mask = mask;
+        Duration = count*SecondsPerSlot;
+        Finish = now+Duration;
+        return true;
+    }
+
+    public void Cancel() => this = default;
+}
+
 public static class WoodlandAccessories
 {
     static readonly Dictionary<Item,Item[]> compatible = new();
@@ -263,10 +299,10 @@ public sealed class WoodlandInventory
     }
 
     // Take as much as fits, never discard unfinished stacks or split magazines.
-    public BagResult TakeAll(WoodlandChest chest) => TakeAll(chest?.Slots);
-    public BagResult TakeAll(WoodlandHearth hearth) => TakeAll(hearth?.Slots);
-    public BagResult TakeAll(WoodlandFurnace furnace) => TakeAll(furnace?.Slots);
-    BagResult TakeAll(ItemStack[] source)
+    public BagResult TakeAll(WoodlandChest chest,uint paidSlots = uint.MaxValue) => TakeAll(chest?.Slots,paidSlots);
+    public BagResult TakeAll(WoodlandHearth hearth,uint paidSlots = uint.MaxValue) => TakeAll(hearth?.Slots,paidSlots);
+    public BagResult TakeAll(WoodlandFurnace furnace,uint paidSlots = uint.MaxValue) => TakeAll(furnace?.Slots,paidSlots);
+    BagResult TakeAll(ItemStack[] source,uint paidSlots)
     {
         if (source == null) return BagResult.Gone;
         if (slots[Cursor].Count != 0) return BagResult.PutAway;
@@ -275,6 +311,7 @@ public sealed class WoodlandInventory
         {
             int before = source[i].Count;
             if (before == 0) continue;
+            if ((paidSlots & (1u << i)) == 0) { left = true; continue; }
             if (!source[i].Whole || Free(source[i].Kind) >= before)
                 Store(ref source[i],slots,0,Size);
             moved |= source[i].Count != before;

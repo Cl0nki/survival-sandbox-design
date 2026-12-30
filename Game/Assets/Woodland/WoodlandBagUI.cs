@@ -18,6 +18,8 @@ sealed class WoodlandBagUI
     readonly WoodlandCraftUI craft;
     readonly WoodlandRecipes salvageRecipes = WoodlandRecipes.Load();
     readonly Label takeAll, fireTakeAll, kilnTakeAll;
+    readonly VisualElement[] lootBars = new VisualElement[3], lootFills = new VisualElement[3];
+    float lootStateAt;
     const int Total = WoodlandChest.Start+WoodlandChest.Size;
     readonly VisualElement[] cells = new VisualElement[Total];
     readonly Image[] icons = new Image[Total];
@@ -128,6 +130,7 @@ sealed class WoodlandBagUI
         chestCapacity = Add<Label>(chestHeader,"capacity");
         takeAll = Add<Label>(chest,"hearth-toggle");
         takeAll.text = "Alles nehmen [R]";
+        MakeLootBar(chest,0);
         Add<VisualElement>(chest,"rule");
         Show(chest,false);
         hearth = Add<VisualElement>(inventory,"recipes");
@@ -151,6 +154,7 @@ sealed class WoodlandBagUI
         fireToggle = Add<Label>(hearth,"hearth-toggle");
         fireTakeAll = Add<Label>(hearth,"hearth-toggle");
         fireTakeAll.text = "Alles nehmen [R]";
+        MakeLootBar(hearth,1);
         fireToggle.text = "Anzünden";
         Show(hearth,false);
         furnace = Add<VisualElement>(inventory,"recipes");
@@ -162,6 +166,7 @@ sealed class WoodlandBagUI
         Add<Label>(furnace,"detail").text = "Holz wird zu Kohle. Brennstoff: Holz, Kohle oder Äste.";
         kilnTakeAll = Add<Label>(furnace,"hearth-toggle");
         kilnTakeAll.text = "Alles nehmen [R]";
+        MakeLootBar(furnace,2);
         Add<VisualElement>(furnace,"rule");
         var kilnBoard = Add<VisualElement>(furnace,"kiln-board");
         var kilnLeft = Add<VisualElement>(kilnBoard,"kiln-side");
@@ -223,6 +228,33 @@ sealed class WoodlandBagUI
     }
 
     public void Cover(bool covered) => Show(layer,!covered);
+
+    void MakeLootBar(VisualElement parent,int i)
+    {
+        lootBars[i] = Add<VisualElement>(parent,"loot-cast-bar");
+        lootBars[i].style.height = 5;
+        lootBars[i].style.marginTop = 3;
+        lootBars[i].style.marginBottom = 3;
+        lootBars[i].style.backgroundColor = new Color(.15f,.16f,.14f,1f);
+        lootFills[i] = Add<VisualElement>(lootBars[i],"loot-cast-fill");
+        lootFills[i].style.height = Length.Percent(100);
+        lootFills[i].style.backgroundColor = new Color(1f,.77f,.26f,1f);
+        Show(lootBars[i],false);
+    }
+
+    void UpdateLootCast()
+    {
+        bool active = State.Chest != 0 && State.LootCastDuration > 0;
+        float left = active ? Mathf.Max(0,State.LootCastLeft-(Time.unscaledTime-lootStateAt)) : 0;
+        float progress = active ? Mathf.Clamp01(1-left/State.LootCastDuration) : 0;
+        string label = active ? $"Plündern… {left:0.0} s [ESC: Abbruch]" : "Alles nehmen [R]";
+        takeAll.text = fireTakeAll.text = kilnTakeAll.text = label;
+        for (int i=0; i<lootBars.Length; i++)
+        {
+            Show(lootBars[i],active);
+            if (active) lootFills[i].style.width = Length.Percent(progress*100);
+        }
+    }
 
     void PaintReloadRing(MeshGenerationContext context)
     {
@@ -315,6 +347,8 @@ sealed class WoodlandBagUI
         int previousChest = State.Chest;
         if (State.Bed != state.Bed) Hud.SetBed(state.Bed != 0);
         State = state;
+        lootStateAt = Time.unscaledTime;
+        UpdateLootCast();
         if (previousChest != state.Chest) SetOpen(state.Chest != 0,false);
         craft.Accept(state);
         var queued = craft.Pull();
@@ -458,6 +492,12 @@ sealed class WoodlandBagUI
         if (State.Slots.Length == 0) return;
         if (input && (WoodlandBinds.Pressed(WoodlandAction.Inventory) || (Open && keyboard.escapeKey.wasPressedThisFrame)))
             SetOpen(!Open);
+        UpdateLootCast();
+        if (State.LootCastDuration > 0)
+        {
+            previous = drag = -1;
+            return;
+        }
         int over = -1;
         bool craftClick = false;
         bool accessoryOver = false;

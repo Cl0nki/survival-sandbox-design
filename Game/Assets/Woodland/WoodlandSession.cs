@@ -86,7 +86,7 @@ public sealed class WoodlandSession : MonoBehaviour
         net = network.AddComponent<NetworkManager>();
         net.NetworkConfig = new NetworkConfig {
             NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 26, TickRate = 30 // Survival map flag in Welcome.Range.
+            ProtocolVersion = 27, TickRate = 30 // Take-all cast timing in BagState.
         };
         network.SetActive(true);
     }
@@ -286,7 +286,7 @@ public sealed class WoodlandSession : MonoBehaviour
         {
             if (from == NetworkManager.ServerClientId)
             {
-                fauna?.Accept(msg);
+                view?.QueueShot(msg);
                 WoodlandAudio.Current?.HearShot(msg,view != null ? view.Position : msg.From);
             }
         });
