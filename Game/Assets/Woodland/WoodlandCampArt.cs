@@ -669,7 +669,8 @@ sealed class WoodlandCampArt
                 float jamb = (backW-hole)/2-frameInset, jambX = hole/2+frameInset+jamb/2;
                 g.Box(-jambX,backY,0,jamb,backH,backZ,0x3a271c);
                 g.Box(jambX,backY,0,jamb,backH,backZ,0x3a271c);
-                g.Box(0,(2.2f+2.74f)/2,0,fill,2.74f-2.2f,backZ,0x3a271c);
+                // Door headers sit on the crown so a lowered wall keeps the passage.
+                if (!entry) g.Box(0,(2.2f+2.74f)/2,0,fill,2.74f-2.2f,backZ,0x3a271c);
                 if (window) g.Box(0,(0.02f+1.04f)/2,0,fill,1.04f-.02f,backZ,0x3a271c);
             }
         }
@@ -682,7 +683,7 @@ sealed class WoodlandCampArt
                 g.Box(-boardX,y,0,boardJamb,boardH,.14f,board);
                 g.Box(boardX,y,0,boardJamb,boardH,.14f,board);
             }
-            else g.Box(0,y,0,span,boardH,.14f,board);
+            else if (!entry || i<10) g.Box(0,y,0,span,boardH,.14f,board);
         }
         foreach (int sign in new[] { -1,1 })
         {
@@ -694,8 +695,8 @@ sealed class WoodlandCampArt
             foreach (int sign in new[] { -1,1 })
                 g.Box(sign*boardX,.045f,0,boardJamb,.13f,.2f,seat);
         else g.Box(0,.045f,0,span,.13f,.2f,seat);
-        g.Box(0,2.715f,0,span,.19f,.26f,seat);
-        if (entry || window) g.Box(0,2.29f,0,hole+.28f,.16f,.28f,lintel);
+        if (!entry) g.Box(0,2.715f,0,span,.19f,.26f,seat);
+        if (window) g.Box(0,2.29f,0,hole+.28f,.16f,.28f,lintel);
         if (window) g.Box(0,.97f,0,hole+.36f,.15f,.36f,sill);
         if (state == WallState.Bars)
         {
@@ -704,6 +705,17 @@ sealed class WoodlandCampArt
                 g.Box(0,1.62f+sign*.34f,0,fill,.06f,.068f,0x484c4d);
         }
         var wall = g.Flush(root,name).gameObject;
+        if (entry)
+        {
+            // Lintel, cap and the boards above the opening close the doorway
+            // when the camera squashes the wall to a floor strip.
+            if (wood) g.Box(0,(2.2f+2.74f)/2,0,fill,2.74f-2.2f,.09f,0x3a271c);
+            for (int i=10; i<12; i++)
+                g.Box(0,(i+.5f)*.23f,0,span,boardH,.14f,boards[(i*3)%boards.Length]);
+            g.Box(0,2.715f,0,span,.19f,.26f,seat);
+            g.Box(0,2.29f,0,hole+.28f,.16f,.28f,lintel);
+            g.Flush(wall.transform,"Wandkrone");
+        }
         if (state == WallState.Glass)
         {
             var glass = new Material(shader) { color = new Color(.43f,.8f,.96f,.35f) };
@@ -1541,6 +1553,7 @@ sealed class WoodlandCampArt
                 model.Left.Visible = model.Right.Visible = true;
                 bool cut = !editingWalls && cutaway.LowerWall(part,player,camera);
                 model.Root.transform.localScale = cut ? new Vector3(1,.1f,1) : Vector3.one;
+                ShowDoorCut(model,cut);
                 if (!cut) model.Left.FullHeight = model.Right.FullHeight = true;
             }
             if (model.Border) model.Border.enabled = building;
@@ -1564,6 +1577,30 @@ sealed class WoodlandCampArt
         {
             if (corner.Post.gameObject.activeSelf != corner.Visible) corner.Post.gameObject.SetActive(corner.Visible);
             corner.Post.localScale = corner.FullHeight ? Vector3.one : new Vector3(1,.1f,1);
+        }
+    }
+
+    // Squashing a door wall drops the lintel into the opening. Hide the crown
+    // and, on stone, the upgrade mesh so the jambs keep a visible passage.
+    void ShowDoorCut(Model model, bool cut)
+    {
+        var part = model.Data;
+        if (!part.Doorway) return;
+        var crown = model.Root.transform.Find("Wandkrone");
+        var skin = model.Root.transform.Find(WoodlandBuildCatalog.DoorUpgradeMesh);
+        bool stoneSkin = part.Stone && skin;
+        if (crown) crown.gameObject.SetActive(!cut && !stoneSkin);
+        var leaf = model.Root.transform.Find("Türblatt");
+        // A closed leaf fills the squashed opening. Hide it so the doorway
+        // stays readable as a passage; an open leaf stays swung aside.
+        if (leaf) leaf.gameObject.SetActive(!cut || part.Open != 0);
+        if (!stoneSkin) return;
+        foreach (var renderer in model.Root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (KeepStoneInsert(renderer.transform)) continue;
+            bool upgrade = renderer.transform == skin || renderer.transform.IsChildOf(skin);
+            bool header = crown && (renderer.transform == crown || renderer.transform.IsChildOf(crown));
+            renderer.enabled = upgrade ? !cut : cut && !header;
         }
     }
 
