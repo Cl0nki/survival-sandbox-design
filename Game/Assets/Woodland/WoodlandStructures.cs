@@ -44,9 +44,9 @@ sealed class WoodlandStructures
             return Clear(new(landing.center.x,1.6f,landing.center.z),
                 new(landing.extents.x,1.6f,landing.extents.z),Quaternion.identity);
         }
-        var extents = data.Floor ? new Vector3(2,1.6f,2) :
+        var extents = data.Floor ? new Vector3(WoodlandGrid.Half,1.6f,WoodlandGrid.Half) :
             data.Furniture ? new Vector3(data.Footprint.x,Mathf.Max(.95f,WoodlandBuildCatalog.Height(data)/2),data.Footprint.y) :
-            data.Edge ? new Vector3(2,1.4f,.12f) : new Vector3(.58f,.8f,.58f);
+            data.Edge ? new Vector3(WoodlandGrid.Half,1.4f,.12f) : new Vector3(.58f,.8f,.58f);
         foreach (var hit in Physics.OverlapBox(data.Point+Vector3.up*.8f,extents,data.Basis))
         {
             // Shared edges and floor contacts are validated in grid coordinates.
@@ -186,7 +186,7 @@ sealed class WoodlandStructures
 
     public bool DoorClear(SiteData door)
     {
-        var half = door.Gate ? new Vector3(door.Footprint.x,1.2f,Mathf.Max(.2f,door.Footprint.y)) : new Vector3(.72f,1,.13f);
+        var half = door.Gate ? new Vector3(door.Footprint.x,1.2f,Mathf.Max(.2f,door.Footprint.y)) : new Vector3(WoodlandGrid.Door/2,1,.13f);
         foreach (var hit in Physics.OverlapBox(door.Point+Vector3.up, half, door.Basis))
             if (hit is CharacterController) return false;
         return true;
@@ -214,7 +214,7 @@ sealed class WoodlandStructures
         world.SetFloor(new SiteData { Id = id });
     }
 
-    public void Deck(SiteData data)
+    public void Deck(SiteData data, System.Collections.Generic.IEnumerable<WoodlandSites.Site> nearby = null)
     {
         world.SetFloor(data);
         Forget(data.Id);
@@ -223,7 +223,9 @@ sealed class WoodlandStructures
         decks.Add(data.Id,go);
         go.transform.SetParent(root,false);
         go.transform.SetPositionAndRotation(data.Point,Quaternion.Euler(0,data.OpeningRotation*45,0));
-        foreach (var panel in WoodlandStairs.Panels(data.Opening,data.Lane))
+        var stair = nearby == null ? default : WoodlandStairs.FindStair(nearby,data);
+        var offset = stair.Id != 0 ? WoodlandStairs.DeckOffset(data,stair) : Vector2Int.zero;
+        foreach (var panel in WoodlandStairs.TilePanels(data.Opening,data.Lane,offset.x,offset.y))
         {
             var box = go.AddComponent<BoxCollider>();
             box.center = new(panel.center.x,-.1f,panel.center.y);
@@ -287,21 +289,23 @@ sealed class WoodlandStructures
         else if (data.Floor)
         {
             world.SetFloor(data);
-            Box(0,-.4f,4,.8f,4);
+            Box(0,-.4f,WoodlandGrid.Size,.8f,WoodlandGrid.Size);
             if (data.Kind == SiteKind.Flag)
                 Box(0,WoodlandGrid.FlagHeight/2,.26f,WoodlandGrid.FlagHeight,.26f);
         }
         else if (data.Edge)
         {
+            float opening = data.Wall is WallState.Window or WallState.Glass or WallState.Bars ? WoodlandGrid.Window : WoodlandGrid.Door;
+            float jamb = (WoodlandGrid.Size-opening)/2;
             if (data.Wall is WallState.Solid or WallState.Glass or WallState.Bars)
-                Box(0,1.4f,4,2.8f,.18f);
+                Box(0,1.4f,WoodlandGrid.Size,2.8f,.18f);
             else
             {
-                Box(-1.35f,1.4f,1.3f,2.8f,.18f);
-                Box(1.35f,1.4f,1.3f,2.8f,.18f);
-                Box(0,2.5f,1.4f,.6f,.18f);
-                if (data.Wall == WallState.Window) Box(0,.52f,1.4f,1.04f,.18f);
-                if (data.Wall == WallState.Door) doors.Add(data.Id,Box(0,1.1f,1.4f,2.2f,.18f));
+                Box(-(opening+jamb)/2,1.4f,jamb,2.8f,.18f);
+                Box((opening+jamb)/2,1.4f,jamb,2.8f,.18f);
+                Box(0,2.5f,opening,.6f,.18f);
+                if (data.Wall == WallState.Window) Box(0,.52f,opening,1.04f,.18f);
+                if (data.Wall == WallState.Door) doors.Add(data.Id,Box(0,1.1f,opening,2.2f,.18f));
             }
         }
         else if (data.Gate)

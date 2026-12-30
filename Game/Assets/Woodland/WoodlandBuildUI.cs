@@ -296,7 +296,7 @@ sealed class WoodlandBuildUI
         art.Accept(msg.Data,msg.Mine != 0);
         if (existingPlanter) return; // Growth does not change the bed's collider.
         if (msg.Data.Kind == SiteKind.None || !msg.Data.Complete) solids.Remove(msg.Data.Id);
-        else if (msg.Data.Kind == SiteKind.Deck) solids.Deck(msg.Data);
+        else if (msg.Data.Kind == SiteKind.Deck) solids.Deck(msg.Data,Sites.Values);
         else
         {
             solids.Build(msg.Data);
@@ -544,7 +544,7 @@ sealed class WoodlandBuildUI
     {
         // Hit the whole panel including its empty opening, from either side.
         var ray = camera.ScreenPointToRay(pointer);
-        var bounds = new Bounds(new(0,1.4f,0),new(4,2.8f,.2f));
+        var bounds = new Bounds(new(0,1.4f,0),new(WoodlandGrid.Size,2.8f,.2f));
         WoodlandSites.Site best = null;
         float nearest = float.MaxValue;
         foreach (var site in Sites.Values)
@@ -586,7 +586,7 @@ sealed class WoodlandBuildUI
     void EditUpgrade(Camera camera, Vector3 player, Vector2 pointer, bool click)
     {
         var ray = camera.ScreenPointToRay(pointer);
-        var wallBounds = new Bounds(new(0,1.4f,0),new(4,2.8f,.2f));
+        var wallBounds = new Bounds(new(0,1.4f,0),new(WoodlandGrid.Size,2.8f,.2f));
         WoodlandSites.Site best = null;
         float nearest = float.MaxValue;
         foreach (var site in Sites.Values)

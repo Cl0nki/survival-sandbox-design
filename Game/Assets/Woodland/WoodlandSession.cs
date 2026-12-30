@@ -86,7 +86,7 @@ public sealed class WoodlandSession : MonoBehaviour
         net = network.AddComponent<NetworkManager>();
         net.NetworkConfig = new NetworkConfig {
             NetworkTransport = transport, EnableSceneManagement = false,
-            ProtocolVersion = 25, TickRate = 30 // Survival map flag in Welcome.Range.
+            ProtocolVersion = 26, TickRate = 30 // Survival map flag in Welcome.Range.
         };
         network.SetActive(true);
     }

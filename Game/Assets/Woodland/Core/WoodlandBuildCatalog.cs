@@ -35,7 +35,7 @@ public readonly struct BuildPiece
             if (kind == SiteKind.Bed) Scale = Vector3.one*.92f;
             // The drum mesh is short. Storage barrels read at chest height.
             if (kind is SiteKind.BarrelA or SiteKind.WoodBarrel) Scale = Vector3.one*1.7f;
-            // Three crates sit side by side on one 4 m foundation.
+            // Three crates sit side by side across neighbouring foundations.
             if (kind == SiteKind.BoxA) Scale = Vector3.one*.88f;
         }
         Footprint = new(footprint.x*Scale.x,footprint.y*Scale.z);
@@ -79,13 +79,13 @@ public static class WoodlandBuildCatalog
 
     public static readonly BuildPiece[] Pieces =
     {
-        new(SiteKind.Flag,"Fundament mit Flagge","Einmal die eigene Baufläche abstecken","SM_Floor_Lvl_1",new(2,2),3,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.Floor,"Fundament","Im 4-m-Raster platzieren","SM_Floor_Lvl_1",new(2,2),3,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.Wall,"Wand","Kante oder fertige Öffnungswand anvisieren","SM_Wall_Lvl_1",new(2,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.WallDoor,"Wand mit Türaussparung","Kante oder fertige Wand anvisieren","",new(2,.28f),2.8f,BuildTab.Parts,BuildRole.Structure),
-        new(SiteKind.WallWindow,"Wand mit Fensteraussparung","Kante oder fertige Wand anvisieren","",new(2,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Flag,"Fundament mit Flagge","Einmal die eigene Baufläche abstecken","SM_Floor_Lvl_1",new(WoodlandGrid.Half,WoodlandGrid.Half),3,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Floor,"Fundament","Im Raster platzieren","SM_Floor_Lvl_1",new(WoodlandGrid.Half,WoodlandGrid.Half),3,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.Wall,"Wand","Kante oder fertige Öffnungswand anvisieren","SM_Wall_Lvl_1",new(WoodlandGrid.Half,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.WallDoor,"Wand mit Türaussparung","Kante oder fertige Wand anvisieren","",new(WoodlandGrid.Half,.28f),2.8f,BuildTab.Parts,BuildRole.Structure),
+        new(SiteKind.WallWindow,"Wand mit Fensteraussparung","Kante oder fertige Wand anvisieren","",new(WoodlandGrid.Half,.14f),2.8f,BuildTab.Parts,BuildRole.Structure),
 
-        new(SiteKind.TurnStair,"Ecktreppe","1 Raumfeld","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
+        new(SiteKind.TurnStair,"Ecktreppe","3 × 3 Rasterfelder","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
         new(SiteKind.StraightStair,"Treppe","Hausraster oder Wehrgang","",new(2,2),3,BuildTab.Stairs,BuildRole.Structure),
 
         new(SiteKind.Bed,"Schlafsack","Startpunkt","SM_Sleeping_Bag",new(.51f,1.22f),.24f,BuildTab.Furniture,BuildRole.Bed,cells:new(2,3)),
@@ -218,6 +218,6 @@ public static class WoodlandBuildCatalog
     public static WallState Frame(SiteKind kind) =>
         kind == SiteKind.WallDoor ? WallState.Doorway : kind == SiteKind.WallWindow ? WallState.Window : WallState.Solid;
     public static Vector2 Footprint(SiteKind kind, bool doorway) =>
-        Wall(kind) ? new(2, doorway ? .28f : .14f) :
-        TryGet(kind, out var piece) ? piece.Footprint : new(2,2);
+        Wall(kind) ? new(WoodlandGrid.Half, doorway ? .28f : .14f) :
+        TryGet(kind, out var piece) ? piece.Footprint : new(WoodlandGrid.Half,WoodlandGrid.Half);
 }

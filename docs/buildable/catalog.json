@@ -18,8 +18,8 @@
       "title": "Fundament mit Flagge",
       "hint": "Einmal die eigene Baufläche abstecken",
       "mesh": "SM_Floor_Lvl_1",
-      "width": 4.0,
-      "depth": 4.0,
+      "width": 1.3333333333333333,
+      "depth": 1.3333333333333333,
       "height": 3.0,
       "tab": "Parts",
       "role": "Structure",
@@ -34,10 +34,10 @@
     {
       "id": "Floor",
       "title": "Fundament",
-      "hint": "Im 4-m-Raster platzieren",
+      "hint": "Im Raster platzieren",
       "mesh": "SM_Floor_Lvl_1",
-      "width": 4.0,
-      "depth": 4.0,
+      "width": 1.3333333333333333,
+      "depth": 1.3333333333333333,
       "height": 3.0,
       "tab": "Parts",
       "role": "Structure",
@@ -54,7 +54,7 @@
       "title": "Wand",
       "hint": "Kante oder fertige Öffnungswand anvisieren",
       "mesh": "SM_Wall_Lvl_1",
-      "width": 4.0,
+      "width": 1.3333333333333333,
       "depth": 0.28,
       "height": 2.8,
       "tab": "Parts",
@@ -72,7 +72,7 @@
       "title": "Wand mit Türaussparung",
       "hint": "Kante oder fertige Wand anvisieren",
       "mesh": "",
-      "width": 4.0,
+      "width": 1.3333333333333333,
       "depth": 0.56,
       "height": 2.8,
       "tab": "Parts",
@@ -90,7 +90,7 @@
       "title": "Wand mit Fensteraussparung",
       "hint": "Kante oder fertige Wand anvisieren",
       "mesh": "",
-      "width": 4.0,
+      "width": 1.3333333333333333,
       "depth": 0.28,
       "height": 2.8,
       "tab": "Parts",
@@ -106,7 +106,7 @@
     {
       "id": "TurnStair",
       "title": "Ecktreppe",
-      "hint": "1 Raumfeld",
+      "hint": "3 × 3 Rasterfelder",
       "mesh": "",
       "width": 4.0,
       "depth": 4.0,
@@ -172,6 +172,24 @@
         "wood": 3,
         "other": 0,
         "material": "None"
+      },
+      "source": "catalog"
+    },
+    {
+      "id": "Planter",
+      "title": "Beet",
+      "hint": "An der Werkbank herstellen und hier einsetzen",
+      "mesh": "",
+      "width": 1.8,
+      "depth": 1.3,
+      "height": 0.34,
+      "tab": "Furniture",
+      "role": "Furniture",
+      "light": 0.0,
+      "cost": {
+        "wood": 0,
+        "other": 1,
+        "material": "Planter"
       },
       "source": "catalog"
     },
@@ -539,6 +557,24 @@
     }
   ],
   "props": [
+    {
+      "id": "RobotWreck",
+      "title": "Roboterwrack",
+      "hint": "Beute",
+      "mesh": "",
+      "width": 1.66,
+      "depth": 1.28,
+      "height": 0.65,
+      "tab": "Storage",
+      "role": "Storage",
+      "light": 0.0,
+      "cost": {
+        "wood": 3,
+        "other": 0,
+        "material": "None"
+      },
+      "source": "props"
+    },
     {
       "id": "Fire",
       "title": "Lagerfeuer",
