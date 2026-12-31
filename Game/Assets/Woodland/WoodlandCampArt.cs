@@ -1546,6 +1546,17 @@ sealed class WoodlandCampArt
             if (!hidden && part.WallTorch) hidden = WallTorchCut(part,player,camera,editingWalls);
             if (!hidden && part.Kind == SiteKind.Deck)
                 CoverRoof(model,cutaway.SolidRoof(part) ? SiteKind.None : part.Opening);
+            // Lowered or hidden host walls take the torch mesh with them. The
+            // finished flame still lights the room from the same mount.
+            bool keepLight = hidden && part.WallTorch && model.Glow;
+            if (keepLight)
+            {
+                ShowWallTorchBody(model,false);
+                if (!model.Root.activeSelf) model.Root.SetActive(true);
+                PulseGlow(model,part,false);
+                continue;
+            }
+            if (part.WallTorch) ShowWallTorchBody(model,true);
             if (model.Root.activeSelf == hidden) model.Root.SetActive(!hidden);
             if (hidden) continue;
             if (part.Edge && part.Complete)
@@ -1558,20 +1569,7 @@ sealed class WoodlandCampArt
             }
             if (model.Border) model.Border.enabled = building;
             if (!model.Flames) continue;
-            if (WoodlandBuildCatalog.Lamp(part.Kind))
-            {
-                model.Glow.intensity = 12.5f;
-                continue;
-            }
-            float time = Time.time*10;
-            model.Glow.intensity = 4+.65f*Mathf.Sin(time);
-            float flameScale = part.WallTorch ? .45f : 1f;
-            for (int i=0; i<model.Flames.childCount; i++)
-            {
-                var tongue = model.Flames.GetChild(i);
-                tongue.localScale = new Vector3(.16f,.56f+.21f*Mathf.Sin(time+i*2.3f),.16f)*flameScale;
-                tongue.localRotation = Quaternion.Euler(0,i*54,12*Mathf.Sin(time*.7f+i));
-            }
+            PulseGlow(model,part,true);
         }
         foreach (var corner in corners)
         {
@@ -1611,6 +1609,31 @@ sealed class WoodlandCampArt
         if (!WoodlandGrid.HostWall(sites,torch,out var wall)) return false;
         if (cutaway.Hidden(wall) || !editingWalls && cutaway.Occluded(wall)) return true;
         return !editingWalls && cutaway.LowerWall(wall,player,camera);
+    }
+
+    void ShowWallTorchBody(Model model, bool visible)
+    {
+        foreach (var renderer in model.Root.GetComponentsInChildren<Renderer>(true))
+            renderer.enabled = visible;
+    }
+
+    void PulseGlow(Model model, SiteData part, bool flames)
+    {
+        if (WoodlandBuildCatalog.Lamp(part.Kind))
+        {
+            model.Glow.intensity = 12.5f;
+            return;
+        }
+        float time = Time.time*10;
+        model.Glow.intensity = 4+.65f*Mathf.Sin(time);
+        if (!flames) return;
+        float flameScale = part.WallTorch ? .45f : 1f;
+        for (int i=0; i<model.Flames.childCount; i++)
+        {
+            var tongue = model.Flames.GetChild(i);
+            tongue.localScale = new Vector3(.16f,.56f+.21f*Mathf.Sin(time+i*2.3f),.16f)*flameScale;
+            tongue.localRotation = Quaternion.Euler(0,i*54,12*Mathf.Sin(time*.7f+i));
+        }
     }
 
     void CoverRoof(Model model, SiteKind opening)
