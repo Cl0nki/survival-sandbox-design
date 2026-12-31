@@ -6,6 +6,161 @@ using UnityEngine;
 public sealed class WoodlandTests
 {
     [Test]
+    public void EquipmentToolMotionLoadsAcceleratesAndReturnsToCarry()
+    {
+        foreach (bool pick in new[]{false,true})
+        {
+            var carry=WoodlandEquipmentMotion.Tool(pick,0f);
+            var end=WoodlandEquipmentMotion.Tool(pick,1f);
+            var wind=WoodlandEquipmentMotion.Tool(pick,WoodlandToolSwing.WindupPhase);
+            var hit=WoodlandEquipmentMotion.Tool(pick,WoodlandToolSwing.ImpactPhase);
+            Assert.AreEqual(carry.Palm,end.Palm);
+            Assert.AreEqual(carry.Shaft,end.Shaft);
+            Assert.Greater(wind.Palm.y,carry.Palm.y+.6f);
+            Assert.Greater(hit.Palm.z,wind.Palm.z+.5f);
+            Assert.Greater(wind.Yaw,hit.Yaw+20f);
+            Assert.Greater(carry.Shaft.x,.65f);
+            Assert.Greater(wind.Shaft.x,.3f);
+            Assert.Less(hit.Shaft.x,-.25f);
+            var follow=WoodlandEquipmentMotion.Tool(pick,WoodlandToolSwing.FollowThroughPhase);
+            Assert.Less(follow.Shaft.x,-.6f);
+            // Approximate lateral tool-head position relative to the shoulders.
+            Assert.Greater(carry.Palm.x*.36f+carry.Shaft.x*.60f,.2f);
+            Assert.Greater(wind.Palm.x*.36f+wind.Shaft.x*.60f,.2f);
+            Assert.Less(hit.Palm.x*.36f+hit.Shaft.x*.60f,-.12f);
+            Assert.Less(follow.Palm.x*.36f+follow.Shaft.x*.60f,-.12f);
+            Assert.AreEqual(1f,wind.Wind,.0001f);
+            Assert.AreEqual(0f,hit.Wind,.0001f);
+            float span=WoodlandToolSwing.ImpactPhase-WoodlandToolSwing.WindupPhase;
+            var early=WoodlandEquipmentMotion.Tool(pick,WoodlandToolSwing.WindupPhase+span*.1f);
+            var late=WoodlandEquipmentMotion.Tool(pick,WoodlandToolSwing.ImpactPhase-span*.1f);
+            Assert.Greater((hit.Palm-late.Palm).magnitude,(early.Palm-wind.Palm).magnitude*5f);
+            for(int i=0;i<=100;i++)
+            {
+                var frame=WoodlandEquipmentMotion.Tool(pick,i/100f);
+                if (i/100f<=WoodlandToolSwing.WindupPhase)
+                    Assert.Greater(frame.Shaft.x,0f);
+                Assert.AreEqual(1f,frame.Shaft.magnitude,.001f);
+                Assert.AreEqual(1f,frame.Edge.magnitude,.001f);
+                Assert.Less(Mathf.Abs(Vector3.Dot(frame.Shaft,frame.Edge)),.999f);
+            }
+        }
+        Assert.Greater(WoodlandEquipmentMotion.Tool(true,WoodlandToolSwing.WindupPhase).Palm.y,
+            WoodlandEquipmentMotion.Tool(false,WoodlandToolSwing.WindupPhase).Palm.y);
+    }
+
+    [Test]
+    public void WeaponMuzzleUsesActualFrontCrossSection()
+    {
+        var bounds=new Bounds(Vector3.zero,new Vector3(2f,.6f,.4f));
+        var points=new[]{new Vector3(-1,-.3f,-.2f),new Vector3(-1,.3f,.2f),
+            new Vector3(1,.15f,.03f),new Vector3(1,.21f,.09f),new Vector3(.6f,0f,-.2f)};
+        var pos=WoodlandEquipmentMotion.MuzzlePoint(bounds,Vector3.right,points,.68f,false);
+        Assert.AreEqual(1f,pos.x,.0001f);
+        Assert.AreEqual(.18f,pos.y,.0001f);
+        Assert.AreEqual(.06f,pos.z,.0001f);
+        pos=WoodlandEquipmentMotion.MuzzlePoint(bounds,Vector3.left,points,.68f,false);
+        Assert.AreEqual(-1f,pos.x,.0001f);
+        Assert.AreEqual(0f,pos.y,.0001f);
+        // The muzzle may sit on either axis and either sign.
+        var zBounds=new Bounds(Vector3.zero,new Vector3(.4f,.6f,2f));
+        var zPoints=new[]{new Vector3(.02f,.14f,-1), new Vector3(.08f,.18f,-1),
+            new Vector3(-.2f,-.3f,1),new Vector3(.2f,.3f,1)};
+        pos=WoodlandEquipmentMotion.MuzzlePoint(zBounds,Vector3.back,zPoints,.68f,false);
+        Assert.AreEqual(-1f,pos.z,.0001f);
+        Assert.AreEqual(.05f,pos.x,.0001f);
+        Assert.AreEqual(.16f,pos.y,.0001f);
+        // Prefer the barrel over a tube below it on a shotgun.
+        var shotgun=new[]{new Vector3(-1,-.3f,0),new Vector3(1,-.13f,-.03f),
+            new Vector3(1,-.07f,.03f),new Vector3(1,.15f,-.03f),new Vector3(1,.21f,.03f)};
+        pos=WoodlandEquipmentMotion.MuzzlePoint(bounds,Vector3.right,shotgun,.68f,true);
+        Assert.AreEqual(.18f,pos.y,.0001f);
+        pos=WoodlandEquipmentMotion.MuzzlePoint(zBounds,Vector3.forward,null,.75f,false);
+        Assert.AreEqual(1f,pos.z,.0001f);
+        Assert.AreEqual(.15f,pos.y,.0001f);
+    }
+
+    [Test]
+    public void EquipmentCarryRaisesWithAimAndKeepsSprintClearance()
+    {
+        foreach(bool pistol in new[]{false,true})
+        {
+            var idle=WoodlandEquipmentMotion.Gun(pistol,false,0,0,0,20,0);
+            var aim=WoodlandEquipmentMotion.Gun(pistol,false,1,0,0,20,0);
+            var sprint=WoodlandEquipmentMotion.Gun(pistol,false,0,1,1,20,0);
+            Assert.Less(aim.Down,idle.Down);
+            Assert.AreEqual(20f,aim.Elevation,.0001f);
+            Assert.AreEqual(0f,aim.Yaw,.0001f);
+            Assert.Greater(sprint.Ahead,idle.Ahead);
+            Assert.Less(sprint.Elevation,idle.Elevation);
+        }
+        var shoulder=Vector3.zero;
+        var wrist=new Vector3(0,0,.8f);
+        var shift=WoodlandEquipmentMotion.ReachCorrection(shoulder,wrist,.6f);
+        Assert.AreEqual(.6f*.94f,(wrist+shift).magnitude,.0001f);
+        Assert.AreEqual(Vector3.zero,WoodlandEquipmentMotion.ReachCorrection(shoulder,new Vector3(0,0,.3f),.6f));
+        wrist=new Vector3(0,0,.02f);
+        shift=WoodlandEquipmentMotion.ReachCorrection(shoulder,wrist,.6f);
+        Assert.AreEqual(.6f*.25f,(wrist+shift).magnitude,.0001f);
+        float stepped=0;
+        for(int i=0;i<60;i++) stepped=WoodlandEquipmentMotion.Damp(stepped,1,8,1f/60f);
+        Assert.AreEqual(WoodlandEquipmentMotion.Damp(0,1,8,1),stepped,.0001f);
+    }
+
+    [Test]
+    public void AutomaticFireDoesNotDependOnMapAndUsesRackCooldown()
+    {
+        Assert.IsTrue(WoodlandArms.ContinuousFire(Item.Hmg,true));
+        Assert.IsTrue(WoodlandArms.ContinuousFire(Item.Lmg,true));
+        Assert.IsTrue(WoodlandArms.ContinuousFire(Item.ArmySmg,true));
+        foreach (var weapon in WoodlandArms.RangeWeapons)
+        {
+            Assert.IsFalse(WoodlandArms.ContinuousFire(weapon,false));
+            if (!WoodlandArms.Try(weapon,out var spec) || !spec.Automatic)
+            {
+                Assert.IsFalse(WoodlandArms.ContinuousFire(weapon,true));
+                continue;
+            }
+            Assert.IsTrue(WoodlandArms.ContinuousFire(weapon,true));
+            var bag = new WoodlandInventory();
+            bag.Receive(new ItemStack(weapon,1));
+            bag.Edit(BagAction.Swap,Slot(bag,weapon),0);
+            var rack = new WoodlandRack();
+            rack.Restore(weapon,3);
+            Assert.AreEqual(BagResult.Ok,rack.Fire(bag,false,10));
+            Assert.AreEqual(2,rack.Loaded(weapon));
+            Assert.AreEqual(BagResult.Busy,rack.Fire(bag,false,10.001));
+            Assert.AreEqual(BagResult.Busy,rack.Fire(bag,true,10+spec.Interval+.001));
+            Assert.AreEqual(BagResult.Ok,rack.Fire(bag,false,10+spec.Interval+.001));
+            Assert.AreEqual(1,rack.Loaded(weapon));
+        }
+        Assert.IsFalse(WoodlandArms.ContinuousFire(Item.Bow,true));
+        Assert.IsFalse(WoodlandArms.ContinuousFire(Item.None,true));
+    }
+
+    [Test]
+    public void AutomaticHeavyMgReloadConsumesAmmoOnlyOnce()
+    {
+        var bag = new WoodlandInventory();
+        bag.Receive(new ItemStack(Item.Hmg,1));
+        Assert.IsTrue(WoodlandArms.Try(Item.Hmg,out var spec));
+        bag.Receive(new ItemStack(spec.Ammo,12));
+        bag.Edit(BagAction.Swap,Slot(bag,Item.Hmg),0);
+        var rack = new WoodlandRack();
+        Assert.AreEqual(BagResult.Ok,rack.Fire(bag,false,10));
+        Assert.AreEqual(12,rack.Loaded(Item.Hmg));
+        Assert.AreEqual(0,bag.Count(spec.Ammo));
+        Assert.Greater(rack.ReloadUntil,10);
+        Assert.AreEqual(BagResult.Busy,rack.Fire(bag,false,10.01));
+        Assert.AreEqual(12,rack.Loaded(Item.Hmg));
+        double finish = rack.ReloadUntil;
+        Assert.AreEqual(BagResult.Ok,rack.Fire(bag,false,finish+.01));
+        Assert.AreEqual(11,rack.Loaded(Item.Hmg));
+        Assert.AreEqual(0,bag.Count(spec.Ammo));
+        Assert.AreEqual(finish,rack.ReloadUntil);
+    }
+
+    [Test]
     public void ReloadIndicatorUsesActualServerIntervalAndExpires()
     {
         var empty = default(WoodlandReloadState);
@@ -211,6 +366,61 @@ public sealed class WoodlandTests
         Assert.AreEqual(BagResult.Looted,bag.TakeAll(hearth)); Assert.AreEqual(7,bag.Count(Item.Berries)); Assert.AreEqual(12,bag.Count(Item.Wood));
         var furnace=new WoodlandFurnace(); var kiln=new ItemStack[WoodlandFurnace.Size]; kiln[WoodlandFurnace.Output]=new ItemStack(Item.Charcoal,3); furnace.Restore(kiln);
         Assert.AreEqual(BagResult.Looted,bag.TakeAll(furnace)); Assert.AreEqual(3,bag.Count(Item.Charcoal));
+    }
+
+    [Test]
+    public void TakeAllCastChargesOnlyOccupiedSlotsAndLeavesNewSlots()
+    {
+        var chest = new WoodlandChest();
+        var initial = new ItemStack[WoodlandChest.Size];
+        initial[0] = new ItemStack(Item.Wood,50);
+        initial[5] = new ItemStack(Item.Berries,3);
+        initial[19] = new ItemStack(Item.Axe,1);
+        chest.Load(initial);
+        uint mask = WoodlandLootCast.Occupied(chest,null,null);
+        Assert.AreEqual((1u<<0)|(1u<<5)|(1u<<19),mask);
+        var cast = new WoodlandLootCast(); var bag = new WoodlandInventory();
+        Assert.IsTrue(cast.Begin(4,mask,false,10));
+        Assert.AreEqual(3,cast.Duration); Assert.AreEqual(4,cast.Container);
+        Assert.IsFalse(cast.Ready(12.99)); Assert.IsTrue(cast.Ready(13));
+        Assert.AreEqual(1.5f,cast.Remaining(11.5));
+        Assert.IsFalse(cast.Begin(4,mask,false,11));
+        Assert.AreEqual(0,bag.Count(Item.Wood));
+        // Another player fills a previously empty slot while the cast runs.
+        initial[7] = new ItemStack(Item.Stone,20); chest.Load(initial);
+        Assert.AreEqual(BagResult.Partial,bag.TakeAll(chest,cast.Mask));
+        Assert.AreEqual(50,bag.Count(Item.Wood)); Assert.AreEqual(3,bag.Count(Item.Berries));
+        Assert.AreEqual(1,bag.Count(Item.Axe)); Assert.AreEqual(0,bag.Count(Item.Stone));
+        Assert.AreEqual(20,chest[7].Count);
+        cast.Cancel(); Assert.IsFalse(cast.Active); Assert.IsFalse(cast.Ready(100));
+        Assert.IsFalse(cast.Begin(4,0,false,10));
+        Assert.IsFalse(cast.Begin(4,mask,true,10));
+    }
+
+    [Test]
+    public void TakeAllCastExemptsOnlyOwnCompletedClaimAndSupportsAllContainers()
+    {
+        var sites = new WoodlandSites(null);
+        var flag = new SiteData { Id=1, Kind=SiteKind.Flag, Point=Vector3.zero, Rotation=1 };
+        sites.RestoreSite(1,flag,1,null,null);
+        Assert.IsFalse(sites.OwnClaim(1,Vector3.zero,Vector3.zero));
+        flag.Wood=(byte)flag.WoodCost; flag.Other=(byte)flag.OtherCost;
+        sites.RestoreSite(1,flag,2,null,null);
+        Assert.IsTrue(sites.OwnClaim(1,new Vector3(35,0,0),new Vector3(3,0,5)));
+        Assert.IsFalse(sites.OwnClaim(2,Vector3.zero,Vector3.zero));
+        Assert.IsFalse(sites.OwnClaim(1,Vector3.zero,new Vector3(30,0,30)));
+        Assert.IsFalse(sites.OwnClaim(1,new Vector3(43,0,0),Vector3.zero));
+        Assert.IsFalse(sites.OwnClaim(0,Vector3.zero,Vector3.zero));
+        var hearth=new WoodlandHearth(); hearth.Restore(new[]{new ItemStack(Item.Berries,4),new ItemStack(Item.Wood,5)},0,0,false);
+        var furnace=new WoodlandFurnace(); var kiln=new ItemStack[WoodlandFurnace.Size];
+        kiln[WoodlandFurnace.Output]=new ItemStack(Item.Charcoal,3); furnace.Restore(kiln);
+        var cast=new WoodlandLootCast();
+        Assert.IsTrue(cast.Begin(2,WoodlandLootCast.Occupied(null,hearth,null),false,0));
+        Assert.AreEqual(2,cast.Duration); cast.Cancel();
+        Assert.IsTrue(cast.Begin(3,WoodlandLootCast.Occupied(null,null,furnace),false,0));
+        Assert.AreEqual(1,cast.Duration); cast.Cancel();
+        Assert.IsFalse(cast.Begin(3,WoodlandLootCast.Occupied(null,null,furnace),true,0));
+        Assert.AreEqual(BagResult.Looted,new WoodlandInventory().TakeAll(furnace));
     }
 
     [Test]

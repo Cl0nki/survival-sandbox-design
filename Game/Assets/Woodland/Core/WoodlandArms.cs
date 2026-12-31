@@ -203,6 +203,7 @@ public static class WoodlandArms
     public static bool Known(Item item) => specs.ContainsKey(item);
     public static bool Firearm(Item item) => specs.TryGetValue(item,out var spec) && spec.Firearm;
     public static bool Automatic(Item item) => specs.TryGetValue(item,out var spec) && spec.Automatic;
+    public static bool ContinuousFire(Item item, bool held) => held && Automatic(item);
     public static bool Melee(Item item) => specs.TryGetValue(item,out var spec) && spec.Kind == ArmKind.Melee;
     public static bool Thrown(Item item) => specs.TryGetValue(item,out var spec) && spec.Kind is ArmKind.Thrown or ArmKind.Charge;
     public static bool Grenade(Item item) => item is Item.FragGrenade or Item.SmokeGrenade or Item.StunGrenade;

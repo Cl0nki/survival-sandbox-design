@@ -93,6 +93,7 @@ public sealed class WoodlandMotion
     }
 
     public bool HasCrouch => CrouchIdle || CrouchWalk;
+    public float StridePhase => phase;
 
     public static WoodlandMotion Load(GameObject model, AnimationClip idle)
     {
@@ -271,7 +272,11 @@ public sealed class WoodlandMotion
             originalUpperRotations[i] = bone.localRotation;
             originalUpperScales[i] = bone.localScale;
             bone.localPosition = Vector3.Lerp(bone.localPosition,armedPositions[i],armedMoveWeight);
-            bone.localRotation = Quaternion.Slerp(bone.localRotation,armedRotations[i],armedMoveWeight);
+            // Retain small gait rotations in the spine and shoulders. The
+            // actual grip IK handles the hands, so a fully frozen upper body
+            // is not necessary even when sprinting.
+            float rotationWeight=armedMoveWeight*(bone==waist || bone==spine || bone==chest ? .58f : .84f);
+            bone.localRotation = Quaternion.Slerp(bone.localRotation,armedRotations[i],rotationWeight);
             bone.localScale = Vector3.Lerp(bone.localScale,armedScales[i],armedMoveWeight);
         }
         armedUpperApplied = true;
@@ -337,6 +342,7 @@ public sealed class WoodlandMotion
         float reference = crouch ? 1.7f : speed > 5.1f ? 6.4f : 3.7f;
         float rate = moving ? Mathf.Clamp(speed / reference, .55f, 1.45f) : 1f;
         float step = Time.deltaTime * rate;
+        if (moving) phase += step;
         if (clip == Walk) walkTime += step;
         else if (clip == Run) runTime += step;
         else if (clip == CrouchWalk) crouchWalkTime += step;
@@ -558,14 +564,15 @@ public sealed class WoodlandMotion
     {
         Capture();
         Sample(model, Swing, Mathf.Clamp01(swing) * Swing.length);
+        float blend=WoodlandEquipmentMotion.Ease(Mathf.Min(swing/.16f,(1f-swing)/.22f));
         for (int i = 0; i < bones.Length; i++)
         {
             var bone = bones[i];
             if (!bone || bone.gameObject == model) continue;
-            if (Upper(bone.name)) continue;
-            bone.localPosition = posA[i];
-            bone.localRotation = rotA[i];
-            bone.localScale = scaleA[i];
+            float weight=Upper(bone.name) ? blend : 0f;
+            bone.localPosition = Vector3.Lerp(posA[i],bone.localPosition,weight);
+            bone.localRotation = Quaternion.Slerp(rotA[i],bone.localRotation,weight);
+            bone.localScale = Vector3.Lerp(scaleA[i],bone.localScale,weight);
         }
     }
 
@@ -573,7 +580,7 @@ public sealed class WoodlandMotion
         name.Contains("Spine") || name.Contains("Neck") || name.Contains("Head") ||
         name.Contains("Clavicle") || name.Contains("Upperarm") || name.Contains("Forearm") ||
         name.Contains("Hand") || name.Contains("Thumb") || name.Contains("Index") ||
-        name.Contains("Pinky") || name.Contains("Ribs");
+        name.Contains("Mid") || name.Contains("Ring") || name.Contains("Pinky") || name.Contains("Waist") || name.Contains("Ribs");
 
     void CacheRig()
     {

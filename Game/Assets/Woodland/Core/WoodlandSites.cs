@@ -328,8 +328,9 @@ public sealed class WoodlandSites
 
     public static bool InClaim(SiteData flag, Vector3 point)
     {
-        var local = Quaternion.Inverse(flag.Basis)*(point-flag.Point);
-        return Mathf.Abs(local.x) <= Radius && Mathf.Abs(local.z) <= Radius;
+        // A square rotated in 45-degree steps is axis-aligned or a diamond.
+        double x = Math.Abs(point.x-flag.Point.x), z = Math.Abs(point.z-flag.Point.z);
+        return (flag.Rotation & 1) == 0 ? x <= Radius && z <= Radius : x+z <= Radius*Math.Sqrt(2);
     }
 
     public bool Claimed(Vector3 point)
@@ -337,6 +338,15 @@ public sealed class WoodlandSites
         foreach (var site in sites.Values)
             if (site.Data.Complete && site.Data.Kind == SiteKind.Flag && InClaim(site.Data,point))
                 return true;
+        return false;
+    }
+
+    public bool OwnClaim(int owner,Vector3 player,Vector3 container)
+    {
+        if (owner <= 0) return false;
+        foreach (var site in sites.Values)
+            if (site.Owner == owner && site.Data.Complete && site.Data.Kind == SiteKind.Flag &&
+                InClaim(site.Data,player) && InClaim(site.Data,container)) return true;
         return false;
     }
 
