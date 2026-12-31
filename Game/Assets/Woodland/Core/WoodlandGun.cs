@@ -18,10 +18,19 @@ public static class WoodlandGun
         return eye+dir*.42f;
     }
 
+    // Held weapon muzzle, offset to the firing side so the round leaves the barrel.
+    public static Vector3 BarrelMuzzle(Vector3 feet, float aim, float pitch, float lean, bool crouch, bool pistol)
+    {
+        var eye = WoodlandSight.Eye(feet,aim,lean,crouch);
+        var dir = AimDir(aim,pitch);
+        var right = Quaternion.Euler(0,aim,0)*Vector3.right;
+        return eye+dir*(pistol ? .62f : .90f)+right*(pistol ? .07f : .16f);
+    }
+
     public static Vector3 AimDir(float aim, float pitch) =>
         Quaternion.Euler(-pitch,aim,0)*Vector3.forward;
 
-    // Shot leaves the muzzle and flies to the cursor point.
+    // Cursor aim for bows and thrown weapons. Firearms use AimDir instead.
     public static Vector3 Toward(Vector3 from, Vector3 mark, float aim, float pitch)
     {
         var delta = mark-from;

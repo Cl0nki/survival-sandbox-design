@@ -957,10 +957,15 @@ public sealed class WoodlandServer
         return eye+dir*.42f;
     }
 
+    Vector3 BarrelMuzzle(Player player, bool crouch, bool pistol) =>
+        WoodlandGun.BarrelMuzzle(player.Body.transform.position,player.Look,player.LookPitch,player.Lean,crouch,pistol);
+
     Vector3 ShotDir(Player player, Vector3 from) =>
         AimedMark(player,out var mark)
             ? WoodlandGun.Toward(from,mark,player.Look,player.LookPitch)
             : WoodlandGun.AimDir(player.Look,player.LookPitch);
+
+    Vector3 BarrelDir(Player player) => WoodlandGun.AimDir(player.Look,player.LookPitch);
 
     int LoadedOf(Player player)
     {
@@ -1014,8 +1019,8 @@ public sealed class WoodlandServer
         if (spec.Weapon == Item.Pistol) player.Gun.Restore(player.Rack.Loaded(spec.Weapon));
         if (spec.Weapon == Item.Rifle) player.Rifle.Restore(player.Rack.Loaded(spec.Weapon));
         bool crouch = player.Input.Crouch != 0;
-        var from = ShotMuzzle(player,crouch);
-        var aim = ShotDir(player,from);
+        var from = BarrelMuzzle(player,crouch,spec.Fx == ShotFx.Pistol);
+        var aim = BarrelDir(player);
         bool aiming = player.Input.Aiming != 0;
         int pellets = Mathf.Max(1,spec.Pellets);
         byte kind = WoodlandArms.Flight(spec);
@@ -1052,8 +1057,8 @@ public sealed class WoodlandServer
         if (result != BagResult.Ok) return result;
         if (player.Gun.Loaded >= loaded) return result;
         bool crouch = player.Input.Crouch != 0;
-        var from = ShotMuzzle(player,crouch);
-        var aim = ShotDir(player,from);
+        var from = BarrelMuzzle(player,crouch,true);
+        var aim = BarrelDir(player);
         var dir = WoodlandArms.Try(Item.Pistol,out var pistolSpec)
             ? WoodlandArms.Spread(aim,pistolSpec.Spread,player.Input.Aiming != 0,player.Bag[player.Bag.Selected]) : aim;
         volley.Launch(player.Slot,from,dir);
@@ -1073,8 +1078,8 @@ public sealed class WoodlandServer
         if (result != BagResult.Ok) return result;
         if (player.Rifle.Loaded >= loaded) return result;
         bool crouch = player.Input.Crouch != 0;
-        var from = ShotMuzzle(player,crouch);
-        var aim = ShotDir(player,from);
+        var from = BarrelMuzzle(player,crouch,false);
+        var aim = BarrelDir(player);
         var dir = WoodlandArms.Try(Item.Rifle,out var rifleSpec)
             ? WoodlandArms.Spread(aim,rifleSpec.Spread,player.Input.Aiming != 0,player.Bag[player.Bag.Selected]) : aim;
         volley.Launch(player.Slot,from,dir,WoodlandRifle.Speed,WoodlandRifle.Damage,WoodlandRifle.Gravity,WoodlandRifle.Life,true);

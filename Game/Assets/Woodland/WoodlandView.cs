@@ -227,14 +227,13 @@ public sealed class WoodlandView
                 torch.intensity = 3.4f+.12f*flicker;
             }
             if (dead && torch) torch.enabled = false;
-            if (!own) ShowLaser(State.Accessory == Item.Laser && !dead,State.FirearmAiming && State.HasLaserMark != 0 && visible,
-                State.LaserMark);
+            if (!own) ShowLaser(State.Accessory == Item.Laser && !dead,State.FirearmAiming && visible);
         }
 
-        public void ShowLaser(bool fitted,bool drawing,Vector3 target)
+        public void ShowLaser(bool fitted,bool drawing)
         {
-            bool mounted=firearm.LaserEmitter(fitted,out var origin);
-            bool show=mounted && drawing && (target-origin).sqrMagnitude>.0001f && State.Dead==0 && Figure.gameObject.activeSelf;
+            bool mounted=firearm.LaserBeam(fitted,out var origin,out var direction);
+            bool show=mounted && drawing && State.Dead==0 && Figure.gameObject.activeSelf;
             if (!show) { if(laserBeam) laserBeam.enabled=false; return; }
             if (!laserBeam)
             {
@@ -246,8 +245,9 @@ public sealed class WoodlandView
                 laserBeam.shadowCastingMode=ShadowCastingMode.Off; laserBeam.receiveShadows=false;
                 laserBeam.sharedMaterial=new Material(Resources.Load<Shader>("WoodlandBlueprint")) {color=new Color(1f,.025f,.025f,.94f)};
             }
-            // End the beam at the cursor's world mark or the first obstruction.
-            var delta=target-origin; float length=delta.magnitude; var direction=delta/length;
+            // Follow the barrel, then stop at the first obstruction.
+            direction.Normalize();
+            float length=80f;
             foreach(var hit in Physics.RaycastAll(origin,direction,length,~0,QueryTriggerInteraction.Collide))
             {
                 if (hit.collider.transform.IsChildOf(Figure) || hit.distance>=length) continue;
@@ -466,7 +466,8 @@ public sealed class WoodlandView
                     var candidate=actor.MuzzleFor(shot.Kind);
                     if (!candidate) continue;
                     var state=actor.State;
-                    float d=(WoodlandGun.Muzzle(state.Position,state.Aim,state.Pitch,state.Lean,state.Crouch!=0)-shot.From).sqrMagnitude;
+                    bool pistol = shot.Kind == (byte)ShotFx.Pistol;
+                    float d=(WoodlandGun.BarrelMuzzle(state.Position,state.Aim,state.Pitch,state.Lean,state.Crouch!=0,pistol)-shot.From).sqrMagnitude;
                     if (d>=best) continue;
                     best=d; muzzle=candidate;
                 }
@@ -563,7 +564,7 @@ public sealed class WoodlandView
         }
         bool laserFitted = bag.State.Slots.Length>0 && WoodlandAccessories.Fits(held,bag.State.Slots[bag.State.Selected].Accessory) &&
             bag.State.Slots[bag.State.Selected].Accessory==Item.Laser && !bag.Hud.Dead;
-        self.ShowLaser(laserFitted,aiming && input.Aimed!=0,input.Mark);
+        self.ShowLaser(laserFitted,aiming);
         Follow(self.Figure.position);
         float reloadAge = Mathf.Max(0,Time.unscaledTime-self.Received);
         bool showReload = interactive && !bag.Hud.Dead && self.State.Dead == 0 && self.Figure.gameObject.activeSelf &&

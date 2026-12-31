@@ -3556,6 +3556,16 @@ public sealed class WoodlandTests
         var dir = WoodlandGun.Toward(from,mark,0,0);
         var round = volley.Launch(0,from,dir);
         Assert.Greater(Vector3.Dot(round.Velocity.normalized,(mark-from).normalized),.999f);
+        var barrel = WoodlandGun.BarrelMuzzle(Vector3.zero,0,0,0,false,false);
+        var barrelDir = WoodlandGun.AimDir(0,0);
+        Assert.Greater(barrel.z,from.z);
+        Assert.Greater(barrel.x,.1f);
+        Assert.Greater(Vector3.Dot(barrelDir,Vector3.forward),.999f);
+        var cursorDir = WoodlandGun.Toward(barrel,mark,0,0);
+        Assert.Less(Vector3.Dot(barrelDir,cursorDir),.999f);
+        var alongBarrel = volley.Launch(0,barrel,barrelDir);
+        Assert.Greater(Vector3.Dot(alongBarrel.Velocity.normalized,barrelDir),.999f);
+        Assert.Greater(alongBarrel.Velocity.z,Mathf.Abs(alongBarrel.Velocity.x)+40);
     }
 
     [Test]

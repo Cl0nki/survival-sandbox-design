@@ -201,6 +201,15 @@ sealed class WoodlandFirearmPose
         return true;
     }
 
+    public bool LaserBeam(bool fitted,out Vector3 origin,out Vector3 direction)
+    {
+        origin=default; direction=default;
+        if (!LaserEmitter(fitted,out origin)) return false;
+        if (muzzleSocket) origin = muzzleSocket.position;
+        direction = muzzleSocket ? muzzleSocket.forward : weapon.transform.TransformDirection(modelForward);
+        return direction.sqrMagnitude > 1e-6f;
+    }
+
     // The existing one-handed animations remain in charge of the arm. Seat
     // the prop in the palm rather than on the wrist joint, and close fingers.
     public void ApplyHandheld()
