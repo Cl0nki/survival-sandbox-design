@@ -20,7 +20,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d2c347430a7c22f4787f937425549b3e, type: 2}
   m_DefaultRendererIndex: 0
   m_RequireDepthTexture: 0
-  m_RequireOpaqueTexture: 0
+  m_RequireOpaqueTexture: 1
   m_OpaqueDownsampling: 1
   m_SupportsTerrainHoles: 1
   m_SupportsHDR: 1

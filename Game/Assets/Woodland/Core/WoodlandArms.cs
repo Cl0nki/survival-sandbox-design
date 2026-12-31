@@ -117,9 +117,9 @@ public static class WoodlandArms
         Melee(Item.SapperShovelB,.21f,2.40f,.56f,.70f,.500f,"Sapper_Shovel_02","Feldspaten");
         Throw(Item.ThrowingKnife,5,.34f,28,.9f,.42f,.250f,"SM_Throwing_Knife","Wurfmesser");
 
-        Charge(Item.FragGrenade,3,.85f,16,1.15f,2.4f,4.6f,18,.090f,"SM_Frag_Grenade","Splittergranate");
-        Charge(Item.SmokeGrenade,3,0,14,1.2f,1.6f,5.2f,18,.106f,"SM_Smoke_Grenade","Rauchgranate");
-        Charge(Item.StunGrenade,3,.12f,15,1.05f,1.4f,4.4f,18,.122f,"SM_Stun_Grenade","Blendgranate");
+        Charge(Item.FragGrenade,3,.85f,16,1.15f,2.4f,4.6f,18,.180f,"SM_Frag_Grenade","Splittergranate");
+        Charge(Item.SmokeGrenade,3,0,14,1.2f,1.6f,5.2f,18,.200f,"SM_Smoke_Grenade","Rauchgranate");
+        Charge(Item.StunGrenade,3,.12f,15,1.05f,1.4f,4.4f,18,.210f,"SM_Stun_Grenade","Blendgranate");
         Charge(Item.Molotov,3,.42f,13,1.25f,2.0f,3.6f,18,.261f,"SM_Molotov_01","Molotowcocktail");
         Mine(Item.C4,2,1f,5.2f,.220f,"SM_C_Four_01","C4");
         Mine(Item.AntiTankMine,2,1f,4.4f,.320f,"SM_Anti_Tank_Mine","Panzermine");

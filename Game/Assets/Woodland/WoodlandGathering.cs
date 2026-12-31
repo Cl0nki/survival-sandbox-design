@@ -473,10 +473,7 @@ sealed class WoodlandGathering
         model.transform.SetParent(root,false);
         model.transform.localScale = Vector3.one;
         if (WoodlandRange.TryHang(node.Position,node.Yield.Kind,out bool vertical,out float hangYaw))
-        {
-            if (WoodlandArms.Grenade(node.Yield.Kind)) model.transform.localScale *= .5f;
             Hang(model,node.Position,vertical,hangYaw);
-        }
         else
         {
             float yaw = WoodlandArms.Known(node.Yield.Kind) ? 90f : node.Id*137.5f;
